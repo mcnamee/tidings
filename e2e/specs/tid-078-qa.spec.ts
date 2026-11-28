@@ -150,6 +150,14 @@ test('AC9: at 200% text the Topics screen wraps long names, keeps every control 
   const chosen = page.getByRole('list', { name: 'On the chips' });
   await expect(chosen.getByRole('listitem')).toHaveCount(3);
   expect(await noHorizontalScroll(page)).toBe(true);
+  // M1: every name has room to read: wider than a few letters and not one letter per line.
+  for (const li of await chosen.getByRole('listitem').all()) {
+    const name = li.locator('span.break-words').first();
+    const box = (await name.boundingBox())!;
+    expect(box.width, await li.innerText()).toBeGreaterThanOrEqual(100);
+    const lineHeight = await name.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+    expect(box.height).toBeLessThan(lineHeight * 3 + 16);
+  }
   for (const li of await page.getByRole('listitem').all()) {
     const clip = await li.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
     expect(clip, await li.innerText()).toBe(false);
@@ -344,14 +352,12 @@ test('AC1: the row is not in folder or feed views, the keyboard roving works at 
   await expect(row(page)).toHaveCount(0);
 });
 
-// DEF-112: with a topic chosen the confirmation counts the rows loaded so far (one page), but the request
-// carries only `topic` and `before`, so the server marks every unread article of the topic up to the
-// watermark. The confirmation understates what the tap does, and AC5's wording ("that were loaded") does
-// not match the server either. `test.fail` flips red when it is fixed: remove the marker then.
+// DEF-112 (fixed): with a topic chosen the server marks every unread article of the topic up to the
+// watermark, so the confirmation takes its number from the topic's unread count (`/api/counts/topics`)
+// rather than the rows loaded so far (one page).
 test('DEF-112, AC5: the number in the Mark all as read confirmation is the number of articles that get marked, when the topic has more unread than one page', async ({
   page,
 }) => {
-  test.fail(true, 'DEF-112');
   seedListData({
     entries: Array.from({ length: 70 }, (_, i) => ({
       id: 9800 + i,
@@ -394,4 +400,48 @@ test('DEF-112, AC5: the number in the Mark all as read confirmation is the numbe
   await expect(page.getByRole('status').filter({ hasText: /AI articles as read/ })).toBeVisible();
   const after = await unreadAi();
   expect(before - after).toBe(said);
+});
+
+// M1 / M2 (UX round 3): at 375 px with 200% text the Topics rows keep a readable name and the header
+// keeps naming a long topic, in light and dark (the projects run both).
+test('M1: the Topics screen at 375 px and 200% text keeps each name readable and the page still', async ({
+  page,
+}) => {
+  test.skip(page.viewportSize()!.width > 500, 'phone width only');
+  await setChips(page.request, ['ai', 'formula-1', 'climate-environment']);
+  await page.addInitScript(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  await page.goto('/settings/topics');
+  const chosen = page.getByRole('list', { name: 'On the chips' });
+  await expect(chosen.getByRole('listitem')).toHaveCount(3);
+  expect(await noHorizontalScroll(page)).toBe(true);
+  for (const label of ['AI', 'Formula 1']) {
+    const box = (await chosen.getByText(label, { exact: true }).boundingBox())!;
+    expect(box.height, label).toBeLessThan(60); // one line, not "A / I"
+  }
+  const grip = (await page.getByTestId('grip-ai').boundingBox())!;
+  expect(grip.x + grip.width).toBeLessThanOrEqual(375 + 1);
+});
+
+test('M2: with a long topic chosen the header names the whole topic at 100% and at 200% text', async ({
+  page,
+}) => {
+  test.skip(page.viewportSize()!.width > 500, 'phone width only');
+  await setChips(page.request, ['climate-environment']);
+  await page.goto('/all?topic=climate-environment');
+  const topic = page.getByTestId('header-topic');
+  await expect(topic).toHaveText('Climate and environment');
+  const clipped = () =>
+    topic.evaluate(
+      (el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1,
+    );
+  expect(await clipped()).toBe(false);
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  const box = (await topic.boundingBox())!;
+  expect(box.width).toBeGreaterThan(60);
+  expect(await clipped()).toBe(false);
+  expect(await noHorizontalScroll(page)).toBe(true);
 });

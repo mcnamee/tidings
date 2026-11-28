@@ -29,7 +29,20 @@ export function embeddingText(title: string | null, summary: string | null): str
   const t = (title ?? '').replace(/\s+/g, ' ').trim();
   const s = (summary ?? '').replace(/\s+/g, ' ').trim();
   const joined = t && s ? `${t}. ${s}` : t || s;
-  return joined.length > EMBED_TEXT_CHARS ? joined.slice(0, EMBED_TEXT_CHARS) : joined;
+  return clipUnits(joined, EMBED_TEXT_CHARS);
+}
+
+/**
+ * Clips to at most `max` UTF-16 units without splitting a surrogate pair (DEF-111): if the cut would fall
+ * between the two halves of a character, the whole character is dropped. Text that was already short, and
+ * text with no character at the boundary, comes out exactly as `slice` gave it, so the stored embeddings
+ * (keyed by entry, not by text) stay valid and nothing is re-queued.
+ */
+function clipUnits(s: string, max: number): string {
+  if (s.length <= max) return s;
+  const last = s.charCodeAt(max - 1);
+  const cut = last >= 0xd800 && last <= 0xdbff ? max - 1 : max;
+  return s.slice(0, cut);
 }
 
 /** Input tokens for the budget. A deliberate over-estimate (3 characters a token, plus 2). */

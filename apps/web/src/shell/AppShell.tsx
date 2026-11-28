@@ -27,7 +27,7 @@ import { useDocumentTitle } from './useDocumentTitle';
 import { useRouteTitle } from './useRouteTitle';
 
 const ICON_BUTTON =
-  'inline-flex size-11 shrink-0 items-center justify-center rounded-md text-fg active:bg-sunken';
+  'inline-flex size-[44px] shrink-0 items-center justify-center rounded-md text-fg active:bg-sunken';
 
 function drawerFlag(state: unknown): boolean {
   return (
@@ -403,16 +403,21 @@ export function AppShell() {
                           {...(title.heading === null
                             ? { 'aria-busy': true, 'aria-label': 'Loading' }
                             : {})}
-                          className="min-w-0 flex-1 line-clamp-2 break-words text-lg font-semibold text-fg"
+                          className={`min-w-0 flex-1 break-words text-lg font-semibold text-fg ${
+                            topic && title.heading === 'All articles' ? '' : 'line-clamp-2'
+                          }`}
                         >
                           {topic && title.heading === 'All articles' ? (
                             // A kicker above the topic's name, both inside the one h1, so it reads
-                            // "All articles Formula 1" and the header does not grow.
+                            // "All articles Formula 1". A long name takes a second line and the header grows with it.
                             <>
-                              <span className="block text-xs font-normal leading-tight text-fg-muted">
+                              <span className="block truncate text-xs font-normal leading-tight text-fg-muted">
                                 All articles
                               </span>
-                              <span data-testid="header-topic" className="block leading-tight">
+                              <span
+                                data-testid="header-topic"
+                                className="block line-clamp-2 break-words leading-tight"
+                              >
                                 {topic.name}
                               </span>
                             </>

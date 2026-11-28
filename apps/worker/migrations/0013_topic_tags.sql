@@ -15,6 +15,6 @@ CREATE TABLE topic_vectors (
   vec      TEXT NOT NULL
 ) WITHOUT ROWID;
 
--- No backfill and no queue: the hourly tag step finds recent untagged entries itself (the newest 2,000
--- entry IDs whose topics is NULL and that are linked unread), so the entries already stored are tagged
+-- No backfill and no queue: the hourly tag step finds recent untagged entries itself (the newest 5,000
+-- entry IDs whose topics is NULL, linked to at least one user, read or unread), so the entries already stored are tagged
 -- by its first runs, newest first, inside the daily cap.

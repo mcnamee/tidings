@@ -27,7 +27,7 @@ function Switch({
           role="switch"
           checked={checked}
           onChange={(e) => onChange(e.target.checked)}
-          className="size-6 shrink-0 accent-accent"
+          className="size-[24px] shrink-0 accent-accent"
         />
       </label>
     </li>

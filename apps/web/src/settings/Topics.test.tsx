@@ -55,7 +55,7 @@ const chosenList = () => screen.getByRole('list', { name: 'On the chips' });
 const chosenNames = () =>
   within(chosenList())
     .getAllByRole('listitem')
-    .map((li) => li.querySelector('span.flex-1')?.textContent);
+    .map((li) => li.querySelector('span.break-words')?.textContent);
 const status = () => screen.getByTestId('topics-status');
 const move = (name: string, dir: 'up' | 'down') =>
   screen.getByRole('button', { name: `Move ${name} ${dir}` });
@@ -85,7 +85,7 @@ describe('the lists', () => {
       screen.getByRole('heading', { name: 'Other topics' }).closest('section') as HTMLElement,
     )
       .getAllByRole('listitem')
-      .map((li) => li.querySelector('span.flex-1')?.textContent as string);
+      .map((li) => li.querySelector('span.break-words')?.textContent as string);
     expect(others).toHaveLength(25);
     expect(others).toEqual([...others].sort((a, b) => a.localeCompare(b)));
     expect(others).not.toContain('AI');
@@ -393,7 +393,7 @@ describe('AC6: dragging by the grip', () => {
     renderTopics();
     await screen.findByRole('list', { name: 'On the chips' });
     const rows = layOut();
-    fireEvent.pointerDown(rows[0]?.querySelector('span.flex-1') as Element, {
+    fireEvent.pointerDown(rows[0]?.querySelector('span.break-words') as Element, {
       pointerId: 1,
       clientY: 28,
     });
@@ -429,7 +429,7 @@ describe('Settings links to Topics', () => {
     const user = userEvent.setup();
     const view = renderTopics(['ai', 'formula-1', 'uk-politics'], '/settings');
     const link = await screen.findByRole('link', {
-      name: /^Topics\s*3 chosen: AI, Formula 1, UK politics$/,
+      name: /^Topics, 3 chosen: AI, Formula 1, UK politics$/,
     });
     expect(link).toHaveAttribute('href', '/settings/topics');
     expect(screen.getByTestId('topics-summary')).toHaveTextContent(
@@ -440,7 +440,7 @@ describe('Settings links to Topics', () => {
     view.unmount();
 
     renderTopics(null, '/settings');
-    expect(await screen.findByRole('link', { name: /^Topics\s*None chosen$/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /^Topics, None chosen$/ })).toBeInTheDocument();
     expect(NAME['ai']).toBe('AI');
   });
 });
