@@ -21,6 +21,41 @@ Entry template:
 
 ## Open
 
+### DEF-112: With a topic chosen, "Mark all as read" says it will mark one page of articles and marks every unread article of the topic
+
+- Story: TID-078 (AC5), `apps/web/src/lists/ArticleList.tsx` (`toMark`), `apps/web/src/lib/markAllRead.ts`
+- Severity: S3. Owner: SE (PM to settle which behaviour AC5 means, see below).
+- Status: Open
+- Found by: `e2e/specs/tid-078-qa.spec.ts` > "DEF-112, AC5: the number in the Mark all as read confirmation is the number of articles that get marked ..." (`test.fail`; remove the marker when fixed). Confirmed in mobile-light by running it without the marker: expected 50, received 74.
+- Steps to reproduce: have 74 unread articles tagged AI (more than the 50 of one page), choose the AI chip, tap the tick (Mark all as read).
+- Expected: the confirmation names the number that will be marked, and the request marks that number. AC5 says the tick "marks only that topic's unread articles that were loaded".
+- Actual: the sheet reads "Mark 50 AI articles as read?" (the rows loaded so far: `toMark = topic ? loadedUnread : ...`), but the request carries only `topic` and `before`, so the server marks all 74 (every unread article of the topic published at or before the list's `asOf`). The "Marked 74 AI articles as read" toast with Undo is shown afterwards, so nothing is lost for up to 1,000 articles, but the confirmation understates the action by the size of the backlog (400 unread AI articles would read "Mark 50"). Above 1,000 articles there is no Undo. The same gap applies to the 20-article shortcut: a topic page that loaded 5 rows with a cursor still outstanding (scan limit) marks everything immediately.
+- Two ways to settle it: (a) keep the server behaviour (it matches All, folder and feed, which mark everything up to the watermark) and take the number from `GET /api/counts/topics` (already loaded for the chip row; a floor above 1,000) in the sheet, and reword AC5; or (b) make the server mark only loaded articles (send IDs), which is what AC5's wording says. The code comment "There are no per-topic counts" is out of date since ADR 0021 amendment 4.
+
+### DEF-111: The 400-character clip can cut an emoji in half, so a lone surrogate goes to the model (and to the embedder)
+
+- Story: TID-077 (AC4: "each entry's title and summary clipped to 400 characters"), TID-067 (same function), `apps/worker/src/recommend/embed.ts` (`embeddingText`, `joined.slice(0, EMBED_TEXT_CHARS)`)
+- Severity: S4. Owner: SE.
+- Status: Open
+- Found by: `apps/worker/src/recommend/topics.adversarial.test.ts` > "DEF-111: an emoji at the clip boundary does not leave half a character in the prompt" (`it.fails`; remove the marker when fixed). Confirmed: the prompt ends in U+D83D.
+- Steps to reproduce: `buildTagPrompt([{ title: 'a'.repeat(399) + '\u{1F600}', summary: null }])`.
+- Expected: valid text (clip by code point, as `clipCodePoints` does for DEF-061).
+- Actual: `slice` by UTF-16 unit leaves a lone high surrogate in `user`. Whether Workers AI rejects such a prompt could not be tried (no production calls from QA). If it does, the whole batch of 20 takes the embedding fallback and the rest of the run too (`modelWorks = false`), which costs accuracy, not data. About 1 in 400 long emoji-bearing headlines hits the boundary, so the effect is rare.
+- Suggested fix: clip with `Array.from(s).slice(0, n).join('')`, or drop a trailing lone high surrogate.
+
+### DEF-113: Spec, backlog and code comments that no longer match the build (TID-067, TID-077, TID-078)
+
+- Story: TID-067 AC5, TID-077 AC6, TID-078 AC5, spec 8.5
+- Severity: S4 (documentation). Owner: PM for the backlog and spec; SE for the comments.
+- Status: Open
+- Found by: reading the ACs against the code and tests (QA round 3).
+- Items:
+  1. TID-067 AC5 says the cold-start fallback "says so on screen". The owner removed the note on 2026-11-19 (`docs/ux/FLOWS.md`, "When it cannot apply yet there is no note"), so the build shows nothing and `ArticleList.test.tsx` > "says when Recommended is unavailable" asserts that nothing is shown (the name says the opposite). The AC should be reworded to match the owner's decision, and the test renamed.
+  2. Spec 8.5 describes the `topic` query parameter as "a topic ID"; the API takes the slug (`topic=formula-1`), and an ID (`topic=13`) is `400`.
+  3. TID-077 AC6 still quotes the 2,500-neuron cap (8,000 since ADR 0021 amendment 5); the tests use `TAG_DAILY_NEURON_CAP`, so they are right.
+  4. `apps/worker/migrations/0013_topic_tags.sql` ends with a comment about "the newest 2,000 entry IDs ... linked unread"; the step now looks at 5,000 IDs, read or unread.
+  5. `ArticleList.tsx` says "There are no per-topic counts" (see DEF-112).
+
 ### DEF-110: Maintenance deleted the daily email-send counter after an hour, so the "10 emails a day" cap became 10 an hour
 
 - Story: TID-021 (step 6, rate-limit housekeeping), with TID-053 / ADR 0016
