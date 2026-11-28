@@ -138,6 +138,9 @@ test.describe('TID-006 navigation drawer (mobile)', () => {
     await expect(
       page.getByRole('dialog').getByRole('heading', { name: 'No feeds yet' }),
     ).toBeVisible();
+    // TID-038: the drawer slides in with a parallax translate. Measured mid-slide, a 44 px control
+    // reads 43.99998 px (float error in the transformed box). Wait for the slide to finish.
+    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
     const controls = await page.getByRole('dialog').locator('a, button').all();
     expect(controls.length).toBeGreaterThanOrEqual(7);
     for (const el of controls) {

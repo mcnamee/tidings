@@ -5,6 +5,7 @@ import { createApp } from '../src/api/app';
 import { SESSION_COOKIE } from '../src/auth/session';
 import { Db, setRead, setReadMany, sql } from '../src/db';
 import { seedSession, seedUser } from './support/seed';
+import { seedDataset } from './support/seed-dataset';
 
 // TID-019 (spec 8.5, 9.4, 10.8). The real API against local D1 on the seeded dataset
 // (apps/worker/scripts/seed.mjs): user A = 'seed-user' owns entries 1 to 500 (every 4th is read).
@@ -43,7 +44,7 @@ const state = async (user: string, id: number) =>
   );
 
 beforeAll(async () => {
-  for (const line of env.SEED_SQL.split('\n')) if (line.trim()) await env.DB.exec(line);
+  await seedDataset();
   await seedUser(B);
   await run(
     "INSERT INTO subscriptions (id, user_id, feed_id, title_override, created_at) VALUES ('b-sub-1', ?, 1, NULL, ?)",

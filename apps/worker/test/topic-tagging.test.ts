@@ -38,6 +38,7 @@ import {
 } from '../src/recommend/topics';
 import { DIMS, decodeEmbedding, encodeEmbedding } from '../src/recommend/vector';
 import { seedSession, seedUser } from './support/seed';
+import { seedDataset } from './support/seed-dataset';
 
 // TID-077 (ADR 0021 as amended, spec 6, 7.9, 8.5, 9) against local D1 on the seeded dataset: user A
 // ('seed-user') owns entries 1 to 500 (every 4th read), user B owns 1, 11 and 21. Workers AI is not
@@ -147,7 +148,7 @@ async function api<T>(user: string | null, path: string) {
 }
 
 beforeAll(async () => {
-  for (const line of env.SEED_SQL.split('\n')) if (line.trim()) await env.DB.exec(line);
+  await seedDataset();
   await seedUser(B);
   await run(
     'INSERT INTO subscriptions (id, user_id, feed_id, title_override, created_at) VALUES (?, ?, 1, NULL, ?)',

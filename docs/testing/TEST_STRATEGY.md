@@ -39,6 +39,8 @@ Worker tests all run inside workerd. There is no separate Node-mode Worker suite
 | `npm test -w @tidings/e2e`                 | Fixture server, helper and fixture-corpus tests (Node)                                                                                |
 | `npm run test:e2e`                         | Playwright, four projects. Builds the SPA, migrates a throwaway local D1 in `e2e/.wrangler-state`, starts `wrangler dev` on :8788     |
 | `npm run test:e2e -- --project=mobile-dark`| One project                                                                                                                           |
+| `npm run test:e2e:full`                    | The whole E2E suite, under `caffeinate -ims` on macOS and directly elsewhere. Use it for every full local run. Extra arguments go to Playwright |
+| `npm run test:worker:parallel`             | 3 vitest processes for the Worker started at once, 5 rounds (setup tests), to show they share no state (TID-038 AC4)                  |
 | `npm run test:e2e -- --ui`                 | Playwright UI mode (local debugging)                                                                                                  |
 | `npm run install:browsers -w @tidings/e2e` | One-off Chromium install (CI does this itself)                                                                                        |
 | `node e2e/fixtures/opml/generate-opml.ts`  | Regenerate the Inoreader OPML fixture (a test fails if the committed file drifts from the generator)                                  |
@@ -47,11 +49,34 @@ Ports: app 8788 (`E2E_APP_PORT`), fixture feed server 8790 (`E2E_FIXTURE_PORT`).
 (`workers: 1`) because every project shares one app instance, one local D1 and one fixture server port.
 Locally an already-running app on 8788 is reused; in CI a fresh one is always started.
 
-Long local runs: wrap them in `caffeinate -ims` (macOS). A full run takes about 40 minutes, and a Mac that
-goes to sleep mid-run (maintenance and "Sleep Service" dark-wake cycles when nobody is at the keyboard)
-makes whichever test is in flight fail on wake with a 30 s timeout, after a "stall" as long as the sleep.
-That is the host, not Playwright or the app (DEF-019, TID-038). Check `pmset -g log | grep -E " (Sleep|Wake) "`
-against the gap before blaming a test.
+Full local runs: use `npm run test:e2e:full` (TID-038). It wraps the suite in `caffeinate -ims` on macOS
+(on other platforms it runs the suite directly). A full run takes about 40 minutes, and a Mac that goes to
+sleep mid-run (maintenance and "Sleep Service" dark-wake cycles when nobody is at the keyboard) makes
+whichever test is in flight fail on wake with a 30 s timeout, after a "stall" as long as the sleep. That is
+the host, not Playwright or the app (DEF-019). The run summary now prints `host slept or stalled: N s gap
+before <test>` when the time between two consecutive test events exceeds the test timeout by more than 30 s
+(`e2e/support/summary-reporter.ts`, detector `e2e/support/run-gaps.ts`, unit test `e2e/test/run-gaps.test.ts`),
+so a timeout next to that line is the host. Check `pmset -g log | grep -E " (Sleep|Wake) "` if in doubt.
+
+Timeouts (`e2e/playwright.config.ts`, all explicit): test 30 s, `expect` 5 s, action 10 s, navigation 20 s,
+browser launch 60 s, whole run 90 min. `maxFailures` is 0, so a failure in a fixture or teardown fails that
+test only and the run continues (shown once with a deliberate fixture error and teardown error, then removed).
+Retries: none locally, 1 in CI. A test that passes only on a retry is listed as `flaky` at the end of the run.
+
+Waiting rules for stable tests (learned in TID-038, do not weaken):
+
+- After `page.goto` returns, the page has only loaded; the session check may still be running and the screen
+  is a skeleton. Wait for the screen (its h1) before changing the network, the viewport or the theme.
+- A control that slides or animates (the navigation drawer) reads a 44 px box as 43.99998 px while it moves.
+  Wait for `document.getAnimations()` to be empty before measuring, instead of loosening the 44 px check.
+- Prove stability under load, not on an idle machine: `for i in 1 2 3 4 5 6; do (timeout 300 sh -c 'while :; do :; done' &); done`
+  and then `--repeat-each 12` on the suspect test. Both TID-038 flakes failed within 25 runs under that load and
+  never on an idle machine. Keep route-walking specs (the AC6 console test visits 14 routes) to a few repeats per
+  minute: the per-user API limit is 600 requests a minute (spec 10.7), and a tight `--repeat-each` loop trips it,
+  which shows up as console errors `status of 429`. That is the limit working, not a flake.
+- Shared state: one app, one `e2e/.wrangler-state` and one fixture port serve all four projects, so run only one
+  E2E run per working tree at a time. A second run on the default ports reuses the first one's server (locally)
+  while resetting a different database, which is the likeliest source of the old `409` in the setup specs.
 
 ## Worker integration tests (workerd + D1)
 
@@ -59,6 +84,14 @@ against the gap before blaming a test.
   test as `env.TEST_MIGRATIONS`; `apps/worker/test/setup.ts` applies them in a `beforeAll` for every test
   file. Storage is isolated per test file, so each file starts from a freshly migrated empty database and
   files can run in any order.
+- Timeouts are explicit: 15 s per test, 30 s per hook (vitest's 5 s and 10 s were too tight beside other
+  processes). Files that need the seeded dataset call `seedDataset()` (`test/support/seed-dataset.ts`), which loads
+  it in 6 `batch` calls; it used to be about 1,000 sequential `exec` calls, which took most of the 10 s hook budget
+  under load and stopped `engagement.test.ts`, `mark-all-read.test.ts` and others from starting (TID-038).
+  Tests that measure CPU time against a budget (seen: `topic-tagging.test.ts` AC15 read 6.85 ms against a 2 ms
+  limit with 8 busy processes running; the CPU and bench files work the same way) read the real clock, so they
+  are only meaningful on an unloaded machine. If one fails while other work is running, re-run it alone before
+  filing anything. Under that same load the rest of the suite now passes (66 of 66 files; before: 4 files failed).
 - It uses the real `wrangler.jsonc` (bindings, vars). Tests that need other vars or secrets override them
   per test, not in the shared config.
 - Typed `env`: `import { env } from 'cloudflare:workers'` (typed through `apps/worker/test/env.d.ts`).
@@ -384,3 +417,21 @@ defects are in `docs/testing/qa-r3-verification-2026-11-28.md`. Tester additions
 - `apps/web/src/lib/topics.adversarial.test.tsx`, `e2e/specs/tid-078-qa.spec.ts` (TID-078; all four projects, a real CDP touch drag, 200% text, CSP violation listener).
 - Known-defect markers: `it.fails` for DEF-111 and `test.fail` for DEF-112. Remove the marker when the defect is fixed.
 - E2E tip for shared machines: `E2E_APP_PORT` and `E2E_FIXTURE_PORT` move the app and fixture ports, so two runs do not reuse each other's server (the config reuses a server already on 8788 locally).
+
+## TID-038 traceability (E2E harness stability)
+
+| AC | Result | Where |
+|---|---|---|
+| 1 `test:e2e:full` under `caffeinate -ims` on macOS, direct elsewhere; documented | pass | `e2e/support/run-full.ts`; `e2e/test/run-gaps.test.ts` "TID-038 AC1" (both branches, arguments pass through); Commands table above. The macOS branch is proven by the command it builds, not run here (Linux container) |
+| 2 gap note, unit test, one end-to-end proof | pass | `e2e/test/run-gaps.test.ts` "TID-038 AC2" (6 tests); proof run: a temporary spec slept 65 s and the summary printed `host slept or stalled: 65 s gap before mobile-light > zz-tid-038-proof.spec.ts > proof: a 65 s sleep-style gap`; the spec was then deleted |
+| 3 explicit timeouts; a fixture or teardown error does not stop the run | pass | `e2e/playwright.config.ts`; proof run: a temporary spec with a throwing fixture and a throwing teardown failed 2 tests, and the 3 tests after them ran and passed; spec deleted |
+| 4 3 vitest processes in parallel, 5 times, no `409` | pass | `scripts/parallel-worker-tests.mjs` (`npm run test:worker:parallel`): 15 process runs of 83 setup tests, 0 failures. The 409 did not reproduce; see DEF-115 for the likely source |
+| 5 3 consecutive full runs via `test:e2e:full` on an unattended machine | untested | Needs the owner's unattended Mac. Done instead, on this Linux container: the three TID-006 specs (all four projects, 348 passed, 80 skipped, 0 failed, about 4.7 min) 3 times in a row, with no gap or flaky notes, plus the stress runs below. Record the Mac runs here when done: pass counts, wall time, gap notes |
+| 6 retries unchanged, retried passes reported as flaky | pass | `retries: CI ? 1 : 0` unchanged; `summary-reporter.ts` lists tests whose outcome is `flaky`. Not exercised with a real retry here |
+| 7 DEF-090 fixed by waiting on app state, not a longer timeout | pass | `tid-006-app-shell-qa.spec.ts` AC6 now waits for the shell h1 before going offline; the `--bottom-offset` test needed no change (DEF-090). 0 failures in 96 loaded runs after the fix, against 7 in 24 before |
+
+Also fixed under TID-038 (DEF-114, DEF-115): the drawer tap-target test now waits for the slide to finish;
+11 Worker test files load the seed with `seedDataset()` and the Worker suite has explicit 15 s and 30 s timeouts.
+Stress evidence (6 to 8 busy processes on 4 cores): drawer tap-target test 7 failures in 50 runs before, 0 in 100
+after; offline AC6 7 in 24 before, 0 offline failures after; Worker suite 4 files and 5 tests failed in 233 s
+before, 66 of 66 files in 135 s after.

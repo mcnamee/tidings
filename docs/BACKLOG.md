@@ -60,7 +60,7 @@ Owner: product-manager. Last updated 2026-11-17 (TID-053 email sign-in added, AD
 | TID-023 | Persisted client cache and installable PWA shell | R3 | Ready | TID-018, 019 |
 | TID-036 | SSRF guard hardening (TID-010 follow-up) | R3 | Done (deployed 2026-11-28) | TID-010 |
 | TID-037 | Design-token drift and contrast check in CI (TID-006 follow-up) | R3 | Done (2026-11-28) | TID-006 |
-| TID-038 | E2E harness stability: host sleep and shared local state (now includes DEF-090) | R3 | Ready | TID-005 |
+| TID-038 | E2E harness stability: host sleep and shared local state (now includes DEF-090) | R3 | Done except AC5 (2026-11-28; three unattended full runs on the owner's Mac still to record) | TID-005 |
 | TID-051 | Mark all as read skips late arrivals with old dates | R3 | Ready | TID-020 |
 | TID-052 | Focus the screen title on first load of a deep link | R3 | Done (deployed 2026-11-28) | TID-016 |
 | TID-039 | Deployed CPU gate (TID-012 AC13) | Later | Deferred (ADR 0014; run only if TID-047 shows CPU trouble) | TID-012 |
@@ -879,7 +879,7 @@ Known risks: (a) a Worker fetching another workers.dev Worker on the same accoun
 
 - **Agents:** QA (owner), SE if a config change touches app code, PM
 - **Depends on:** TID-005
-- **Status:** Ready (small, tester; rewritten 2026-11-17 from DEF-019, ADR 0012; DEF-090 added by ADR 0015)
+- **Status:** Built (2026-11-28, `tid-038-e2e-stability`; AC5's unattended macOS runs are the owner's to record, see Build notes)
 
 **User story:** As the team, I want the E2E suite to finish quickly and fail only on real defects, so that its results can be trusted at acceptance time.
 
@@ -897,6 +897,8 @@ Known risks: (a) a Worker fetching another workers.dev Worker on the same accoun
 7. *(Added 2026-11-17, ADR 0015.)* Given DEF-090 (the toast-offset test at 200% text and the offline-banner check in the shell console test, each failing about once per full run under load), then each is fixed by waiting on the app state it checks (the bottom-bar observer has settled; the app has seen the `offline` event), not by a longer timeout, and the 3 runs in AC5 show neither failing.
 
 **Out of scope:** per-worker databases for parallel E2E (a later story if run time demands it); retrying tests locally after a clock jump (the gap note is enough).
+
+**Build notes (2026-11-28, tester, `tid-038-e2e-stability`):** AC1 to AC4, AC6 and AC7 are met; traceability is in `docs/testing/TEST_STRATEGY.md`. **AC5 is not done:** the three unattended full runs on a Mac are the owner's to record (this container is Linux, and a full run is about 40 minutes). AC4's `409` did not reproduce in 15 parallel runs, so nothing was isolated; the likelier source is two E2E runs sharing a port and `e2e/.wrangler-state` (DEF-115). Two more flakes found and fixed on the way: DEF-114 (drawer tap-target test measured mid-slide) and DEF-115 (Worker test files failing to start under load). DEF-019 and DEF-090 are fixed in the harness; no application code changed.
 
 ---
 

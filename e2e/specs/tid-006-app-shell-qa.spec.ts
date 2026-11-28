@@ -842,6 +842,9 @@ test.describe('TID-006 AC6 headers and CSP', () => {
       clearListData();
     }
     await page.goto('/all');
+    // TID-038 (DEF-090): `goto` resolves on load, while the session check is still running and the
+    // page is the loading skeleton, which has no offline banner. Wait for the shell before going offline.
+    await expect(page.getByRole('heading', { level: 1, name: 'All articles' })).toBeVisible();
     if (isMobile(testInfo.project.name)) {
       await page.getByRole('button', { name: 'Open navigation' }).click();
       await expect(page.getByRole('dialog')).toBeVisible();

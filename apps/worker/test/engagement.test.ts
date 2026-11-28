@@ -7,6 +7,7 @@ import { SESSION_COOKIE } from '../src/auth/session';
 import { Db, recordEngagement, sql } from '../src/db';
 import { runMaintenance } from '../src/maintenance';
 import { seedSession, seedUser } from './support/seed';
+import { seedDataset } from './support/seed-dataset';
 
 // TID-066 (ADR 0018, spec 8.5, 9.4, 10.8) against local D1 on the seeded dataset: user A =
 // 'seed-user' owns entries 1 to 500; user B has entries 1, 11 and 21 only.
@@ -57,7 +58,7 @@ const rows = async (where = '1 = 1') =>
 const clear = () => env.DB.exec('DELETE FROM engagement');
 
 beforeAll(async () => {
-  for (const line of env.SEED_SQL.split('\n')) if (line.trim()) await env.DB.exec(line);
+  await seedDataset();
   await seedUser(B);
   await run(
     'INSERT INTO subscriptions (id, user_id, feed_id, title_override, created_at) VALUES (?, ?, 1, NULL, ?)',

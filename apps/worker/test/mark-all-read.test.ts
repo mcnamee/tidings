@@ -5,6 +5,7 @@ import { createApp } from '../src/api/app';
 import { SESSION_COOKIE } from '../src/auth/session';
 import { Db, markAllRead, sql } from '../src/db';
 import { seedSession, seedUser } from './support/seed';
+import { seedDataset } from './support/seed-dataset';
 
 // TID-020 (FR-RD-9, spec 8.5, 9.4, 10.8). The real API against local D1 on the seeded dataset
 // (apps/worker/scripts/seed.mjs): user A = 'seed-user' owns entries 1 to 500 (every 4th is read),
@@ -64,7 +65,7 @@ const resetC = () =>
   run('UPDATE user_entries SET is_read = 0, read_at = NULL WHERE user_id = ?', C);
 
 beforeAll(async () => {
-  for (const line of env.SEED_SQL.split('\n')) if (line.trim()) await env.DB.exec(line);
+  await seedDataset();
   await seedUser(B);
   await seedUser(C);
   for (const [id, user] of [

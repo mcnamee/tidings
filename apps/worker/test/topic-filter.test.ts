@@ -16,6 +16,7 @@ import { listRecommended } from '../src/recommend/rank';
 import { SOURCE_MODEL, packTopics } from '../src/recommend/topics';
 import { DIMS, encodeProfile, normalise } from '../src/recommend/vector';
 import { seedSession, seedUser } from './support/seed';
+import { seedDataset } from './support/seed-dataset';
 
 // TID-078 (ADR 0021 section 7, spec 6.2, 8.5, 8.6): the `topic` filter on lists and mark-all-read, and the
 // `topicChips` setting. User A = 'seed-user' owns entries 1 to 500 (every 4th read); user B owns 1, 11 and
@@ -109,7 +110,7 @@ const unread = async (user: string, topicSlug?: string) => {
 };
 
 beforeAll(async () => {
-  for (const line of env.SEED_SQL.split('\n')) if (line.trim()) await env.DB.exec(line);
+  await seedDataset();
   await seedUser(B);
   await seedUser(C);
   for (const [id, user] of [
