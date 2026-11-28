@@ -129,6 +129,19 @@ describe('the form', () => {
   });
 });
 
+describe('TID-052: a direct load of /manage/add starts at the shell title', () => {
+  it('focuses the shell h1, and nothing in the form takes it afterwards', async () => {
+    renderAdd();
+    const title = await screen.findByRole('heading', { level: 1, name: 'Add a feed' });
+    expect(urlField()).toBeInTheDocument();
+    expect(title).toHaveFocus();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(title).toHaveFocus();
+  });
+});
+
 describe('AC1 and AC8: adding a feed', () => {
   it('posts the address, shows a toast, and opens the feed', async () => {
     api.set('POST /api/subscriptions', {

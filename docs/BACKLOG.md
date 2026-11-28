@@ -62,7 +62,7 @@ Owner: product-manager. Last updated 2026-11-17 (TID-053 email sign-in added, AD
 | TID-037 | Design-token drift and contrast check in CI (TID-006 follow-up) | R3 | Ready | TID-006 |
 | TID-038 | E2E harness stability: host sleep and shared local state (now includes DEF-090) | R3 | Ready | TID-005 |
 | TID-051 | Mark all as read skips late arrivals with old dates | R3 | Ready | TID-020 |
-| TID-052 | Focus the screen title on first load of a deep link | R3 | Ready | TID-016 |
+| TID-052 | Focus the screen title on first load of a deep link | R3 | Built | TID-016 |
 | TID-039 | Deployed CPU gate (TID-012 AC13) | Later | Deferred (ADR 0014; run only if TID-047 shows CPU trouble) | TID-012 |
 | TID-025 … TID-035 | Comfort features | M2 | Later | R3 |
 | TID-040 … TID-045 | Later features | M3 | Later | M2 |
@@ -981,7 +981,7 @@ Known risks: (a) a Worker fetching another workers.dev Worker on the same accoun
 - **Agents:** SE, UX
 - **Depends on:** TID-016
 - **Release:** R3
-- **Status:** Ready (MVP UX review item 7, ADR 0015)
+- **Status:** Built (branch `tid-052-deep-link-focus`, 2026-11-28; MVP UX review item 7, ADR 0015; awaiting UX, QA and PM acceptance)
 
 **User story:** As a keyboard or screen-reader user, I want a page I open directly to start at its title, so that I hear where I am first.
 
@@ -989,6 +989,13 @@ Known risks: (a) a Worker fetching another workers.dev Worker on the same accoun
 
 1. Given I load `/manage/import` or `/manage/add` directly, then focus is on the shell `h1`, not the in-page `h2`, and no focus ring shows for a pointer load.
 2. Given I move between import steps, then focus still moves to the step heading as now (unit test for both cases).
+
+**Engineer's notes (2026-11-28)**
+
+- Code: `apps/web/src/shell/AppShell.tsx` (the first-load focus effect also runs when `route.kind === 'sub'`) and `apps/web/src/manage/ImportOpml.tsx` (the step-heading focus skips the first render, comparing with the previous step so StrictMode's second effect run does not count). Tests: `ImportOpml.test.tsx`, `AddFeed.test.tsx`, and `e2e/specs/tid-052-deep-link-focus.spec.ts` (real browser, checks the outline of the focused h1 and that `data-input` is not `keyboard`).
+- **The AC was stale in one way.** It says focus is "on the shell `h1`, not the in-page `h2`", which assumed the shell already focused its title on load. It did not: the shell only focused it after a route change or a sign-in redirect, so a deep link left focus on the page (the Import `h2`) or nowhere (Add). The shell now focuses its `h1` on first load of a sub-page. The "no ring for a pointer load" part was already met by TID-069 (headings never show a ring, and rings need `data-input="keyboard"`); the e2e spec asserts it.
+- **Scope choice for the PM.** The rule is for sub-pages only (`/manage/add`, `/manage/import`, `/settings/topics`, the routes with a Back button), not for lists. Focusing the title on every first load would move the skip link out of the first Tab stop on load, which design system section 10 and the shell e2e (`tid-006` desktop "skip link reaches main") rely on. Recorded in `docs/ux/FLOWS.md` 1.7. Say if you want lists included.
+- Verified without the fix: the two direct-load unit tests, the new standalone `ImportOpml` test and all three e2e tests fail; with it they pass.
 
 ---
 

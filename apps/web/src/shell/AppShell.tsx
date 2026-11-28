@@ -229,13 +229,16 @@ export function AppShell() {
 
   useEffect(() => saveLastList(location.pathname), [location.pathname]);
 
-  // Arriving from sign-in: focus goes to the destination's h1 (login.md 4, auth-common 6).
+  // Arriving from sign-in: focus goes to the destination's h1 (login.md 4, auth-common 6). So does
+  // a first load of a sub-page (Add, Import, Topics), so a deep link starts at its title (TID-052)
+  // and the page's own first heading does not take focus. Lists keep the skip link as the first
+  // Tab stop on load.
   const arrivedFromSignIn =
     typeof location.state === 'object' &&
     location.state !== null &&
     (location.state as { focusHeading?: unknown }).focusHeading === true;
   useEffect(() => {
-    if (arrivedFromSignIn) heading.current?.focus();
+    if (arrivedFromSignIn || route.kind === 'sub') heading.current?.focus();
     // Only on arrival: later renders must not steal focus.
   }, []);
 
