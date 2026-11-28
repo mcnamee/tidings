@@ -344,14 +344,12 @@ test('AC1: the row is not in folder or feed views, the keyboard roving works at 
   await expect(row(page)).toHaveCount(0);
 });
 
-// DEF-112: with a topic chosen the confirmation counts the rows loaded so far (one page), but the request
-// carries only `topic` and `before`, so the server marks every unread article of the topic up to the
-// watermark. The confirmation understates what the tap does, and AC5's wording ("that were loaded") does
-// not match the server either. `test.fail` flips red when it is fixed: remove the marker then.
+// DEF-112 (fixed): with a topic chosen the server marks every unread article of the topic up to the
+// watermark, so the confirmation takes its number from the topic's unread count (`/api/counts/topics`)
+// rather than the rows loaded so far (one page).
 test('DEF-112, AC5: the number in the Mark all as read confirmation is the number of articles that get marked, when the topic has more unread than one page', async ({
   page,
 }) => {
-  test.fail(true, 'DEF-112');
   seedListData({
     entries: Array.from({ length: 70 }, (_, i) => ({
       id: 9800 + i,

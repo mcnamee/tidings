@@ -809,7 +809,7 @@ describe('TID-067: the Recommended sort control', () => {
     expect(screen.queryByTestId('sort-note')).not.toBeInTheDocument();
   });
 
-  it('says when Recommended is unavailable', async () => {
+  it('shows nothing when Recommended cannot apply yet', async () => {
     api.set(RECOMMENDED(), withSort([entry(1)], 'unavailable'));
     renderApp('/all', { listSort: 'recommended' });
     await screen.findByText('Title 1');

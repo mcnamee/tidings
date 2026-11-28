@@ -261,13 +261,10 @@ describe('TID-077 AC4 and AC14: what goes into the prompt', () => {
     expect(p.user).toBe(`1. ${'a'.repeat(400)}`);
   });
 
-  // DEF-111: clipping by UTF-16 unit can cut an emoji in half and send a lone surrogate to the model.
-  it.fails(
-    'DEF-111: an emoji at the clip boundary does not leave half a character in the prompt',
-    () => {
-      const p = buildTagPrompt([{ title: `${'a'.repeat(399)}\u{1F600}`, summary: null }]);
-      // `isWellFormed` is ES2024; the workers runtime has it, the repo's TypeScript lib does not yet.
-      expect((p.user as string & { isWellFormed(): boolean }).isWellFormed()).toBe(true);
-    },
-  );
+  // DEF-111: the clip never cuts an emoji in half, so no lone surrogate reaches the model.
+  it('DEF-111: an emoji at the clip boundary does not leave half a character in the prompt', () => {
+    const p = buildTagPrompt([{ title: `${'a'.repeat(399)}\u{1F600}`, summary: null }]);
+    // `isWellFormed` is ES2024; the workers runtime has it, the repo's TypeScript lib does not yet.
+    expect((p.user as string & { isWellFormed(): boolean }).isWellFormed()).toBe(true);
+  });
 });

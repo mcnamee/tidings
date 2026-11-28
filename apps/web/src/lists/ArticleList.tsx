@@ -12,6 +12,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowUp, Check, CheckCheck, Loader2, SlidersHorizontal } from 'lucide-react';
 import {
   MARK_ALL_CONFIRM_OVER,
+  TOPIC_SCAN_LIMIT,
   type EntryListState,
   type EntryListView,
   type Subscription,
@@ -327,8 +328,18 @@ export function ArticleList({
       : view === 'folder'
         ? counts.data?.folders[id ?? '']
         : counts.data?.subscriptions[id ?? ''];
-  // There are no per-topic counts, so a topic's number is the unread rows loaded so far.
-  const toMark = topic ? loadedUnread : Math.max(known ?? 0, loadedUnread);
+  // DEF-112: the server marks every unread article of the topic up to the watermark, so a topic's number is
+  // its unread count from `GET /api/counts/topics` (the one the chip row uses), not the rows loaded so far.
+  // That count is exact only while the whole unread backlog fits the scan (TOPIC_SCAN_LIMIT); beyond it
+  // it is a floor, and the sheet says "N+" like a count that is at least that many.
+  const showRow = view === 'all' && chips.length > 0;
+  const topicCounts = useTopicCounts(showRow && (state === 'unread' || topic !== null));
+  const topicKnown = topic ? topicCounts.data?.topics[topic.slug] : undefined;
+  const topicFloor = topicKnown !== undefined && (counts.data?.total ?? 0) > TOPIC_SCAN_LIMIT;
+  const toMark = topic
+    ? Math.max(topicKnown ?? 0, loadedUnread)
+    : Math.max(known ?? 0, loadedUnread);
+  const markLabel = (n: number) => `${formatCount(n)}${topic && topicFloor ? '+' : ''}`;
   function markAll() {
     if (!asOf) return;
     setConfirming(false);
@@ -398,8 +409,6 @@ export function ArticleList({
   // TID-078 amendment: with Unread only on, a chip shows only while that topic has unread articles (the
   // chosen one always stays, so the person is never stranded). No chip but All: no row. While the numbers
   // load a skeleton holds the place; if they cannot load, every chosen chip shows.
-  const showRow = view === 'all' && chips.length > 0;
-  const topicCounts = useTopicCounts(showRow && state === 'unread');
   const unreadByTopic = topicCounts.data?.topics;
   const shownTopics =
     state !== 'unread' || !unreadByTopic
@@ -584,8 +593,8 @@ export function ArticleList({
         <Sheet
           title={
             topic
-              ? `Mark ${formatCount(toMark)} ${topic.name} articles as read?`
-              : `Mark ${formatCount(toMark)} articles as read?`
+              ? `Mark ${markLabel(toMark)} ${topic.name} articles as read?`
+              : `Mark ${markLabel(toMark)} articles as read?`
           }
           onClose={() => setConfirming(false)}
         >
@@ -595,7 +604,7 @@ export function ArticleList({
               onClick={markAll}
               className="flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-accent px-4 text-base font-medium text-accent-fg"
             >
-              Mark {formatCount(toMark)} as read
+              Mark {markLabel(toMark)} as read
             </button>
             <button type="button" onClick={() => setConfirming(false)} className={SHEET_BUTTON}>
               Cancel

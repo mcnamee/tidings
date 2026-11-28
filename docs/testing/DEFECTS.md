@@ -25,7 +25,7 @@ Entry template:
 
 - Story: TID-078 (AC5), `apps/web/src/lists/ArticleList.tsx` (`toMark`), `apps/web/src/lib/markAllRead.ts`
 - Severity: S3. Owner: SE (PM to settle which behaviour AC5 means, see below).
-- Status: Open
+- Status: Fixed (r3-fixes, option (a): the confirmation and the 20-article threshold take the topic's unread count from `/api/counts/topics`; shown as "N+" when the unread backlog is over `TOPIC_SCAN_LIMIT`, since the count is then a floor; `test.fail` removed)
 - Found by: `e2e/specs/tid-078-qa.spec.ts` > "DEF-112, AC5: the number in the Mark all as read confirmation is the number of articles that get marked ..." (`test.fail`; remove the marker when fixed). Confirmed in mobile-light by running it without the marker: expected 50, received 74.
 - Steps to reproduce: have 74 unread articles tagged AI (more than the 50 of one page), choose the AI chip, tap the tick (Mark all as read).
 - Expected: the confirmation names the number that will be marked, and the request marks that number. AC5 says the tick "marks only that topic's unread articles that were loaded".
@@ -37,7 +37,7 @@ Entry template:
 
 - Story: TID-077 (AC4: "each entry's title and summary clipped to 400 characters"), TID-067 (same function), `apps/worker/src/recommend/embed.ts` (`embeddingText`, `joined.slice(0, EMBED_TEXT_CHARS)`)
 - Severity: S4. Owner: SE.
-- Status: Open
+- Status: Fixed (r3-fixes: `embeddingText` drops a trailing lone high surrogate instead of splitting a pair; output is unchanged for every other text, so stored embeddings stay valid; `it.fails` removed)
 - Found by: `apps/worker/src/recommend/topics.adversarial.test.ts` > "DEF-111: an emoji at the clip boundary does not leave half a character in the prompt" (`it.fails`; remove the marker when fixed). Confirmed: the prompt ends in U+D83D.
 - Steps to reproduce: `buildTagPrompt([{ title: 'a'.repeat(399) + '\u{1F600}', summary: null }])`.
 - Expected: valid text (clip by code point, as `clipCodePoints` does for DEF-061).
@@ -48,7 +48,7 @@ Entry template:
 
 - Story: TID-067 AC5, TID-077 AC6, TID-078 AC5, spec 8.5
 - Severity: S4 (documentation). Owner: PM for the backlog and spec; SE for the comments.
-- Status: Open
+- Status: Fixed (r3-fixes: items 1 to 5 done; item 1 test renamed "shows nothing when Recommended cannot apply yet"; spec 8.5 and 6.2 say slug; AC6 already gave 8,000; migration 0013 comment only, no SQL changed; DEF-112 comment replaced)
 - Found by: reading the ACs against the code and tests (QA round 3).
 - Items:
   1. TID-067 AC5 says the cold-start fallback "says so on screen". The owner removed the note on 2026-11-19 (`docs/ux/FLOWS.md`, "When it cannot apply yet there is no note"), so the build shows nothing and `ArticleList.test.tsx` > "says when Recommended is unavailable" asserts that nothing is shown (the name says the opposite). The AC should be reworded to match the owner's decision, and the test renamed.

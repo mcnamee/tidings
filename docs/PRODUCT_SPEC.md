@@ -539,7 +539,7 @@ type UserSettings = {
   hideReadFeeds: boolean;                  // default false
   markReadOnScroll: boolean;               // default true (TID-026)
   listSort: 'newest' | 'recommended';      // default 'newest' (TID-067); kept across devices
-  topicChips: string[];                    // default [] (TID-078): topic IDs shown as chips on All articles, in order;
+  topicChips: string[];                    // default [] (TID-078): topic slugs shown as chips on All articles, in order;
                                            // unique, known active topics only, at most 28; retired IDs dropped on read
 };
 ```
@@ -868,7 +868,7 @@ Rate limits for Public routes: 10 requests / 10 min per IP per route family (set
 
 | Method & path | Request | Response |
 |---|---|---|
-| `GET /api/entries` | Query: `view=all\|folder\|feed`, `id` (folder or subscription ID; required unless `view=all`), `state=unread\|all` (default from settings), `sort=newest\|recommended` (default `newest`, TID-067), `topic` (a topic ID, `view=all` only, TID-078), `limit`, `cursor` | `200 { items: EntrySummary[], nextCursor: string \| null, asOf: string, sort: 'newest' \| 'recommended', sortNote?: 'cold_start' \| 'unavailable' }` |
+| `GET /api/entries` | Query: `view=all\|folder\|feed`, `id` (folder or subscription ID; required unless `view=all`), `state=unread\|all` (default from settings), `sort=newest\|recommended` (default `newest`, TID-067), `topic` (a topic slug such as `formula-1`; an ID is `400`; `view=all` only, TID-078), `limit`, `cursor` | `200 { items: EntrySummary[], nextCursor: string \| null, asOf: string, sort: 'newest' \| 'recommended', sortNote?: 'cold_start' \| 'unavailable' }` |
 | `GET /api/entries/:id` | – | `200 Entry` |
 | `PATCH /api/entries/:id` | `{ isRead?: boolean, isStarred?: boolean }` (`isStarred` accepted from M2) | `200 EntrySummary` |
 | `POST /api/entries/:id/engagement` | `{ kind: 'open' \| 'click' }` (strict) | `200 { recorded: boolean }` (`false` when that kind was already recorded) |
@@ -892,7 +892,7 @@ Single-entry routes (TID-019): `GET /api/entries/:id` returns the `Entry` (raw `
 - **`GET /api/topics`** returns the active system list. It needs a session like every route, and the SPA caches it for 24 hours.
 - **`topic` on `GET /api/entries`.** It is accepted only with `view=all`. With `folder` or `feed`, or with an unknown or retired ID, the response is `400 validation_failed`. It filters to entries with that topic in any of their 3 slots, works with both `state` values and both `sort` values, and is scoped to the caller like the rest of the query. Each page scans at most **1,000** of the caller's index rows (`TOPIC_SCAN_LIMIT`, §8.6), so a page can hold fewer than `limit` items, or none, while `nextCursor` is not null. Clients must keep paging until `nextCursor` is null before concluding there is nothing more.
 - **`topic` on `POST /api/entries/mark-all-read`.** It is optional, under the same rules, and marks only that topic's unread entries published at or before `before`.
-- **The chip setting** is `topicChips` in `PATCH /api/me` settings (§6.2): an array of known, active, unique topic IDs, at most 28, and anything else is `400 validation_failed`. The array replaces the stored one whole (`json_patch` replaces arrays), which is what reordering needs.
+- **The chip setting** is `topicChips` in `PATCH /api/me` settings (§6.2): an array of known, active, unique topic slugs, at most 28, and anything else is `400 validation_failed`. The array replaces the stored one whole (`json_patch` replaces arrays), which is what reordering needs.
 
 **Per-topic unread counts (TID-078 amendment, ADR 0021 amendment 4).** `GET /api/counts/topics` is a sibling of `GET /api/counts`, so the sidebar's counts stay one cheap read and only a screen showing chips asks for it. It reads the caller's newest `TOPIC_SCAN_LIMIT` (1,000) unread `user_entries` rows from `ue_unread_all` (`user_id = ?` and `is_read = 0` in a bounded subquery), joins each to `entries` by primary key, and unpacks `entries.topics` in the Worker (no SQL on the packed bits, nothing written). At most about 2 × 1,000 = 2,000 rows read per call (§9.5); with more than 1,000 unread, a count is a floor for the newest 1,000. Retired and unknown IDs are left out. The SPA asks only while the chip row is wanted (All articles, chips chosen, Unread only on) and refetches it with the counts: on focus, every 5 minutes while visible, and after read-state changes (its query key is `['counts', 'topics']`, under `['counts']`). Apart from that, a topic is a value from a fixed list, not an object ID, so there is no new isolation input, but a test checks that a topic list holds only the caller's entries.
 

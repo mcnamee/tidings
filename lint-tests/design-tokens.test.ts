@@ -33,6 +33,7 @@ const SHIPPED_CSS = read('apps/web/src/index.css');
 const DESIGN_SYSTEM = read('docs/ux/DESIGN_SYSTEM.md');
 const THEME_INIT = read('apps/web/public/theme-init.js');
 const INDEX_HTML = read('apps/web/index.html');
+const MANIFEST = read('apps/web/public/manifest.webmanifest');
 
 const THEMES = ['light', 'dark'] as const;
 
@@ -158,6 +159,12 @@ function chromeDrift(initJs: string, html: string, tokens: Themes): string[] {
 describe('browser chrome colours follow --c-bg (owner-approved canvas colour)', () => {
   it('theme-init.js BAR and the index.html theme-color equal --c-bg', () => {
     expect(chromeDrift(THEME_INIT, INDEX_HTML, shipped)).toEqual([]);
+  });
+
+  it('the web manifest theme_color and background_color equal --c-bg (light)', () => {
+    const m = JSON.parse(MANIFEST) as { theme_color?: string; background_color?: string };
+    expect(m.theme_color?.toLowerCase()).toBe(shipped.light.bg);
+    expect(m.background_color?.toLowerCase()).toBe(shipped.light.bg);
   });
 
   it('DESIGN_SYSTEM.md section 9 documents the same values', () => {
