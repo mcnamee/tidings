@@ -5,7 +5,7 @@
 // Shape (mirrors an Inoreader export):
 //  - 18 top-level folders (outline without xmlUrl), one of which ("Tech") has a nested folder
 //  - ~250 feed outlines (type="rss", xmlUrl, htmlUrl, title/text)
-//  - one feed that appears in two folders (https://shared.example.test/feed.xml)
+//  - one feed that appears in two folders (https://shared.example.org/feed.xml)
 //  - a few feeds at the root, outside any folder
 //  - a few invalid entries (no xmlUrl, bad scheme) for the import preview's "invalid" count
 
@@ -33,8 +33,8 @@ const FOLDERS = [
 const NESTED = { parent: 'Tech', name: 'Tech / Open Source', feeds: 8 };
 const SHARED = {
   title: 'Shared Feed (in two folders)',
-  xmlUrl: 'https://shared.example.test/feed.xml',
-  htmlUrl: 'https://shared.example.test/',
+  xmlUrl: 'https://shared.example.org/feed.xml',
+  htmlUrl: 'https://shared.example.org/',
   folders: ['Science', 'Culture'],
 };
 
@@ -60,24 +60,24 @@ export function generateOpml(): string {
     const f = folder;
     lines.push(`    <outline text="${f}" title="${f}">`);
     for (let n = 0; n < FEEDS_PER_FOLDER; n++) {
-      lines.push(feed(`${folder.replace('&amp;', '&')} Feed ${n + 1}`, `f${fi}-${n}.example.test`, '      '));
+      lines.push(feed(`${folder.replace('&amp;', '&')} Feed ${n + 1}`, `f${fi}-${n}.example.org`, '      '));
     }
     if (folder === NESTED.parent) {
       lines.push(`      <outline text="Open Source" title="Open Source">`);
       for (let n = 0; n < NESTED.feeds; n++) {
-        lines.push(feed(`Open Source Feed ${n + 1}`, `oss-${n}.example.test`, '        '));
+        lines.push(feed(`Open Source Feed ${n + 1}`, `oss-${n}.example.org`, '        '));
       }
       lines.push('      </outline>');
     }
     if (SHARED.folders.includes(folder)) {
-      lines.push(feed(SHARED.title, 'shared.example.test', '      '));
+      lines.push(feed(SHARED.title, 'shared.example.org', '      '));
     }
     lines.push('    </outline>');
   });
 
   // Root-level feeds (Inoreader exports unfiled feeds here).
   for (let n = 0; n < 5; n++) {
-    lines.push(feed(`Unfiled Feed ${n + 1}`, `root-${n}.example.test`, '    '));
+    lines.push(feed(`Unfiled Feed ${n + 1}`, `root-${n}.example.org`, '    '));
   }
 
   // Invalid entries.

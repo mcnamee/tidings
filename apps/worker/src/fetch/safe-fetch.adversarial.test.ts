@@ -146,7 +146,7 @@ describe('public addresses in unusual forms are still allowed (no over-blocking)
     'http://example.com./',
     'http://example.com:0080/',
     'https://example.com:443/',
-    'https://xn--bcher-kva.example/',
+    'https://xn--bcher-kva.de/',
     'http://8.8.8.8/',
     'http://169.253.0.1/', // just below link-local
     'http://172.15.255.255/', // just below 172.16/12

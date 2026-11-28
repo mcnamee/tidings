@@ -58,7 +58,7 @@ Owner: product-manager. Last updated 2026-11-17 (TID-053 email sign-in added, AD
 | TID-078 | Topic chips on All articles, and the Topics setting to choose and order them (ADR 0021) | R3 | Built (branch `tid-078-topic-chips`; awaiting tester verification, UX review and PM acceptance) | TID-077, TID-074 |
 | TID-079 | Hide articles by topic or keyword, per feed or folder | Later | Later (deferred by the owner 2026-11-26; not scheduled) | TID-078 |
 | TID-023 | Persisted client cache and installable PWA shell | R3 | Ready | TID-018, 019 |
-| TID-036 | SSRF guard hardening (TID-010 follow-up) | R3 | Ready | TID-010 |
+| TID-036 | SSRF guard hardening (TID-010 follow-up) | R3 | Built | TID-010 |
 | TID-037 | Design-token drift and contrast check in CI (TID-006 follow-up) | R3 | Ready | TID-006 |
 | TID-038 | E2E harness stability: host sleep and shared local state (now includes DEF-090) | R3 | Ready | TID-005 |
 | TID-051 | Mark all as read skips late arrivals with old dates | R3 | Ready | TID-020 |
@@ -826,7 +826,7 @@ Known risks: (a) a Worker fetching another workers.dev Worker on the same accoun
 
 - **Agents:** SE, QA, PM
 - **Depends on:** TID-010
-- **Status:** Ready (small; can run in parallel with TID-011 fixes)
+- **Status:** Built (branch `tid-036-ssrf-hardening`, 2026-11-28; awaiting QA and PM acceptance)
 - **Spec:** §10.6 rules 3 and the `ALLOW_FETCH_HOSTS` paragraph
 
 **User story:** As the owner, I want the fetcher to refuse every reserved or non-public destination, not just the common ones, so that misconfiguration or odd DNS can't turn it into a probe.
@@ -839,6 +839,15 @@ Known risks: (a) a Worker fetching another workers.dev Worker on the same accoun
 4. Given `APP_ORIGIN` values `http://localhost:8787/x`, `http://localhost:8787/?a`, `http://localhost:8787/#f` and `https://localhost:8787`, then `isLocalDevOrigin` is false. `http://localhost:8787` and `http://localhost:8787/` are true.
 
 **Out of scope:** DNS resolution checks (residual risk R5).
+
+**Engineer's notes (2026-11-28)**
+
+- Code: `packages/shared/src/address.ts` (`BLOCKED_SUFFIXES`, `isBlockedIPv4`, `isBlockedIPv6`) and `apps/worker/src/fetch/config.ts` (`isLocalDevOrigin` is now an exact match on the raw string; `ALLOW_FETCH_HOSTS` present but blank is a `FetchConfigError`). Spec §10.6 already described all of this, so no spec change was needed.
+- **AC2 registry check.** Both IANA CSVs were fetched on 2026-11-28 (last modified 2026-10-13); the date is recorded in `apps/worker/src/fetch/address.test.ts`. Beyond the ranges named in the AC, the only gap was `192.88.99.2/32` (6a44-relay anycast), now blocked. The rest of the table already passed. `192.88.99.0/24` (deprecated 6to4 relay anycast) has a blank "Globally Reachable" cell in the registry and is left allowed.
+- **Where the code is stricter or looser than "every non-globally-reachable range":** `::ffff:0:0/96` is judged by its embedded IPv4 address (spec rule 3), so `::ffff:8.8.8.8` stays allowed although the registry marks the block not globally reachable; `64:ff9b::/96` (NAT64, globally reachable in the registry) stays blocked wholesale because only 2000::/3 is accepted, which is stricter than "judged by embedded IPv4"; the whole of `2001::/23` and `192.0.0.0/24` are refused including their globally reachable sub-ranges (as the AC says).
+- **AC4 went further than the examples.** Matching is on the raw string, so an empty `?` or `#` (`http://localhost:8787?`, `http://localhost:8787/#`) is also refused; `URL` would have hidden them.
+- **Fixture changes (the new `.test` and `.example` rules refuse hosts that tests used as stand-ins for public sites):** `e2e/fixtures/opml/generate-opml.ts` and the regenerated `inoreader-export.opml` now use `*.example.org` instead of `*.example.test`; two worker tests use `cdn.nbcnews.com` and `xn--bcher-kva.de` instead of `*.example` hosts.
+
 
 ---
 
