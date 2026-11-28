@@ -50,19 +50,19 @@ Owner: product-manager. Last updated 2026-11-17 (TID-053 email sign-in added, AD
 | TID-058 | Pinned header on pull, app-style article slide-in | R2 | Done (deployed 2026-11-18) | TID-055 |
 | TID-059 | Launch splash screen (min 2 s) | R2 | Done (deployed 2026-11-18) | TID-057 |
 | TID-060 | News-style list rows and sans-serif article text | R2 | Done (deployed 2026-11-18) | TID-018 |
-| TID-061 | Hide duplicate articles across feeds (same URL or headline) | R2 | Built (ADR 0017, awaiting verification) | TID-012, TID-021 |
+| TID-061 | Hide duplicate articles across feeds (same URL or headline) | R2 | Done (accepted 2026-11-28 after QA round 3) | TID-012, TID-021 |
 | TID-057 | Logo, app icons, and installable full-screen app (TID-023 AC4 and AC6) | R2 | Done (deployed 2026-11-18) | TID-006 |
 | TID-066 | Recommended sort, stage 1: record engagement signals (owner request 2026-11-19, ADR 0018) | R3 | Done (deployed 2026-11-19; owner confirmed combined scoring) | TID-019, TID-021 |
-| TID-067 | Recommended sort, stage 2: embeddings, interest profile and "Recommended" sort (ADR 0018) | R3 | Built (branch `tid-067-recommended`; awaiting tester verification, UX review and PM acceptance) | TID-066 |
-| TID-077 | Topic tagging pipeline: migration 0013, model tags in batches, daily neuron cap, embedding fallback (ADR 0021) | R3 | Built on `tid-077-topic-tagging`, ready to verify (AC3 recorded: 87% strict, 95% with UK politics) | TID-067 |
-| TID-078 | Topic chips on All articles, and the Topics setting to choose and order them (ADR 0021) | R3 | Built (branch `tid-078-topic-chips`; awaiting tester verification, UX review and PM acceptance) | TID-077, TID-074 |
+| TID-067 | Recommended sort, stage 2: embeddings, interest profile and "Recommended" sort (ADR 0018) | R3 | Done (accepted 2026-11-28 after QA and UX round 3) | TID-066 |
+| TID-077 | Topic tagging pipeline: migration 0013, model tags in batches, daily neuron cap, embedding fallback (ADR 0021) | R3 | Done (accepted 2026-11-28 after QA round 3; AC3 accepted on the 39-article sample) | TID-067 |
+| TID-078 | Topic chips on All articles, and the Topics setting to choose and order them (ADR 0021) | R3 | Built, deployed; sent back 2026-11-28 for DEF-112 and UX must-fix M1, M2 (`docs/ux/reviews/r3-2026-11-28.md`) | TID-077, TID-074 |
 | TID-079 | Hide articles by topic or keyword, per feed or folder | Later | Later (deferred by the owner 2026-11-26; not scheduled) | TID-078 |
 | TID-023 | Persisted client cache and installable PWA shell | R3 | Ready | TID-018, 019 |
-| TID-036 | SSRF guard hardening (TID-010 follow-up) | R3 | Built | TID-010 |
-| TID-037 | Design-token drift and contrast check in CI (TID-006 follow-up) | R3 | Built | TID-006 |
+| TID-036 | SSRF guard hardening (TID-010 follow-up) | R3 | Done (deployed 2026-11-28) | TID-010 |
+| TID-037 | Design-token drift and contrast check in CI (TID-006 follow-up) | R3 | Done (2026-11-28) | TID-006 |
 | TID-038 | E2E harness stability: host sleep and shared local state (now includes DEF-090) | R3 | Ready | TID-005 |
 | TID-051 | Mark all as read skips late arrivals with old dates | R3 | Ready | TID-020 |
-| TID-052 | Focus the screen title on first load of a deep link | R3 | Built | TID-016 |
+| TID-052 | Focus the screen title on first load of a deep link | R3 | Done (deployed 2026-11-28) | TID-016 |
 | TID-039 | Deployed CPU gate (TID-012 AC13) | Later | Deferred (ADR 0014; run only if TID-047 shows CPU trouble) | TID-012 |
 | TID-025 … TID-035 | Comfort features | M2 | Later | R3 |
 | TID-040 … TID-045 | Later features | M3 | Later | M2 |
@@ -826,7 +826,7 @@ Known risks: (a) a Worker fetching another workers.dev Worker on the same accoun
 
 - **Agents:** SE, QA, PM
 - **Depends on:** TID-010
-- **Status:** Built (branch `tid-036-ssrf-hardening`, 2026-11-28; awaiting QA and PM acceptance)
+- **Status:** Done (built and deployed 2026-11-28; unit and workerd tests cover every AC, accepted by the orchestrator under the lighter workflow)
 - **Spec:** §10.6 rules 3 and the `ALLOW_FETCH_HOSTS` paragraph
 
 **User story:** As the owner, I want the fetcher to refuse every reserved or non-public destination, not just the common ones, so that misconfiguration or odd DNS can't turn it into a probe.
@@ -855,7 +855,7 @@ Known risks: (a) a Worker fetching another workers.dev Worker on the same accoun
 
 - **Agents:** SE, UX, PM
 - **Depends on:** TID-006
-- **Status:** Built (branch `tid-037-token-check`, 2026-11-28; awaiting UX, QA and PM acceptance)
+- **Status:** Done (2026-11-28; runs in `npm test` and CI; accepted by the orchestrator. Manifest colours added to the check with the R3 fixes)
 
 **User story:** As the owner, I want contrast to stay readable in both themes as the design evolves, so that night reading never regresses.
 
@@ -998,7 +998,7 @@ Known risks: (a) a Worker fetching another workers.dev Worker on the same accoun
 - **Agents:** SE, UX
 - **Depends on:** TID-016
 - **Release:** R3
-- **Status:** Built (branch `tid-052-deep-link-focus`, 2026-11-28; MVP UX review item 7, ADR 0015; awaiting UX, QA and PM acceptance)
+- **Status:** Done (deployed 2026-11-28; MVP UX review item 7, ADR 0015; first-load focus limited to sub-pages so the skip link stays the first Tab stop on lists; accepted by the orchestrator)
 
 **User story:** As a keyboard or screen-reader user, I want a page I open directly to start at its title, so that I hear where I am first.
 
@@ -1152,7 +1152,7 @@ Native apps; Inoreader API sync or starred-item migration (Q7); social features;
 - **Agents:** PM (refine), SE, QA
 - **Depends on:** TID-012 (refresh pipeline), TID-021 (retention, so the lookup window stays small)
 - **Release:** R2
-- **Status:** Built (branch `tid-061-dedup`, ADR 0017; awaiting tester verification and PM acceptance)
+- **Status:** Done. Accepted 2026-11-28: all 7 ACs pass (`docs/testing/qa-r3-verification-2026-11-28.md`); no UI to review.
 
 **User story:** As a reader who subscribes to overlapping feeds (for example BBC Top Stories and BBC Business), I want each story to appear only once in my lists, so that I don't read the same article twice.
 
@@ -1200,7 +1200,7 @@ Native apps; Inoreader API sync or starred-item migration (Q7); social features;
 - **Agents:** PM (refine and budget check), SE, UX, QA
 - **Depends on:** TID-066 (signals), TID-021 (hourly job)
 - **Release:** R3
-- **Status:** Built on branch `tid-067-recommended` (ADR 0018 amendment 2026-11-19, spec §7.7, §8.5, §8.6, §9). Awaiting tester verification, UX review at 375 px in both themes, and PM acceptance. Needs the Workers AI binding (`"ai": { "binding": "AI" }`, in `wrangler.jsonc`) at deploy; the deployed AI call has not been exercised (Workers AI is not available locally). Deviations and the one cost above 10% (read rows in the three-user worst case) are in the ADR amendment.
+- **Status:** Done. Accepted 2026-11-28: QA round 3 passes every testable AC (AC7 CPU measured in production, spec §9.9), UX passes AC9 with polish (`docs/ux/reviews/r3-2026-11-28.md`; P7, no on-screen indicator, stays by the owner's earlier decision). Originally built on branch `tid-067-recommended` (ADR 0018 amendment 2026-11-19, spec §7.7, §8.5, §8.6, §9). Awaiting tester verification, UX review at 375 px in both themes, and PM acceptance. Needs the Workers AI binding (`"ai": { "binding": "AI" }`, in `wrangler.jsonc`) at deploy; the deployed AI call has not been exercised (Workers AI is not available locally). Deviations and the one cost above 10% (read rows in the three-user worst case) are in the ADR amendment.
 
 **User story:** As the owner, I want a "Recommended" sort for my unread list that puts what I'm most likely to want first, so that I can get through a large backlog by interest rather than only by date.
 
@@ -1242,7 +1242,7 @@ The owner approved a second AI feature: tag each new article with up to 3 topics
 - **Agents:** SE, QA, PM (acceptance). The orchestrator reruns the accuracy script for AC3.
 - **Depends on:** TID-067 (embed step, `Recommender`, `entry_embeddings`, AI budget rows)
 - **Release:** R3
-- **Status:** Built (ADR 0021 Amendment 1: embedding stays every minute, tagging is its own hourly step with no queue, and the model answers by topic name). ACs below are as amended. Ready to verify.
+- **Status:** Done. Accepted 2026-11-28 after QA round 3 (DEF-111, S4, fixed separately). Built (ADR 0021 Amendment 1: embedding stays every minute, tagging is its own hourly step with no queue, and the model answers by topic name). ACs below are as amended. Ready to verify.
 
 **User story:** As the owner, I want every new article tagged with the topics it is about, so that I can later filter my list by topic the way I did with Inoreader's tags.
 
