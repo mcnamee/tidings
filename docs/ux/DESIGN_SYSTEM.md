@@ -59,7 +59,7 @@ The dark theme is not an inversion. Notable differences: text is `#dddcd7`, not 
 
 ### 2.2 The CSS (drop-in)
 
-These two blocks are the single source of truth. `docs/ux/check-contrast.mjs` reads them, so keep the `--c-name: #rrggbb;` format.
+These two blocks are the single source of truth. `docs/ux/check-contrast.mjs` reads them, so keep the `--c-name: value;` format (one declaration per line). `npm test` (`lint-tests/design-tokens.test.ts`) fails if `apps/web/src/index.css` differs from them, so change both together.
 
 ```css
 :root,
@@ -560,7 +560,7 @@ Icon inventory for TID-006 and the stories that follow:
 | Live system changes | While the choice is `system`, an OS change flips `data-theme` immediately, with no reload (AC3). While the choice is `light` or `dark`, OS changes are ignored. |
 | Cross-tab | A `storage` event on the key re-applies the theme in other tabs. |
 | Server mirror | Spec FR-ST-1: the server value wins after sign-in. When `['me']` loads, the app writes the server value to `localStorage` (remove for `system`) and dispatches `window.dispatchEvent(new Event('tidings:theme'))`. When the user changes the theme in Settings, the app does the same, then saves to the server. Sign-out keeps the stored value (it is a device preference). |
-| `meta theme-color` | One `<meta name="theme-color">` whose `content` the script sets to the header surface: `#ffffff` (light) or `#1b1c20` (dark), so the phone status bar matches the header. Keep these two values equal to `--c-surface`. |
+| `meta theme-color` | One `<meta name="theme-color">` whose `content` the script sets to the page canvas: `#f6f5f1` (light) or `#131417` (dark), so the phone status bar, the header (glass over the canvas, section 7) and the page read as one colour. Keep these two values equal to `--c-bg`; `lint-tests/design-tokens.test.ts` fails if they drift. |
 | Text size | `<html data-text-size="s|m|l">`, set by the same script from `localStorage['tidings.textSize']` (`m` is the default and the key is absent for it). Same mirror rule as theme. This avoids an article re-flowing when settings load. |
 
 ### 9.2 `public/theme-init.js`
@@ -571,7 +571,7 @@ Plain ES5-safe JavaScript, no dependencies, under 1 KB. Loaded as a blocking scr
 (function () {
   var KEY = 'tidings.theme';
   var SIZE_KEY = 'tidings.textSize';
-  var BAR = { light: '#ffffff', dark: '#1b1c20' }; // keep equal to --c-surface in both themes
+  var BAR = { light: '#f6f5f1', dark: '#131417' }; // keep equal to --c-bg in both themes
   var root = document.documentElement;
   var mq = window.matchMedia('(prefers-color-scheme: dark)');
 
@@ -606,7 +606,7 @@ Plain ES5-safe JavaScript, no dependencies, under 1 KB. Loaded as a blocking scr
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
-<meta name="theme-color" content="#ffffff" />
+<meta name="theme-color" content="#f6f5f1" />
 <script src="/theme-init.js"></script>   <!-- blocking, before any stylesheet -->
 <!-- Vite injects the stylesheet link and module script after this -->
 ```
@@ -619,7 +619,7 @@ Why this order: the script must run before the stylesheet is applied, so tokens 
 2. Key `light`, OS dark: `data-theme="light"`.
 3. Pref `system`, OS flips: `data-theme` follows with no navigation. Pref `dark`, OS flips to light: stays dark.
 4. `localStorage` throws (private mode, blocked): falls back to `system`; the app still renders.
-5. `meta[name=theme-color]` content equals the surface colour of the resolved theme.
+5. `meta[name=theme-color]` content equals the canvas colour (`--c-bg`) of the resolved theme.
 
 The manifest can carry only one `theme_color` and `background_color`; use the light values (`#ffffff` and `#f6f5f1`). The live meta tag handles the in-app status bar. Dark-mode launch splash on Android may therefore show light for a moment. This is the accepted single-`theme_color` limitation: TID-023 AC4 and FR-PW-1 (accepted by the PM, 2026-11-16). Do not try to work around it (no second manifest, no `media` variants); the icon set and wordmark are designed under TID-023.
 
