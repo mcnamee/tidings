@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Db, listEntries, sql, type EntryPage } from '../src/db';
+import { seedDataset } from './support/seed-dataset';
 
 // TID-004 AC5 (NFR-7: list queries read <= (limit + 1) * 2 rows) and user scoping of every
 // list query in src/db/entries.ts, on the seeded dataset from scripts/seed.mjs.
@@ -18,7 +19,7 @@ const db = new Db(env.DB);
 const run = (s: string, ...p: (string | number | null)[]) => db.run(sql(s, ...p));
 
 beforeAll(async () => {
-  for (const line of env.SEED_SQL.split('\n')) if (line.trim()) await env.DB.exec(line);
+  await seedDataset();
 
   await run(
     "INSERT INTO users (id, display_name, role, created_at) VALUES (?, 'B', 'member', ?)",

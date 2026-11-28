@@ -6,6 +6,7 @@ import { SESSION_COOKIE } from '../src/auth/session';
 import { Db, sql, unreadTopicCounts } from '../src/db';
 import { SOURCE_MODEL, packTopics } from '../src/recommend/topics';
 import { seedSession, seedUser } from './support/seed';
+import { seedDataset } from './support/seed-dataset';
 
 // TID-078 amendment (ADR 0021 amendment 3, spec 8.5): GET /api/counts/topics. User A = 'seed-user' owns
 // entries 1 to 500 (every 4th read); user B owns 1, 11 and 21; user C owns 2,000 unread entries.
@@ -32,7 +33,7 @@ async function get(user: string | null) {
 }
 
 beforeAll(async () => {
-  for (const line of env.SEED_SQL.split('\n')) if (line.trim()) await env.DB.exec(line);
+  await seedDataset();
   await seedUser(B);
   await seedUser(C);
   for (const [id, user] of [

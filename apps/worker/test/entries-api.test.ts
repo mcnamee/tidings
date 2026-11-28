@@ -5,6 +5,7 @@ import { createApp } from '../src/api/app';
 import { SESSION_COOKIE } from '../src/auth/session';
 import { Db, decodeCursor, encodeCursor, listEntries, sql, unreadCounts } from '../src/db';
 import { seedSession, seedUser } from './support/seed';
+import { seedDataset } from './support/seed-dataset';
 
 // TID-018 (spec 8.5, 8.6, ADR 0008, ADR 0012). The real API against local D1 on the seeded dataset
 // (scripts/seed.mjs): user A = 'seed-user' has 500 entries over 10 feeds (375 unread), folders
@@ -42,7 +43,7 @@ async function entries(user: string, query: string) {
 }
 
 beforeAll(async () => {
-  for (const line of env.SEED_SQL.split('\n')) if (line.trim()) await env.DB.exec(line);
+  await seedDataset();
   await seedUser(B);
   await run(
     "INSERT INTO folders (id, user_id, name, position, created_at) VALUES ('b-folder', ?, 'B folder', 0, ?)",

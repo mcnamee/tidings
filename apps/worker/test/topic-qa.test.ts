@@ -16,6 +16,7 @@ import {
 } from '../src/recommend/tag';
 import { buildTagPrompt, packTopics, SOURCE_MODEL, topicSlugs } from '../src/recommend/topics';
 import { seedSession, seedUser } from './support/seed';
+import { seedDataset } from './support/seed-dataset';
 
 // QA round 3 (TID-077 and TID-078): cases the engineer's topic-tagging, topic-filter and topic-counts
 // tests do not cover, written by the tester. User A = 'seed-user' owns entries 1 to 500 (every 4th
@@ -89,7 +90,7 @@ async function only(ids: number[]) {
 }
 
 beforeAll(async () => {
-  for (const line of env.SEED_SQL.split('\n')) if (line.trim()) await env.DB.exec(line);
+  await seedDataset();
   await seedUser(B);
   await run(
     'INSERT INTO subscriptions (id, user_id, feed_id, title_override, created_at) VALUES (?, ?, 1, NULL, ?)',

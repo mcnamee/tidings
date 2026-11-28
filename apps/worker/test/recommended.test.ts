@@ -17,6 +17,7 @@ import { runProfiles } from '../src/recommend/profile';
 import { listRecommended } from '../src/recommend/rank';
 import { DIMS, decodeProfile, encodeEmbedding, cosine, normalise } from '../src/recommend/vector';
 import { seedSession, seedUser } from './support/seed';
+import { seedDataset } from './support/seed-dataset';
 
 // TID-067 (ADR 0018, spec 6, 7, 8.5, 9) against local D1 on the seeded dataset: user A =
 // 'seed-user' owns entries 1 to 500 in 10 feeds (folder 1 = feeds 1-3); user B owns 1, 11 and 21.
@@ -111,7 +112,7 @@ const profile = async (user: string) =>
   )[0];
 
 beforeAll(async () => {
-  for (const line of env.SEED_SQL.split('\n')) if (line.trim()) await env.DB.exec(line);
+  await seedDataset();
   await seedUser(B);
   await run(
     'INSERT INTO subscriptions (id, user_id, feed_id, title_override, created_at) VALUES (?, ?, 1, NULL, ?)',

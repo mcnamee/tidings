@@ -21,16 +21,31 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   forbidOnly: CI,
+  // TID-038 AC6: no retries locally and one in CI, so flakiness isn't hidden. A test that passes on
+  // its retry is listed as flaky at the end of the run (support/summary-reporter.ts).
   retries: CI ? 1 : 0,
-  reporter: CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
+  // TID-038 AC3: every timeout is explicit. A failure in a fixture or in teardown fails that one test;
+  // the run carries on (maxFailures 0 means no stop).
+  maxFailures: 0,
+  // The full run is about 40 minutes on four projects; this only stops a run that is truly hung.
+  globalTimeout: 90 * 60_000,
+  timeout: 30_000,
+  expect: { timeout: 5_000 },
+  reporter: [
+    ['list'],
+    ['./support/summary-reporter.ts'],
+    ...(CI ? ([['html', { open: 'never' }]] as const) : []),
+  ],
   use: {
     baseURL,
+    actionTimeout: 10_000,
+    navigationTimeout: 20_000,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     // Cloud sessions can't download Playwright's Chromium, so use a preinstalled Chrome when set.
     ...(process.env.CHROME_PATH
-      ? { launchOptions: { executablePath: process.env.CHROME_PATH } }
-      : {}),
+      ? { launchOptions: { executablePath: process.env.CHROME_PATH, timeout: 60_000 } }
+      : { launchOptions: { timeout: 60_000 } }),
   },
   projects: [
     { name: 'mobile-light', use: { browserName: 'chromium', ...mobile, colorScheme: 'light' } },

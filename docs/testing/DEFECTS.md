@@ -72,10 +72,30 @@ Entry template:
 ### DEF-090: Intermittent E2E failures under load (toast offset at 200% text, offline banner in the shell console test)
 
 - Story: TID-038 (E2E harness stability). Severity: S4 (test flakiness, not a product defect). Owner: QA.
-- Status: Open
+- Status: Fixed on `tid-038-e2e-stability` (test changes only; verification runs are in TEST_STRATEGY.md)
 - Found by: orchestrator full E2E runs on 2026-11-17 in the cloud container.
 - Symptoms: `tid-006-large-text.spec.ts` "m2: toast sits exactly 12px above a bottom bar..." sometimes reads `--bottom-offset` as `57px` instead of empty; `tid-006-app-shell-qa.spec.ts` "AC6: no CSP violations..." sometimes doesn't see "You're offline. Showing saved articles." after `setOffline(true)`. Each failed once per full run on a different project (mobile-light, mobile-dark, desktop-dark) and passed on the other three and on rerun. Runs where agents were running unit tests at the same time failed more often.
-- Next step: investigate under TID-038 (likely a missing wait for the bottom-bar observer to settle and for the offline event to reach the app).
+- Cause, offline banner (reproduced, 7 of 24 runs on desktop with 6 busy processes, 0 on an idle machine): the test called `page.goto('/all')` and then went offline straight away on desktop (on mobile the drawer open and close happened to give the app time). `goto` resolves on the load event, when the session check is still running and the screen is the loading skeleton, which has no offline banner. The failure screenshot shows the skeleton. Not a product defect: the banner is part of the shell, and the shell was not there yet.
+- Cause, `--bottom-offset` 57px: the test already waits for the tall bar's offset to settle and compares against the value it read (the list's own 57 px bar republishes a frame later); it did not fail in 48 runs under the same load, so it is treated as already fixed by the earlier rewrite (commit 6049f42 and before) and left as is. If it comes back, the failing read is the `expect.poll(offset).not.toBe(tall)` after unmount.
+- Fix: the AC6 test waits for the "All articles" h1 before `setOffline(true)`, the same wait the other offline tests (`tid-006-app-shell.spec.ts` "offline shows the banner...", the AC5 axe offline test) already have. After the fix: 0 offline failures in 96 runs under load. The only failures left in that stress loop were `429` console errors, which are the 600 requests a minute per-user limit tripping because `--repeat-each` loops the route walk faster than any real run (see TEST_STRATEGY).
+
+### DEF-114: "AC4: every tap target is at least 44 x 44 px" reads 43.99998 px on the Close navigation button
+
+- Story: TID-038 (flake first seen under TID-006 AC4). Severity: S4 (test flakiness, not a product defect). Owner: QA.
+- Status: Fixed on `tid-038-e2e-stability` (test change only)
+- Found by: orchestrator combined run (one failure on mobile-dark, passed alone). Reproduced here: 7 of 50 runs on mobile with 6 busy processes, 0 of 50 after the fix.
+- Cause: `tid-006-app-shell.spec.ts` measured the drawer's controls with `boundingBox()` as soon as the dialog was visible, while the drawer was still sliding in (a parallax `translateX` on the panel, spec TID-075). A transformed box measured mid-transition has float error, so the 44 px button reads 43.99998. The size is right at rest. The slower the machine, the longer the slide is still in flight when the test measures.
+- Fix: wait for `document.getAnimations()` to be empty before measuring. The 44 px threshold is unchanged.
+
+### DEF-115: Worker test files fail to start under parallel load (`beforeAll` hook timed out in 10000ms)
+
+- Story: TID-038. Severity: S4 (test flakiness, not a product defect). Owner: QA.
+- Status: Fixed on `tid-038-e2e-stability` (test support and config only)
+- Found by: full `npm test` runs on 2026-11-28 (`engagement.test.ts`, `mark-all-read.test.ts` failed to start). Reproduced: with 8 busy processes the full Worker suite failed 4 files and 5 tests (`recommended-qa.test.ts` hook timeout, plus 5 s test timeouts in `api-guard`, `email-signin`, `topic-tagging`) and took 233 s.
+- Cause: 11 test files loaded the seeded dataset with about 1,030 sequential `await env.DB.exec(line)` calls inside `beforeAll`, which has vitest's default 10 s limit. Fine when idle (about 1 s), not when the machine is busy.
+- Fix: `seedDataset()` in `apps/worker/test/support/seed-dataset.ts` loads it in 6 `D1.batch` calls; the 11 files use it. `vitest.config.ts` sets explicit `testTimeout` 15 s and `hookTimeout` 30 s. Same 8-process load afterwards: 66 of 66 files pass, 135 s.
+- Left alone: CPU-budget tests read the real clock, so they are only meaningful on an idle machine (see TEST_STRATEGY). `topic-tagging.test.ts` AC15 read 6.85 ms against 2 ms in the loaded run and passed in the next one.
+- Not reproduced: the TID-007 setup tests getting `409` when several vitest processes run at once (TID-038 AC4). `scripts/parallel-worker-tests.mjs` ran 3 processes at once, 5 times (15 runs of 83 tests): no failures. The Worker pool gives every test file its own in-memory storage, so processes share nothing. The 409 is more likely from E2E runs sharing a port or `e2e/.wrangler-state` (a second run on the default ports reuses the first one's server while resetting a different database). No code change; TEST_STRATEGY now says to run one E2E run per working tree and to move both ports for any extra run.
 
 ### DEF-070: Next, Previous and leaving an article crash the screen in current Chromium (blank page)
 
@@ -145,8 +165,8 @@ Entry template:
 ### DEF-019: E2E run is not robust to the host sleeping (the "Playwright stalls")
 
 - Story: TID-008 verification, feeds TID-038 (E2E stability)
-- Severity: S3 (the suite reports failures that are not product failures). Owner: SE (TID-038).
-- Status: Open
+- Severity: S3 (the suite reports failures that are not product failures). Owner: QA (TID-038).
+- Status: Fixed on `tid-038-e2e-stability` (harness: `npm run test:e2e:full`, gap note in the run summary, explicit timeouts; see TEST_STRATEGY.md)
 - Found by: full `npm run test:e2e` on `tid-008-sign-in` (tip b964f3d), 3 failed, 669 passed, 80 skipped, 40.6 min.
 - Steps to reproduce: start the full run and leave the machine alone. macOS enters dark-wake cycles and goes back to sleep after about 3 minutes unless something holds a system-sleep assertion. Playwright and `wrangler dev` hold none (Chromium's "Capturing" assertion only stops display sleep).
 - Expected: either no failures, or failures that say what happened.
