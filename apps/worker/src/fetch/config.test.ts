@@ -9,12 +9,38 @@ const LOCAL = 'http://localhost:8788';
 
 // TID-010 AC6: ALLOW_FETCH_HOSTS can never take effect outside http://localhost:*.
 describe('ALLOW_FETCH_HOSTS guard', () => {
-  it('is empty when the var is absent or blank', () => {
+  it('is empty when the var is absent', () => {
     expect(resolveFetchPolicy({ APP_ORIGIN: PROD }).allowHosts).toEqual([]);
-    expect(resolveFetchPolicy({ APP_ORIGIN: PROD, ALLOW_FETCH_HOSTS: '  ' }).allowHosts).toEqual(
+  });
+
+  // TID-036 AC3: "present" includes empty and whitespace; it is no longer treated as unset.
+  it.each(['', ' ', '  \t\n'])(
+    'throws a configuration error for a blank var %j on a non-local origin',
+    (blank) => {
+      expect(() => resolveFetchPolicy({ APP_ORIGIN: PROD, ALLOW_FETCH_HOSTS: blank })).toThrow(
+        FetchConfigError,
+      );
+      expect(() => resolveFetchPolicy({ APP_ORIGIN: '', ALLOW_FETCH_HOSTS: blank })).toThrow(
+        FetchConfigError,
+      );
+    },
+  );
+
+  it('accepts a blank var on the local dev origin, with an empty allow-list', () => {
+    expect(resolveFetchPolicy({ APP_ORIGIN: LOCAL, ALLOW_FETCH_HOSTS: '' }).allowHosts).toEqual([]);
+    expect(resolveFetchPolicy({ APP_ORIGIN: LOCAL, ALLOW_FETCH_HOSTS: ' ' }).allowHosts).toEqual(
       [],
     );
   });
+
+  it.each(['http://localhost:8787/x', 'http://localhost:8787/?a', 'http://localhost:8787/#f'])(
+    'throws for a var set with APP_ORIGIN %j (path, query or fragment)',
+    (origin) => {
+      expect(() => resolveFetchPolicy({ APP_ORIGIN: origin, ALLOW_FETCH_HOSTS: 'a:1' })).toThrow(
+        FetchConfigError,
+      );
+    },
+  );
 
   it('is accepted when APP_ORIGIN is http://localhost:*', () => {
     expect(
@@ -47,9 +73,39 @@ describe('ALLOW_FETCH_HOSTS guard', () => {
     );
   });
 
-  it('isLocalDevOrigin is exact', () => {
-    expect(isLocalDevOrigin(LOCAL)).toBe(true);
-    expect(isLocalDevOrigin(PROD)).toBe(false);
+  // TID-036 AC4.
+  it.each([
+    'http://localhost:8787',
+    'http://localhost:8787/',
+    'http://localhost',
+    'http://localhost/',
+    'http://LOCALHOST:8787',
+  ])('isLocalDevOrigin(%j) is true', (origin) => {
+    expect(isLocalDevOrigin(origin)).toBe(true);
+  });
+
+  it.each([
+    'http://localhost:8787/x',
+    'http://localhost:8787/?a',
+    'http://localhost:8787/#f',
+    'http://localhost:8787?',
+    'http://localhost:8787/?',
+    'http://localhost:8787#',
+    'http://localhost:8787//',
+    'https://localhost:8787',
+    'http://localhost:',
+    'http://localhost:87a',
+    'http://localhost.:8787',
+    'http://localhost.evil.com',
+    'http://user@localhost:8787',
+    'http://localhost@evil.com',
+    ' http://localhost:8787',
+    'http://localhost:8787 ',
+    'http://127.0.0.1:8787',
+    PROD,
+    '',
+  ])('isLocalDevOrigin(%j) is false', (origin) => {
+    expect(isLocalDevOrigin(origin)).toBe(false);
   });
 });
 

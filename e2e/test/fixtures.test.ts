@@ -110,7 +110,7 @@ describe('Inoreader OPML fixture', () => {
     const counts = new Map<string, number>();
     for (const u of valid) counts.set(u, (counts.get(u) ?? 0) + 1);
     const dupes = [...counts].filter(([, n]) => n > 1);
-    expect(dupes).toEqual([['https://shared.example.test/feed.xml', 2]]);
+    expect(dupes).toEqual([['https://shared.example.org/feed.xml', 2]]);
   });
 
   it('includes entries that should be counted invalid', () => {

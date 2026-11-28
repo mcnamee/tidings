@@ -31,6 +31,18 @@ describe('Worker config guard (AC6)', () => {
     spy.mockRestore();
   });
 
+  // TID-036 AC3: a blank var on a production origin is refused, not treated as unset.
+  it.each(['', ' '])('refuses requests with a blank ALLOW_FETCH_HOSTS (%j)', async (blank) => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { status, body } = await call({
+      APP_ORIGIN: 'https://tidings.mcn.am',
+      ALLOW_FETCH_HOSTS: blank,
+    });
+    expect(status).toBe(500);
+    expect(body).toMatchObject({ error: { code: 'config_error' } });
+    spy.mockRestore();
+  });
+
   it('serves requests when the var is absent', async () => {
     const { status, body } = await call({ APP_ORIGIN: 'https://tidings.mcn.am' });
     expect(status).toBe(200);

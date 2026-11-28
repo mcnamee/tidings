@@ -349,9 +349,9 @@ describe('weak images and the outbound link (TID-072, ADR 0020)', () => {
   it('a story page with a source link beyond the first 16 KB of body text still works, within 128 KB', async () => {
     const id = await entry({ url: SD_URL, content: SD_DESC });
     fake.route(SD_URL, page(sdPage('<a href="https://www.nbcnews.com/late">late</a>', 100_000)));
-    fake.route('https://www.nbcnews.com/late', page(og('https://cdn.nbc.example/l.jpg', 800, 400)));
+    fake.route('https://www.nbcnews.com/late', page(og('https://cdn.nbcnews.com/l.jpg', 800, 400)));
     await runEnrichImages(deps());
-    expect(await imageOf(id)).toBe('https://cdn.nbc.example/l.jpg');
+    expect(await imageOf(id)).toBe('https://cdn.nbcnews.com/l.jpg');
   });
 
   it('stores a good article-page image without a second fetch', async () => {
