@@ -42,7 +42,7 @@ Owner: product-manager. Last updated 2026-11-17 (TID-053 email sign-in added, AD
 | TID-049 | Folder view read cost (DEF-050) | R2 | Done (deployed 2026-11-17; QA in the next test batch) | TID-018 |
 | TID-050 | Tell me which OPML folders weren't created | R2 | Ready | TID-016 |
 | TID-021 | Retention and maintenance job | R2 | Done (deployed 2026-11-18) | TID-012 |
-| TID-047 | Post-launch budget and CPU check (TID-024 AC3, AC4, AC6, AC7; replaces TID-039 as a gate) | R2 | Ready (48 h after launch, from 2026-11-19) | TID-024 |
+| TID-047 | Post-launch budget and CPU check (TID-024 AC3, AC4, AC6, AC7; replaces TID-039 as a gate) | R2 | Done in part (2026-11-28, spec §9.9; AC6 waits on the owner, AC7 needs a fixture) | TID-024 |
 | TID-054 | Article title opens the original | R2 | Done (deployed 2026-11-18) | TID-019 |
 | TID-026 | Mark as read on scroll (owner ruling: on by default) | R2 | Done (deployed 2026-11-18) | TID-019 |
 | TID-035 | Swipe the drawer closed; edge-swipe to open in the installed app | R2 | Done (deployed 2026-11-18) | TID-006 |
@@ -888,7 +888,7 @@ Known risks: (a) a Worker fetching another workers.dev Worker on the same accoun
 - **Agents:** PM (owner), QA
 - **Depends on:** TID-024
 - **Release:** R2
-- **Status:** Blocked
+- **Status:** Done in part (2026-11-28). AC3 and AC4 measured over 8 days of real use and recorded in spec §9.9: every budget under 70% except Workers AI on the two topic-tagging catch-up days (by design, capped under the free 10,000), and no `exceededCpu` outcomes, so TID-039 is not needed. AC6 (10 cold sign-ins) waits on the owner; AC7 (gzip cap in real workerd) needs a hosted fixture.
 
 **User story:** As the owner, I want to confirm that real use fits the free tier, so that I can cancel Inoreader with confidence.
 
