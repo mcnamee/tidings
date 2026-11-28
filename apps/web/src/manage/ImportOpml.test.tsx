@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ImportOpmlRequest, Subscription } from '@tidings/shared';
 import { App } from '../App';
 import { SESSION_KEY } from '../lib/session';
+import { ImportOpml } from './ImportOpml';
 import { installFakeApi, type FakeApi } from '../test-api';
 import { installMatchMedia } from '../test-utils';
 
@@ -141,6 +142,49 @@ describe('AC1: the preview comes before anything is sent', () => {
     expect(screen.getByText(/2 feeds in more than one folder/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Import 247 feeds' })).toBeInTheDocument();
     expect(posts()).toHaveLength(0);
+  });
+});
+
+describe('TID-052: focus on a direct load and between steps', () => {
+  it('a direct load of /manage/import starts on the shell h1, not the in-page h2 (AC1)', async () => {
+    renderImport();
+    const title = await screen.findByRole('heading', { level: 1, name: 'Import from OPML' });
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Choose your file' }),
+    ).toBeInTheDocument();
+    expect(title).toHaveFocus();
+    // Later renders must not move it to the step heading either.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(title).toHaveFocus();
+  });
+
+  it('the page itself does not take focus on mount, whatever its parent does (AC1)', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <ImportOpml />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole('heading', { level: 2, name: 'Choose your file' })).not.toHaveFocus();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('moving between steps still focuses the new step heading (AC2)', async () => {
+    const user = userEvent.setup();
+    answerImports();
+    renderImport();
+    await screen.findByRole('heading', { level: 1, name: 'Import from OPML' });
+    await choose(user, fixture());
+    const preview = await screen.findByRole('heading', { name: 'Found 253 feeds in 18 folders' });
+    await waitFor(() => expect(preview).toHaveFocus());
+
+    await user.click(screen.getByRole('button', { name: 'Import 247 feeds' }));
+    const progress = await screen.findByRole('heading', { name: 'Fetching your feeds' });
+    await waitFor(() => expect(progress).toHaveFocus());
   });
 });
 

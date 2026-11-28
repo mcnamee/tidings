@@ -107,6 +107,7 @@ Scroll position is restored on returning to a list (React Router scroll restorat
 - The document title is `Screen name - Tidings` and updates on every route change.
 - After a route change (not after Back/Forward) focus moves to the `h1`, which has `tabindex="-1"`, so screen-reader and keyboard users start at the top of the new screen.
 - After Back or Forward, the browser restores scroll and focus is left alone.
+- On the first load of a sub-page (`/manage/add`, `/manage/import`, `/settings/topics`), for example a bookmark or a reload, focus goes to the shell `h1`, not to the page's own first heading or field (TID-052). Between steps inside a page (Import: choose, preview, progress) focus still moves to that step's heading. On the first load of a list the skip link stays the first Tab stop.
 
 ### 1.8 Where the app opens
 

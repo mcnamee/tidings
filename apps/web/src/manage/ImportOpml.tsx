@@ -103,7 +103,14 @@ export function ImportOpml() {
   const busy = useRef(false);
 
   useEffect(() => () => abort.current?.abort(), []);
-  useEffect(() => heading.current?.focus(), [stage.kind]);
+  // Focus the heading of each step the person moves to, but not on first load: a deep link to
+  // /manage/import starts at the shell's title (TID-052). Comparing with the previous step, not a
+  // first-run flag, keeps StrictMode's second effect run from counting as a step change.
+  const shownKind = useRef<Stage['kind'] | null>(null);
+  useEffect(() => {
+    if (shownKind.current !== null && shownKind.current !== stage.kind) heading.current?.focus();
+    shownKind.current = stage.kind;
+  }, [stage.kind]);
 
   const error = (text: string) => setBanner({ tone: 'error', live: 'alert', text });
 
