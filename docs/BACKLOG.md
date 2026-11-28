@@ -33,7 +33,7 @@ Owner: product-manager. Last updated 2026-11-17 (TID-053 email sign-in added, AD
 | TID-019 | Article view and read state | MVP | Done (ADR 0015) | TID-018 |
 | TID-020 | Mark all as read | MVP | Done (ADR 0015) | TID-018 |
 | TID-024 | Production deployment and runbook (MVP scope, ADR 0014) | MVP | Done (live at tidings.mcn.am 2026-11-17; manual "Deploy now" workflow; CI on main only) | all MVP stories |
-| TID-053 | Sign in with an emailed link (ADR 0016; Resend amendment) | R2 | Built and deployed; AC15 (real email) pending the owner's first sign-in | TID-008 |
+| TID-053 | Sign in with an emailed link (ADR 0016; Resend amendment) | R2 | Done (AC15 confirmed by the owner 2026-11-28) | TID-008 |
 | TID-009 | Sign in with a recovery code | R2 | Done (deployed 2026-11-18) | TID-008 |
 | TID-017 | Export subscriptions as OPML | R2 | Ready (also shows the hidden Export OPML link in Settings) | TID-014 |
 | TID-015 | Feed health and "Refresh now" (now includes problem feeds first in Manage) | R2 | Ready | TID-014 |
@@ -306,7 +306,7 @@ Story details below keep their original order. The summary table gives each stor
 - **Depends on:** TID-008 (built and tested locally before TID-024; AC15 needs production and the owner's setup)
 - **Release:** R2, scheduled **next**, before the rest of R2 (owner's request, 2026-11-17)
 - **Spec:** FR-AU-9, §8.3, §9.4, §10.1, §10.2, §10.7, ADR 0016 (amends ADR 0002)
-- **Status:** Ready
+- **Status:** Done (2026-11-28). AC15 passed: the owner signed in with an emailed link from work in the week of 2026-11-21; production holds 2 sessions with `auth_method = 'email'`; `mcn.am` MX still lists only Google; `https://tidings.mcn.am` serves the app (200). Single use is covered by the automated tests.
 
 **User story:** As the owner signing in from a work computer that has neither my phone nor my password safe, I want Tidings to email me a one-time sign-in link, so that I can read my feeds there without a passkey or recovery code.
 

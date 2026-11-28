@@ -96,3 +96,7 @@ Owner decision, same day. On the Workers Free plan, Cloudflare email sending nee
 - **Free tier:** Resend free is 3,000 emails/month and 100/day. Our own cap is 10 sends/day, and one sign-in is one email and one subrequest. Unverified here (vendor numbers); AC15 checks delivery.
 - **Privacy:** Resend sees the owner's address and the sign-in link (which holds a live token for up to 15 minutes). That is accepted for a single-owner reader. The API key is a Workers secret (never in the repo or logs) and should be a sending-only key restricted to the `tidings.mcn.am` domain, so a leak can send mail but not read or manage the account.
 - **Consequence:** the verified-recipient restriction of `send_email` is gone, so "mail only the owner" rests on the code (the recipient is the `MAGIC_LINK_EMAIL` secret, never user input). Multi-user (M3) still needs a per-user address decision.
+
+## Result (2026-11-28)
+
+AC15 passed. The owner signed in with an emailed link from work (week of 2026-11-21); production holds 2 email-link sessions. `mcn.am` MX still lists only Google Workspace, and the app still serves at `https://tidings.mcn.am`. Delivery through Resend's free tier works; its quota numbers stay vendor-stated, and at a few sign-ins a month they are irrelevant.
