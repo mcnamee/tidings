@@ -59,7 +59,7 @@ Owner: product-manager. Last updated 2026-11-17 (TID-053 email sign-in added, AD
 | TID-079 | Hide articles by topic or keyword, per feed or folder | Later | Later (deferred by the owner 2026-11-26; not scheduled) | TID-078 |
 | TID-023 | Persisted client cache and installable PWA shell | R3 | Ready | TID-018, 019 |
 | TID-036 | SSRF guard hardening (TID-010 follow-up) | R3 | Built | TID-010 |
-| TID-037 | Design-token drift and contrast check in CI (TID-006 follow-up) | R3 | Ready | TID-006 |
+| TID-037 | Design-token drift and contrast check in CI (TID-006 follow-up) | R3 | Built | TID-006 |
 | TID-038 | E2E harness stability: host sleep and shared local state (now includes DEF-090) | R3 | Ready | TID-005 |
 | TID-051 | Mark all as read skips late arrivals with old dates | R3 | Ready | TID-020 |
 | TID-052 | Focus the screen title on first load of a deep link | R3 | Ready | TID-016 |
@@ -855,7 +855,7 @@ Known risks: (a) a Worker fetching another workers.dev Worker on the same accoun
 
 - **Agents:** SE, UX, PM
 - **Depends on:** TID-006
-- **Status:** Ready (small)
+- **Status:** Built (branch `tid-037-token-check`, 2026-11-28; awaiting UX, QA and PM acceptance)
 
 **User story:** As the owner, I want contrast to stay readable in both themes as the design evolves, so that night reading never regresses.
 
@@ -864,6 +864,14 @@ Known risks: (a) a Worker fetching another workers.dev Worker on the same accoun
 1. Given the shipped token CSS in `apps/web`, when `npm test` runs, then a test asserts that every `--c-*` token in both themes equals the value documented in `docs/ux/DESIGN_SYSTEM.md`, and fails with the token name on any mismatch.
 2. Given the same run, then the pair list from `docs/ux/check-contrast.mjs` is evaluated against the **shipped** CSS values and every pair meets its WCAG 2.2 AA threshold (4.5:1 body, 3:1 large text and UI).
 3. Given a deliberately lowered token in a test fixture, then both checks fail (mutation check, recorded in the PR).
+
+**Engineer's notes (2026-11-28)**
+
+- Test: `lint-tests/design-tokens.test.ts` (root Vitest project, so `npm test` and CI run it). It imports `parseTokens`, `pairs` and `evaluatePairs` from `docs/ux/check-contrast.mjs`, which now exports them and only runs its CLI when executed directly (`node docs/ux/check-contrast.mjs` and `--write` behave as before; the CLI also accepts `apps/web/src/index.css`).
+- **Current tokens.** All 74 pair checks pass on the shipped CSS and every `--c-*` token (including `--c-glass` and the `rgb()` scrim) equals the documented value, so no colour was changed. Nothing to report as failing.
+- **AC drift beyond `--c-*`:** the test also asserts that `BAR` in `apps/web/public/theme-init.js` and the `theme-color` in `apps/web/index.html` equal `--c-bg` (`#f6f5f1` / `#131417`). `DESIGN_SYSTEM.md` section 9 still documented the old `--c-surface` values (`#ffffff` / `#1b1c20`); I updated those lines to the owner-approved canvas values (no colour change in the app) and the test covers the doc too.
+- **AC3 mutation check.** Lowering `--c-text-muted` (light) in the real `index.css` to `#a09b90` failed both checks, naming it: `--c-text-muted (light): shipped #a09b90, documented #5b574f` and `text-muted on bg (light): 2.54:1, needs 4.5:1` (plus four more pairs). File reverted. The suite also holds fixture mutations (light and dark tokens, an rgb() token, doc-side change, missing and extra tokens, a non-hex pair token, an edited status-bar colour), so the check is covered in CI, not only once by hand.
+- **Not covered (for the PM and UX):** `public/manifest.webmanifest` has `theme_color` and `background_color` both `#ffffff`; section 9.4 of the design system says `#ffffff` and `#f6f5f1`. Not asserted because it is not a `--c-*` token and the PWA splash may be deliberate (TID-057). The pair list has no pair for text on the glass header (`--c-glass` over the page); it is the canvas colour at 75% alpha, so it behaves like `text` on `bg`, which is audited.
 
 ---
 

@@ -178,7 +178,7 @@ bundle exposes no toast trigger yet, with `e2e/support/bottom-bar-harness.ts` mo
 | AC5: axe on every route           | pass     | engineer "AC5" per route; QA adds drawer-open, offline banner, 320 px reflow, 200 status per route                                                                                 |
 | AC6: headers and no CSP violation | pass     | engineer "AC6"; QA headers on static files plus HSTS, violation listener with control, bundle has no inline code                                                                   |
 | Large text and layout (UX M1-M3, m1, m2) | pass | `tid-006-large-text.spec.ts`: M1 title wraps to two lines, M2 drawer footer inside the viewport, M3 undo toast not clipped, m2 toast 12 px above a measured bottom bar, m1 desktop header aligned to the content column. Each was mutation-checked: reverting its fix turns it red |
-| AC7: contrast ratios              | untested | UX verifies with `docs/ux/check-contrast.mjs`; not run by the tester                                                                                                              |
+| AC7: contrast ratios              | untested | UX verifies with `docs/ux/check-contrast.mjs`; since TID-037 `lint-tests/design-tokens.test.ts` runs it on the shipped CSS in `npm test`                                                              |
 
 Technique notes. The no-flash check records the frames the compositor produced
 (`Page.startScreencast`), decodes them in a scratch page and classifies the bottom-centre pixel, with the
