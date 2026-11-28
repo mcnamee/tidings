@@ -48,7 +48,7 @@ const formatCount = (n: number) => COUNT_FORMAT.format(n);
 
 /** A 44px icon button in the header's right-hand slot. */
 const HEADER_ICON =
-  'inline-flex size-11 shrink-0 items-center justify-center rounded-md text-fg active:bg-sunken disabled:text-fg-muted';
+  'inline-flex size-[44px] shrink-0 items-center justify-center rounded-md text-fg active:bg-sunken disabled:text-fg-muted';
 
 const BUTTON =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-line-strong bg-surface px-4 text-base font-medium text-fg active:bg-sunken';
@@ -334,6 +334,9 @@ export function ArticleList({
   // it is a floor, and the sheet says "N+" like a count that is at least that many.
   const showRow = view === 'all' && chips.length > 0;
   const topicCounts = useTopicCounts(showRow && (state === 'unread' || topic !== null));
+  // The tick waits for the topic's number (a moment), so it never offers the loaded-rows figure, which is smaller.
+  const topicWaiting =
+    topic !== null && topicCounts.isPending && topicCounts.fetchStatus === 'fetching';
   const topicKnown = topic ? topicCounts.data?.topics[topic.slug] : undefined;
   const topicFloor = topicKnown !== undefined && (counts.data?.total ?? 0) > TOPIC_SCAN_LIMIT;
   const toMark = topic
@@ -551,7 +554,7 @@ export function ArticleList({
             type="button"
             aria-label="Mark all as read"
             onClick={() => (toMark > MARK_ALL_CONFIRM_OVER ? setConfirming(true) : markAll())}
-            disabled={!asOf || toMark === 0}
+            disabled={!asOf || toMark === 0 || topicWaiting}
             className={HEADER_ICON}
           >
             <CheckCheck aria-hidden="true" className="size-6" strokeWidth={1.75} />

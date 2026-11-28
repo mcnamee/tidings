@@ -130,7 +130,7 @@ describe('opening', () => {
     expect(dialog()).not.toBeInTheDocument();
     expect(filtersButton()).toHaveAttribute('aria-expanded', 'false');
     expect(filtersButton().closest('header')).not.toBeNull();
-    expect(filtersButton()).toHaveClass('size-11');
+    expect(filtersButton()).toHaveClass('size-[44px]');
 
     await open();
     const panel = screen.getByRole('dialog', { name: 'Filters' });

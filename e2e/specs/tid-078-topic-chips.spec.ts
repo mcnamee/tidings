@@ -126,7 +126,7 @@ test('Settings, Topics: choose topics, put them in order by keyboard and by drag
   await expect(row(page)).toHaveCount(0); // none chosen: no row
 
   await page.goto('/settings');
-  const link = page.getByRole('link', { name: /^Topics\s*None chosen/ });
+  const link = page.getByRole('link', { name: /^Topics, None chosen/ });
   await link.click();
   await expect(page).toHaveURL('/settings/topics');
   await expect(page.getByRole('heading', { level: 1, name: 'Topics' })).toBeVisible();

@@ -112,7 +112,7 @@ describe('TID-074: the tick button', () => {
     await screen.findByText('Title 1');
     const tick = markAllButton();
     expect(tick.closest('header')).not.toBeNull();
-    expect(tick).toHaveClass('size-11');
+    expect(tick).toHaveClass('size-[44px]');
     expect(tick).toBeEnabled();
     expect(document.getElementById('bottom-bar')).toBeEmptyDOMElement();
     expect(screen.queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument();

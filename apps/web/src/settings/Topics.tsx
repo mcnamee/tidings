@@ -23,7 +23,7 @@ import { useTopicChips } from './useTopicChips';
  */
 
 const CARD = 'mt-2 divide-y divide-line rounded-lg border border-line bg-surface';
-const ROW = 'flex min-h-14 items-center gap-1 px-1';
+const ROW = 'flex min-h-14 flex-wrap items-center gap-x-1 px-1';
 const ICON =
   'inline-flex size-11 shrink-0 items-center justify-center rounded-md text-fg-muted active:bg-sunken aria-disabled:opacity-40';
 const BUTTON =
@@ -310,36 +310,38 @@ export function Topics() {
                   >
                     <CircleMinus aria-hidden="true" className="size-6" strokeWidth={1.75} />
                   </button>
-                  <span className="min-w-0 flex-1 break-words py-2 text-base text-fg">
+                  <span className="min-w-0 flex-[1_1_9rem] break-words py-2 text-base text-fg">
                     {t.name}
                   </span>
-                  <button
-                    type="button"
-                    data-control="up"
-                    aria-label={`Move ${t.name} up`}
-                    aria-disabled={i === 0 || offline ? true : undefined}
-                    onClick={() => move(t.id, -1, 'up')}
-                    className={ICON}
-                  >
-                    <ChevronUp aria-hidden="true" className="size-6" strokeWidth={1.75} />
-                  </button>
-                  <button
-                    type="button"
-                    data-control="down"
-                    aria-label={`Move ${t.name} down`}
-                    aria-disabled={i === chosen.length - 1 || offline ? true : undefined}
-                    onClick={() => move(t.id, 1, 'down')}
-                    className={ICON}
-                  >
-                    <ChevronDown aria-hidden="true" className="size-6" strokeWidth={1.75} />
-                  </button>
-                  <span
-                    aria-hidden="true"
-                    data-testid={`grip-${t.id}`}
-                    onPointerDown={(e) => startDrag(e, t.id)}
-                    className={`${ICON} touch-none cursor-grab pointer-fine:active:cursor-grabbing`}
-                  >
-                    <GripVertical className="size-6" strokeWidth={1.75} />
+                  <span className="ml-auto flex shrink-0">
+                    <button
+                      type="button"
+                      data-control="up"
+                      aria-label={`Move ${t.name} up`}
+                      aria-disabled={i === 0 || offline ? true : undefined}
+                      onClick={() => move(t.id, -1, 'up')}
+                      className={ICON}
+                    >
+                      <ChevronUp aria-hidden="true" className="size-6" strokeWidth={1.75} />
+                    </button>
+                    <button
+                      type="button"
+                      data-control="down"
+                      aria-label={`Move ${t.name} down`}
+                      aria-disabled={i === chosen.length - 1 || offline ? true : undefined}
+                      onClick={() => move(t.id, 1, 'down')}
+                      className={ICON}
+                    >
+                      <ChevronDown aria-hidden="true" className="size-6" strokeWidth={1.75} />
+                    </button>
+                    <span
+                      aria-hidden="true"
+                      data-testid={`grip-${t.id}`}
+                      onPointerDown={(e) => startDrag(e, t.id)}
+                      className={`${ICON} touch-none cursor-grab pointer-fine:active:cursor-grabbing`}
+                    >
+                      <GripVertical className="size-6" strokeWidth={1.75} />
+                    </span>
                   </span>
                 </li>
               ))}
@@ -365,7 +367,7 @@ export function Topics() {
             <ul className={CARD}>
               {others.map((t) => (
                 <li key={t.id} className={`${ROW} pl-3`}>
-                  <span className="min-w-0 flex-1 break-words py-2 text-base text-fg">
+                  <span className="min-w-0 flex-[1_1_9rem] break-words py-2 text-base text-fg">
                     {t.name}
                   </span>
                   <button
