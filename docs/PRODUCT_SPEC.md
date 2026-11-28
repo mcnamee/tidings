@@ -1113,6 +1113,28 @@ All rows: the gate is **zero `exceededCpu`** plus the p95 shown; p99 is recorded
 
 **Monitoring:** the maintenance job logs daily counts; the deployment guide, `docs/DEPLOYMENT.md` (TID-021), documents where to see D1 and Workers usage in the dashboard. If writes exceed 70% on 3 days in a week, the PM opens an ADR (options: longer interval, adaptive scheduling, Workers Paid at $5/month: Q6).
 
+### 9.9 Measured in production (TID-047, 2026-11-28)
+
+From Cloudflare's GraphQL analytics (`workersInvocationsAdaptive`, `d1AnalyticsAdaptiveGroups`, `d1StorageAdaptiveGroups`, `aiInferenceAdaptiveGroups`) for 2026-11-21 to 2026-11-28 (the 28th is a part day). One user, the owner's real feeds imported, about 20 feeds active.
+
+| Measure | Daily range | Peak, share of free limit | Estimate (§9.3 to §9.6, A) |
+|---|---|---|---|
+| Worker requests | 3,018 to 3,587 | **3.6%** | 16% |
+| `exceededCpu` outcomes | 0 every day | **0%** of invocations | under 1% |
+| Other failures | 0 to 12 `clientDisconnected`; 3 `scriptThrewException` on the 24th | under 0.4% | – |
+| CPU per invocation (successful) | p50 2.5 to 3.4 ms, p99 31 to 49 ms, p99.9 40 to 79 ms | – | design target 10 ms |
+| D1 rows read | 139,000 to 451,000 | **9.0%** | 20% |
+| D1 rows written | 5,700 to 12,900 | **12.9%** | 30% |
+| D1 storage | 4.7 MB to 11.8 MB, about +1.1 MB a day | **2.4%** of 500 MB | – |
+| Workers AI neurons | 43 to 62 a day before tagging; 9,047 on the 26th, 7,905 on the 27th (the catch-up) | **90%** on the 26th | 20% typical, 95% ceiling |
+
+**Reading it**
+
+- **Every budget is under 70% except Workers AI on the two catch-up days.** That is by design: the tag cap (8,000) and embed cap (1,500) let a backlog clear quickly, and the 26th also carried about 1,000 neurons of one-off accuracy tests run outside the Worker. Once the backlog is gone, tagging should cost about 2,000 a day (20%). Going over 10,000 on the Free plan is not charged; calls fail until 00:00 UTC and tagging falls back to embeddings. No action needed, but re-check after a week of steady state.
+- **CPU: no kills, but the p99 is well above 10 ms.** Enforcement stays soft (§9.1): nothing was stopped with `exceededCpu` in 8 days. The tail matches TID-002's cold first parses and is the same risk as R1. No TID-039 needed (the trigger is 1% `exceededCpu`).
+- **Storage** grows by about 1.1 MB a day while the backlog and embeddings fill in. Retention (TID-021) purges after 30 days, so it should flatten near 35 to 40 MB, under 10%.
+- **Not measured here:** TID-024 AC6 (auth CPU on 10 cold sign-ins) needs the owner to sign in; Cloudflare's analytics don't split CPU by route. AC7 (gzip size cap in real workerd) needs a hosted test fixture. Both stay open on TID-047.
+
 ---
 
 ## 10. Security model
