@@ -371,3 +371,16 @@ Worker tests in `apps/worker/test/folders.test.ts` (workerd, local D1, nothing f
 | DEF-030 | closed (tester) | `subscribe-adversarial.test.ts` (flipped from `it.fails`, plus two candidate-filter tests) |
 
 Tester additions (TID-014): `apps/worker/test/folders-adversarial.test.ts` (49 tests: malformed names and bodies, path-ID abuse, wildcard IDs, mass assignment, racing creates and the 200 limit; DEF-040 and DEF-041 are `it.fails`) and `e2e/specs/tid-014-folders.spec.ts` (golden path: add, folder, duplicate refused, move, drawer, unsubscribe). Guard mutations run and caught: scoping of rename, folder delete, subscription edit and read, `folderId` ownership check, `user_entries` delete, park-only-last-subscriber (both directions), folder unlink on delete, FOLDER_LIMIT, name max, NOCASE collation and sort, DEF-030 `checkUrl` and `blocked`. Two survivors are equivalent: the `AND user_id` on the final `DELETE FROM subscriptions` (the scoped read before it already refuses) and the explicit unlink in `deleteFolder` (the `ON DELETE SET NULL` foreign key does it too).
+
+## QA round 3 traceability (TID-061, TID-067, TID-077, TID-078)
+
+The AC-by-AC verdicts, the test names behind each, what can only be proven in production, and the open
+defects are in `docs/testing/qa-r3-verification-2026-11-28.md`. Tester additions, all deterministic (fake
+`fetch`, fake tagger and embedder, fixed clocks, local D1):
+
+- `packages/shared/src/dedup-keys.adversarial.test.ts`, `apps/worker/test/dedup-qa.test.ts` (TID-061)
+- `apps/worker/test/recommended-qa.test.ts` (TID-067, includes a spy proving no user request touches the AI binding)
+- `apps/worker/src/recommend/topics.adversarial.test.ts`, `apps/worker/test/topic-qa.test.ts` (TID-077 and the server side of TID-078). The first re-scores the engineer's recorded model answers with the shipped parser, offline, so AC3's figures can be re-checked without calling Workers AI.
+- `apps/web/src/lib/topics.adversarial.test.tsx`, `e2e/specs/tid-078-qa.spec.ts` (TID-078; all four projects, a real CDP touch drag, 200% text, CSP violation listener).
+- Known-defect markers: `it.fails` for DEF-111 and `test.fail` for DEF-112. Remove the marker when the defect is fixed.
+- E2E tip for shared machines: `E2E_APP_PORT` and `E2E_FIXTURE_PORT` move the app and fixture ports, so two runs do not reuse each other's server (the config reuses a server already on 8788 locally).
