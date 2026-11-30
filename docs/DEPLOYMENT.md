@@ -109,6 +109,16 @@ Rollback restores the previous Worker code and assets only. It does not undo D1 
 migrations must be backward compatible. If a bad deploy came from `main`, also revert the commit so the next
 push does not redeploy it.
 
+## Backups and `wrangler d1 export` (search, TID-080)
+
+Migration `0014_search.sql` creates `entry_search`, an FTS5 virtual table. **`wrangler d1 export` does not work
+on a database that has a virtual table** (a D1 limit), so do not rely on it. Backups and restores use D1 Time
+Travel (`npx wrangler d1 time-travel info tidings`, then `restore --timestamp ...`), which is unaffected. The
+index can always be rebuilt from `entries` (the backfill statement at the end of the migration).
+
+The migration also indexes every article currently held, in one statement: about 1 row written per entry
+(4,000 today, at most about 16,500 at the 30-day ceiling), once. Deploy early in the UTC day (owner, Q21).
+
 ## Break-glass: lost every passkey and recovery code
 
 Setup does not reopen once a user exists, so you insert a new one-time recovery code instead. Run these

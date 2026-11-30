@@ -44,6 +44,7 @@ export function createFixture(overrides: Partial<RefreshDeps> = {}): Fixture {
 export async function resetData(): Promise<void> {
   for (const t of [
     'engagement',
+    'entry_search',
     'user_entries',
     'entries',
     'subscriptions',

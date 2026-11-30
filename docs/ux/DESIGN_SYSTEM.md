@@ -712,3 +712,47 @@ The mask is a luminance-free alpha mask, so it works in both themes with no colo
 - Lifted (dragging) row: `bg-raised shadow-raised border border-line-strong`, no scale, no tilt. Neighbours move with `transition-transform duration-150 ease-standard motion-reduce:transition-none`.
 - Grip: `touch-action: none` on the grip only. Never on the row, so the page still scrolls under a finger that starts elsewhere on it.
 - Motion tokens used: 150 ms (the DS "exit" step) for slot moves, instant under `prefers-reduced-motion`.
+
+---
+
+## 13. Search (TID-080)
+
+Screen detail is in `screens/search.md`. This section lists only what the system gains. **No new colour tokens.**
+
+### 13.1 Matched words: `mark`
+
+Matched words in a result's title and snippet are `<mark>` elements, cut from the text by the client (`lib/search.ts` `splitHighlight`), never parsed from HTML and never `dangerouslySetInnerHTML`.
+
+| Part | Classes |
+|---|---|
+| Mark | `rounded-sm bg-accent-subtle px-0.5 text-accent-subtle-fg` |
+| Forced colours | `forced-color-adjust: none`, `Mark` / `MarkText` (a global `mark` rule in `index.css`) |
+
+The pair is 8.26 light / 9.46 dark. The padded chip shape means the highlight is not colour alone. A read row's title stays `font-normal text-fg-muted` (no opacity), and a mark inside it keeps the mark pair.
+
+### 13.2 The header search button
+
+A header icon button like Mark all as read and Filters: `HEADER_ICON` (`size-[44px] rounded-md text-fg active:bg-sunken`), lucide `Search` `size-6` `strokeWidth` 1.75. It sits **between** the tick and Filters. The name is "Search {list name}" and `aria-keyshortcuts="/"`. Measured at 375 px: the title keeps 151 px at 100% text and 103 px at 200%.
+
+### 13.3 The search bar drop
+
+The search layer's header (Back, field, scope strip) drops from the top edge on open and lifts away on close. Classes in `index.css`, no inline style:
+
+| Class | Effect |
+|---|---|
+| `.search-drop` | `translateY(-100%)` to 0, 220 ms, `--ease-standard` |
+| `.search-lift` | to `translateY(-100%)`, 220 ms, `--ease-exit`, `forwards` |
+| `.search-reveal`, `.search-fade` | the results fade in or out with the bar |
+
+Reduced motion shortens every animation to nothing (section 7.1), and the layer then opens and closes at once. The installed app's edge swipe moves the layer with CSSOM transforms, as the article's does.
+
+### 13.4 Ranked results are single column
+
+A list of ranked results (search) is **one column at every width, `max-w-2xl`, with no hero rows and no `LIST_GRID`**: it is for scanning top to bottom, in relevance order, not for browsing. Rows are the normal `ArticleRow` in its `search` variant (a hero is shown as a thumbnail row; the matched words are marked; a two-line snippet, `text-sm text-fg-muted line-clamp-2`, shows only when no word is in the first 160 characters of the title).
+
+### 13.5 The scope strip and the search field
+
+| Part | Classes |
+|---|---|
+| Field | `min-h-11 w-full rounded-md border border-line-strong bg-sunken pl-3 pr-11 text-base text-fg placeholder:text-fg-muted`, `type="search"`, the browser's own cancel button hidden (ours is a 44 px `X`) |
+| Scope strip | `min-h-11 flex flex-wrap justify-between text-sm`; "Searching" `text-fg-muted`, the scope name `font-semibold text-fg`, the widen or narrow button `text-accent font-medium min-h-11` |

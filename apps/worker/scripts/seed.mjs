@@ -12,7 +12,15 @@ const q = (s) => "'" + String(s).replaceAll("'", "''") + "'";
 
 export function buildSeedSql() {
   const out = [];
-  for (const t of ['user_entries', 'entries', 'subscriptions', 'folders', 'feeds', 'users']) {
+  for (const t of [
+    'entry_search',
+    'user_entries',
+    'entries',
+    'subscriptions',
+    'folders',
+    'feeds',
+    'users',
+  ]) {
     out.push('DELETE FROM ' + t + ';');
   }
   out.push(
@@ -74,6 +82,12 @@ export function buildSeedSql() {
     out.push(
       'INSERT INTO user_entries (user_id, entry_id, feed_id, published_at, is_read, read_at) VALUES (' +
         [q(USER), i, feed, published, isRead, isRead ? published : 'NULL'].join(', ') +
+        ');',
+    );
+    // TID-080: the search index holds every entry a user holds (ADR 0022).
+    out.push(
+      'INSERT INTO entry_search (rowid, title, summary) VALUES (' +
+        [i, q('Entry ' + i), q('Summary of entry ' + i)].join(', ') +
         ');',
     );
   }

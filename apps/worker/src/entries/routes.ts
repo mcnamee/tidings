@@ -59,7 +59,7 @@ export interface EntryDeps {
   clock: Clock;
 }
 
-function summaryOf(r: EntrySummaryRow, label: FeedLabel): EntrySummary {
+export function summaryOf(r: EntrySummaryRow, label: FeedLabel): EntrySummary {
   return {
     id: String(r.entry_id),
     subscriptionId: label.subscriptionId,

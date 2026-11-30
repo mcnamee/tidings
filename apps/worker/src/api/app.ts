@@ -15,6 +15,7 @@ import {
   type SubscriptionDeps,
 } from '../subscriptions/routes';
 import { createImportRoutes } from '../subscriptions/import';
+import { createSearchRoutes } from '../search/routes';
 import { fail } from './respond';
 import { apiGuard, securityHeaders, type ApiRateLimiter, type AppEnv } from './security';
 
@@ -68,6 +69,7 @@ export function createApp(deps?: Partial<AppDeps>): Hono<AppEnv> {
     createImportRoutes({ clock: deps?.clock, random: deps?.subscriptions?.random }),
   );
   app.route('/entries', createEntryRoutes({ clock: deps?.clock }));
+  app.route('/search', createSearchRoutes({ clock: deps?.clock }));
   app.route('/counts', createCountsRoutes());
   app.route('/topics', createTopicRoutes());
 

@@ -327,14 +327,16 @@ describe('AC6: bounded, indexed lookup and measured cost', () => {
     // feed update 1. Before TID-061: 3 + 6 + 1 = 10.
     // + 1 embed_queue row (TID-067).
     // + 1 image_queue row (TID-071: no feed image, has a link).
-    expect(first.usage.rowsWritten).toBe(5 + 6 + 1 + 1 + 1);
+    // + 1 entry_search row (TID-080).
+    expect(first.usage.rowsWritten).toBe(5 + 6 + 1 + 1 + 1 + 1);
     // parked check, dedup lookup, entries insert, link, embed_queue insert (TID-067), image_queue insert
     // (TID-071), feed update.
-    expect(first.usage.statements).toBe(7);
+    // + the entry_search insert (TID-080).
+    expect(first.usage.statements).toBe(8);
 
     const dup = await fetchFeed(b, FEED_B, [story({ guid: 'b1' })]);
     expect(dup.usage.rowsWritten).toBe(5 + 0 + 1); // no user_entries rows
-    expect(dup.usage.statements).toBe(7);
+    expect(dup.usage.statements).toBe(8);
     // probe reads: a handful of index rows, not a scan (measured; see spec 9.5).
     expect(dup.usage.rowsRead).toBeLessThanOrEqual(1 + 1 + 1 + 1 + 12);
   });
@@ -436,7 +438,8 @@ describe('AC6: bounded, indexed lookup and measured cost', () => {
     expect(await count('entries', 'url_key IS NOT NULL')).toBe(10);
     // + 10 embed_queue rows for the linked entries (TID-067).
     // + 10 image_queue rows (TID-071).
-    expect(out.usage.rowsWritten).toBe(30 * 3 + 10 * 2 + 10 * 6 + 1 + 10 + 10);
+    // + 10 entry_search rows (TID-080).
+    expect(out.usage.rowsWritten).toBe(30 * 3 + 10 * 2 + 10 * 6 + 1 + 10 + 10 + 10);
   });
 });
 

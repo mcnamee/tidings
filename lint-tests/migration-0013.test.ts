@@ -17,7 +17,13 @@ describe('migration 0013_topic_tags.sql on a populated 0012 database', () => {
     .filter((f) => f.endsWith('.sql'))
     .sort();
   for (const f of files.filter((f) => f < '0013')) db.exec(read(f));
-  db.exec((buildSeedSql as () => string)());
+  // The seed also fills the search index (TID-080), whose table does not exist before migration 0014.
+  db.exec(
+    (buildSeedSql as () => string)()
+      .split('\n')
+      .filter((l) => !l.includes('entry_search'))
+      .join('\n'),
+  );
   const before = db.prepare('SELECT * FROM entries ORDER BY id').all();
   const queueBefore = db.prepare('SELECT COUNT(*) AS c FROM embed_queue').get() as { c: number };
   db.exec(read('0013_topic_tags.sql'));

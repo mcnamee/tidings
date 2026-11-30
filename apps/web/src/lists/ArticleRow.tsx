@@ -4,6 +4,7 @@ import type { EntrySummary } from '@tidings/shared';
 import { openState } from '../lib/articleNav';
 import { isStandalone } from '../lib/useSwipe';
 import { relativeTime, relativeTimeLong } from '../lib/time';
+import { matchesWithin, snippetOf, splitHighlight } from '../lib/search';
 import { isKnownSmall, MIN_FEATURE_WIDTH, rememberSmall, rowLayout } from './rowLayout';
 
 /**
@@ -26,23 +27,51 @@ export const LIST_GRID =
  * featured or 2-column layout. All feed text is rendered as text: React escapes
  * it, and nothing here ever sets HTML (spec 10.5).
  */
+/** The matched parts of a result's text, as text and `<mark>` elements (never HTML). */
+export function Highlighted({ text, words }: { text: string; words: readonly string[] }) {
+  return (
+    <>
+      {splitHighlight(text, words).map((p, i) =>
+        p.match ? (
+          <mark key={i} className="rounded-sm bg-accent-subtle px-0.5 text-accent-subtle-fg">
+            {p.text}
+          </mark>
+        ) : (
+          p.text
+        ),
+      )}
+    </>
+  );
+}
+
 export function ArticleRow({
   entry,
   to,
   now,
   prev,
+  search,
+  onOpen,
 }: {
   entry: EntrySummary;
   to: string;
   now: number;
   prev?: EntrySummary;
+  /** TID-080: a search result. Single column, never a hero, the matched words marked, a snippet when the match is in the summary. */
+  search?: { words: readonly string[] };
+  /** Called when the link is followed (search adds the query to Recent). */
+  onOpen?: () => void;
 }) {
   const [broken, setBroken] = useState(false);
   const [small, setSmall] = useState(() => isKnownSmall(entry.imageUrl));
   const title = entry.title?.trim() || 'Untitled article';
-  const layout = broken ? 'text' : small ? 'small' : rowLayout(entry, prev);
+  const natural = broken ? 'text' : small ? 'small' : rowLayout(entry, prev);
+  // Ranked results are for scanning top to bottom: never a hero (docs/ux/screens/search.md).
+  const layout = search && natural === 'hero' ? 'thumb' : natural;
   const hero = layout === 'hero';
   const summary = entry.summary?.replace(/\s+/g, ' ').trim() ?? '';
+  const words = search?.words ?? [];
+  const snippet =
+    search && summary && !matchesWithin(title, words, 160) ? snippetOf(summary, words) : null;
   const img = (cls: string) => (
     <img
       src={entry.imageUrl ?? undefined}
@@ -71,6 +100,7 @@ export function ArticleRow({
         to={to}
         replace={isStandalone()}
         state={openState()}
+        onClick={onOpen}
         className={`-mx-4 min-h-11 px-4 py-4 hover:bg-sunken active:bg-sunken lg:mx-0 lg:h-full lg:rounded-xl lg:border lg:border-line lg:bg-surface lg:p-3 lg:shadow-sm lg:hover:border-line-strong lg:hover:bg-sunken ${
           hero
             ? 'block lg:flex lg:items-start lg:gap-5'
@@ -98,16 +128,24 @@ export function ArticleRow({
               layout === 'text' || layout === 'small' ? '' : 'lg:mt-3'
             } ${entry.isRead ? 'font-normal text-fg-muted' : 'font-semibold text-fg'}`}
           >
-            {title}
+            {search ? <Highlighted text={title} words={words} /> : title}
           </h2>
-          {summary && (
+          {snippet && (
+            <p
+              data-testid="entry-snippet"
+              className="mt-1 line-clamp-2 break-words text-sm leading-normal text-fg-muted"
+            >
+              <Highlighted text={snippet} words={words} />
+            </p>
+          )}
+          {summary && !snippet && (
             <p
               data-testid="entry-summary"
               className={`mt-2 hidden break-words text-base leading-normal text-fg-muted ${
                 hero ? 'lg:line-clamp-4' : 'lg:line-clamp-3'
               }`}
             >
-              {summary}
+              {search ? <Highlighted text={summary} words={words} /> : summary}
             </p>
           )}
           <p className="mt-1.5 flex items-center gap-1.5 text-[0.9375rem] text-fg-muted">

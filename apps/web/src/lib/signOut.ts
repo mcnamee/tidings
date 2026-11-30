@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { ApiRequestError, apiPost } from '../api';
 import { clearClientCache } from './cache';
+import { clearRecent } from './search';
 import { SESSION_KEY, SIGNED_OUT } from './session';
 import { clearSignedInHint } from './signedInHint';
 
@@ -37,6 +38,8 @@ export async function signOut(client: QueryClient, everywhere = false): Promise<
     }
   }
   clearSignedInHint();
+  // TID-080: recent searches are personal content (unlike the theme): gone with the session.
+  clearRecent();
   await clearClientCache(client, SESSION_KEY);
   client.setQueryData(SESSION_KEY, SIGNED_OUT);
   return true;

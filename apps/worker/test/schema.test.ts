@@ -23,6 +23,7 @@ const SPEC_TABLES = [
   'image_queue',
   'user_profiles',
   'topic_vectors',
+  'entry_search',
 ];
 const SPEC_INDEXES = [
   'passkeys_user',
@@ -49,7 +50,7 @@ const db = new Db(env.DB);
 async function names(type: 'table' | 'index'): Promise<string[]> {
   const r = await db.all<{ name: string }>(
     sql(
-      "SELECT name FROM sqlite_master WHERE type = ? AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name <> 'd1_migrations' ORDER BY name",
+      "SELECT name FROM sqlite_master WHERE type = ? AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'entry_search\\_%' ESCAPE '\\' AND name <> 'd1_migrations' ORDER BY name",
       type,
     ),
   );

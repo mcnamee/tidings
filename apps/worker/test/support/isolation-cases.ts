@@ -52,6 +52,11 @@ export const ISOLATION_CASES: Readonly<Record<string, IsolationCase>> = {
     file: 'mark-all-read.test.ts',
     test: 'B posting A’s folder or subscription ID gets 404 not_found, and nothing changes',
   },
+  // TID-080 AC9: the folder or subscription ID in a search body.
+  'POST /api/search body:id': {
+    file: 'search.test.ts',
+    test: 'B posting A’s folder or subscription ID gets 404 not_found',
+  },
   'POST /api/subscriptions body:folderId': {
     file: 'subscribe.test.ts',
     test: 'B posting A’s folderId gets 404 not_found, and nothing is created or changed',

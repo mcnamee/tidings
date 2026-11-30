@@ -324,7 +324,8 @@ describe('write budget (spec 9.4)', () => {
     // Only the 10 linked entries are keyed (ADR 0017), 1 extra row each (no headline key here).
     // TID-067: + 10 embed_queue rows for the unread linked entries (the 231 rows of spec 9.8).
     // TID-071: + 10 image_queue rows (links, no feed image).
-    expect(out.usage.rowsWritten).toBe(50 * 3 + 10 * 1 + 10 * 6 + 1 + 10 + 10);
+    // TID-080: + 10 entry_search rows.
+    expect(out.usage.rowsWritten).toBe(50 * 3 + 10 * 1 + 10 * 6 + 1 + 10 + 10 + 10);
   });
 
   it('a realistic mix writes only what spec 9.4 predicts', async () => {
@@ -351,7 +352,8 @@ describe('write budget (spec 9.4)', () => {
     // entry since TID-061's entries_url_key).
     // + 2 embed_queue rows per changed feed (TID-067).
     // + 2 image_queue rows per changed feed (TID-071).
-    expect(written).toBe(5 + 5 * 25);
+    // + 2 entry_search rows per changed feed (TID-080).
+    expect(written).toBe(5 + 5 * 27);
   });
 
   it('a near-1 MiB feed with 50 large items still writes in one batch under 15 statements', async () => {

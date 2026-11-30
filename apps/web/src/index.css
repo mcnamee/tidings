@@ -352,6 +352,43 @@ html.scroll-locked {
 .toast-item {
   animation: toast-in 200ms var(--ease-standard);
 }
+/* TID-080: the search bar drops down from the top edge when search opens and lifts away when it closes;
+   the results fade in or out with it. Reduced motion shortens every animation to nothing (above). */
+.search-drop {
+  animation: search-drop 220ms var(--ease-standard);
+}
+.search-lift {
+  animation: search-lift 220ms var(--ease-exit) forwards;
+}
+.search-reveal {
+  animation: fade-in 220ms var(--ease-standard);
+}
+.search-fade {
+  animation: search-fade 220ms var(--ease-exit) forwards;
+}
+@keyframes search-drop {
+  from {
+    transform: translateY(-100%);
+  }
+}
+@keyframes search-lift {
+  to {
+    transform: translateY(-100%);
+  }
+}
+@keyframes search-fade {
+  to {
+    opacity: 0;
+  }
+}
+/* Matched words in results (DESIGN_SYSTEM 13): the system's own marked-text colours in forced-colours mode. */
+@media (forced-colors: active) {
+  mark {
+    forced-color-adjust: none;
+    background-color: Mark;
+    color: MarkText;
+  }
+}
 @keyframes filter-in {
   from {
     transform: translateX(100%);

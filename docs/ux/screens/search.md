@@ -1,5 +1,7 @@
 # Screen spec: Search (a list's search layer)
 
+**Owner decision, 2026-11-30 (supersedes the search row below): the entry point is a search icon button in the header**, between Mark all as read and Filters, not a row at the top of the list. Tapping it drops a search bar down from the top edge. Everything else here stands. Q21 to Q23 were answered yes; Related (TID-081) comes in a later story, so no Related section or copy is drawn by TID-080.
+
 Story: TID-080 (owner request 2026-11-30). Designed before build and before the backend approach is settled, 2026-11-30. The PM is writing the story and the ADR in parallel, so this spec depends only on what the owner asked for and on one assumption: **results arrive ranked by relevance, as one or two groups, "Matches" (words found, fuzzy allowed) and optionally "Related" (found by meaning, AI embeddings)**. If the backend returns one blended list, drop the two headings and keep everything else (see "If the backend returns one blended list").
 
 Owner's words (verbatim): "Can you please add a search - title, summary, fuzzy search or perhaps even use the AI embeddings for search? Make it per folder - I.e I might search within my formula 1 folder for Hamilton - which only returns Lewis Hamilton results. But search Hamilton in 'all articles' might return articles from world news about Hamilton the musical."
@@ -16,7 +18,7 @@ Mock-ups (light and dark, 375 x 812, six states): `../reviews/tid-080-design/375
 
 | Decision | Choice | Why |
 |---|---|---|
-| Where is the search control? | **A search row at the top of the list's content** (a 44 px field-shaped button, "Search Formula 1"), above the topic chips on All articles. It scrolls away with the list, like the chips. **Not** a fourth header icon. A "/" key opens it on a keyboard. | The header already carries Menu, a title that may take two lines, the tick and Filters, and r3 found it tight (title 31 px wide at 200% text before the icons were fixed to 44 CSS px). A fourth 44 px button takes the title from about 200 px to about 155 px at 375 (estimate; measure on build), so "Climate and environment" and every long feed title would clip. The row costs no header width, is discoverable (it looks like what it is), and names the scope in its own label. Search is a deliberate detour, not a many-times-a-day action like the tick, so one status-bar tap (native scroll to top) to reach it is fair. See "Entry point options" for what was rejected. |
+| Where is the search control? | **A search icon button in the header**, lucide `Search` 24 px in a 44 px button (`size-[44px]`, as its neighbours), between the tick (Mark all as read) and Filters, accessible name **Search {list name}**. It replaces the first design's search row (owner, 2026-11-30: one tap from anywhere in the list, and the header is where the list's actions already live). A "/" key opens it on a keyboard. | Measured on the build at 375 px: the title is **151 px wide at 100% text and 103 px at 200%** (the UX estimate for a fourth 44 px button was about 155 px, so it held). The title still clamps to two lines and truncates; the three icons never leave the viewport. Hidden only while the list has no subscriptions or its folder or feed is not found. Shown on an empty list (searching is how you find read articles). |
 | Search mode | A **layer above the list**, in the same family as the article view: slides in from the right, has its own header (Back and the field), the list stays mounted and frozen underneath, and the installed app's edge swipe-back works exactly like the article's (TID-070). | The owner's brief asks how Back and swipe-back exit search with no history. Treating search as an article-like layer reuses the machinery that already solves it (freeze, exact scroll restore, replace-not-push, slide and parallax), and leaves the list where it was. |
 | Scope display and change | A **one-line scope strip** fixed under the search header: "Searching **Formula 1**" on the left, one text button on the right that flips scope: "Search all articles" (or, once widened, "Search Formula 1 only"). Repeated as a big button at the end of results and in the no-results state. | Always visible (it is in the fixed header stack), one tap, and the owner's exact scenario (F1 then All) is one tap. A two-pill control was rejected: it needs a second row and a three-way choice for a feed inside a folder that nobody asked for. |
 | Typing | Debounce **300 ms**, minimum **2 characters** (after trim), Enter or the keyboard's Search key runs at once and, on touch, closes the keyboard so results are visible. Max 100 characters. | 2 characters lets "F1" and "AI" work. 300 ms is the usual balance of feel against requests; fewer requests also protect the free tier. |
@@ -33,8 +35,8 @@ Mock-ups (light and dark, 375 x 812, six states): `../reviews/tid-080-design/375
 
 | Option | Verdict | Reason |
 |---|---|---|
-| **A. Search row at the top of the list (recommended)** | Chosen | No header cost, discoverable, shows scope in its label, works on All, folders and feeds. Weakness: mid-list it is a status-bar tap or "Scroll to top" away. |
-| B. Fourth header icon (`Search`, 44 px) | Rejected for now | Always one tap, but crowds the title (above) and the header is the most contested space in the app. Revisit if the owner finds the top-of-list row too far away; if so put the icon in the header **instead of** the row, same search layer. |
+| A. Search row at the top of the list | Rejected by the owner (2026-11-30): too far from the thumb mid-list. Replaced by B | No header cost, discoverable, shows scope in its label, works on All, folders and feeds. Weakness: mid-list it is a status-bar tap or "Scroll to top" away. |
+| **B. Header icon (`Search`, 44 px), between the tick and Filters** | **Chosen (owner, 2026-11-30)** | Always one tap, but crowds the title (above) and the header is the most contested space in the app. Revisit if the owner finds the top-of-list row too far away; if so put the icon in the header **instead of** the row, same search layer. |
 | C. Entry inside the Filters panel | Rejected | Filters change how the list is filtered; search needs the full page for results, so it would close the panel and open a second thing. Two taps and hidden. |
 | D. Pull down to reveal a search field (iOS Mail style) | Rejected | Pull down is already pull to refresh (TID-064/069). Two meanings for one gesture. |
 | E. A tab or a destination in the drawer ("Search") | Rejected | The owner wants search scoped to where they are. A global destination would need its own scope picker. (A drawer "Search" row can be added later as a shortcut to All-articles search; not needed now.) |
@@ -82,48 +84,27 @@ An article opened from a result follows the existing article rules (push in a ta
 
 ---
 
-## Part 1. The search row on the list
+## Part 1. The header button (owner decision 2026-11-30)
 
 ### 1.1 Phone 375 x 812, a folder list
 
 ```
 +---------------------------------------+
 | (status bar, safe area)               |
-| [=]  Formula 1             [v/]  [=]  |  glass header, unchanged
-+---------------------------------------+  <- --header-h ends here
-|  [ (o) Search Formula 1             ] |  search row: 44 px, 8 px above, 4 px below
-|                                       |
-| [img]  Autosport . 2 h                |  first article row
-|        Hamilton and Ferrari find ...  |
-```
-
-All articles with topic chips (TID-078): the search row is **above** the chip row.
-
-```
+| [=]  Formula 1        [v/] [Q] [=]    |  glass header: Menu, title (truncates), tick, SEARCH, Filters
 +---------------------------------------+
-| [=]  All articles          [v/]  [=]  |
-+---------------------------------------+
-|  [ (o) Search all articles          ] |  search row
-|  ( All ) ( AI ) ( Formula 1 ) ( UK po |  chip row (topics.md)
-|  ...                                  |
+| [img]  Autosport . 2 h                |
 ```
-
-With a topic chosen the row reads "Search Formula 1" (the scope is the list as filtered, see Scope).
 
 | Aspect | Spec |
 |---|---|
-| Element | A `button type="button"` that looks like a field, not an input. Inside the list's stretch region, first child (above the chip row), after the pull-to-refresh indicator. Full column width (`max-w-2xl` centred; from `lg` it spans all grid columns, `lg:col-span-full`, and is limited to `max-w-xl`). |
-| Box | `min-h-11` (44 px), `rounded-md`, `border border-line-strong bg-sunken`, `px-3`, `gap-2`, `my-2` top and `mb-1` bottom (so with the chip row the gap is 4 px plus the chips' own padding). Text `text-base text-fg-muted`, single line, truncated with an ellipsis (a long folder name never wraps the row). |
-| Icon | lucide `Search` 20 px, `text-fg-muted`, `aria-hidden`. |
-| Label | **Search {list name}**: "Search all articles", "Search Formula 1" (folder), "Search The Verge" (feed), "Search Formula 1" (topic chosen on All). |
-| Accessible name | The same text. `aria-keyshortcuts="/"`. Role is button (it opens something), not `searchbox`. |
-| Colour | Placeholder-grade text `fg-muted` on `sunken`: 6.02 light, 7.44 dark. Border `border-strong` on the page: 3.6 / 4.6 (needs 3.0). Focus ring: the global ring, offset 2 px, never negative. |
-| Press | The `active:` overlay from DS 7. The layer starts to open within 100 ms. |
-| Tap | Opens the search layer (below) with an empty query. **iOS rule for the engineer:** the keyboard only opens if the field is focused inside the tap's own event; render the layer synchronously (`flushSync`) and call `focus()` on the search field in the same handler. Otherwise the layer opens with no keyboard. |
-| Hidden when | The list has no subscriptions at all (the "No feeds yet" state), or the list is still loading its very first page with no cache (the skeleton shows, then the row appears with no shift because the row's height is reserved in the skeleton). It is shown on an empty list (nothing unread): searching is how you find read articles. |
-| Offline | Shown. Tapping opens search, which handles being offline (Part 2). |
-| Folder, feed, All | Same row everywhere. |
-| Returning from search | Focus goes back to this row (it is at the top, the list is restored at its old scroll, so focus uses `preventScroll`). |
+| Element | A `button type="button"` in the header's right-hand slot (`HeaderActions`), after Mark all as read and before Filters. `size-[44px]` (`HEADER_ICON`), `rounded-md`, `text-fg`, the `active:bg-sunken` press. lucide `Search` 24 px, `strokeWidth` 1.75, `aria-hidden`. |
+| Name | **Search {list name}**: "Search all articles", "Search Formula 1" (folder), "Search The Verge" (feed), "Search Formula 1" (topic chosen on All). Before the name has loaded: "Search". `aria-keyshortcuts="/"`. |
+| Opening | Tap opens the search layer with an empty query. The layer's header **drops down from the top edge** (220 ms, `translateY(-100%)` to 0, the `search-drop` CSS class; the results fade in with it). With reduced motion it appears at once. The field has focus. **iOS rule:** the keyboard only opens if the field is focused inside the tap's own event, so the handler renders the layer with `flushSync` and focuses the field in the same call. |
+| Closing | Back, Escape (on an empty field) or the installed app's edge swipe. The bar **lifts back up** (`search-lift`, 220 ms), then the route changes, and **focus returns to this button** (`preventScroll`: the list is restored where it was). |
+| Hidden when | The list has no subscriptions ("No feeds yet"), or the folder or feed was not found. Shown on an empty list and while loading. |
+| Keyboard | "/" opens it when no text field has focus and no panel is open. |
+| Header width | At 375 px the title is 151 px wide at 100% text and 103 px at 200% (measured by `e2e/specs/tid-080-search.spec.ts`); all three icons stay inside the viewport at both sizes. |
 
 ### 1.2 Scope (what the row and the layer search)
 
@@ -142,6 +123,8 @@ With a topic chosen the row reads "Search Formula 1" (the scope is the list as f
 ## Part 2. The search layer
 
 ### 2.1 Phone 375 x 812, empty query, keyboard open (recent searches)
+
+Built by TID-080: the layer's header (Back, field, scope strip) is the bar that drops down; nothing of Related is drawn. The hint reads "Searches titles and summaries of articles from the last 30 days."
 
 ```
 +---------------------------------------+
@@ -334,7 +317,7 @@ If the backend returns **one blended list**: render it as one `ul` under no head
 ### 2.7 Desktop and tablet
 
 - The layer covers only the content column from `lg` (the sidebar stays, no swipe), exactly as the article layer does; the header is the column's own header with Back, the field and the strip.
-- The search row on the list is the same row at the top of the first column group (`lg:col-span-full`, `max-w-xl`). "/" opens search.
+- The header button is the same button (the list's header spans the column). "/" opens search.
 - Field, strip, rows and states are the same single column (`max-w-2xl`), centred. No hover-only behaviour; rows get `hover:bg-sunken` as lists do.
 - Down arrow in the field moves focus to the first result link. Up arrow from the first result returns to the field.
 - Tablet (768): the same, with wider gutters.
@@ -352,7 +335,7 @@ If the backend returns **one blended list**: render it as one `ul` under no head
 | Results | `aria-busy="true"` on the results region while loading, false after. Each section's `ul` is labelled by its `h2`. Each row's accessible name is what it is in lists (unread prefix, title, feed, time). `mark` is left as is; do not add `aria-label`s that would drop the surrounding text. |
 | Keys | **/** opens search from a list. **Enter** runs now. **Escape** clears a non-empty field, then leaves search. **Down** from the field to the first result. **Home/End** inside the field behave as text. |
 | Focus visible | The global ring; the field and the scope button show theirs always for keyboard users (`data-input="keyboard"`), the field also for touch (text fields always do). Ring offset 2 px, never negative on the row or the scope button. |
-| Focus on exit | To the search row on the list (Back, swipe, Escape). After Back from an article, focus returns to the result row that was opened, as article Back does today. |
+| Focus on exit | To the header search button on the list (Back, swipe, Escape). After Back from an article, focus returns to the result row that was opened, as article Back does today. |
 | Tap targets | Back 44, field 44, Clear 44, scope button 44 high, recent rows 48, Remove 44, Clear all 44, result rows at least 44 (they are 96 px thumbnails or text rows with 16 px padding). All in `rem` so they grow with text zoom. |
 | Reduced motion | Section above. |
 | Forced colours | `mark` uses `Mark` / `MarkText`; the field and the scope strip have real borders; the row button has a real border. |
@@ -382,7 +365,7 @@ The header and strip sit on the glass over the page canvas; the worst blended ca
 
 | Where | Text |
 |---|---|
-| List search row | **Search all articles** / **Search Formula 1** / **Search {feed title}** |
+| Header button (accessible name) | **Search all articles** / **Search Formula 1** / **Search {feed title}** |
 | Field label and placeholder | **Search Formula 1** (the same words; label is not only the placeholder) |
 | Back | **Back** |
 | Clear button | **Clear search** |
@@ -396,7 +379,7 @@ The header and strip sit on the glass over the page canvas; the worst blended ca
 | Recent clear | **Clear** |
 | Recent remove (label) | **Remove hamilton from recent searches** |
 | Recent cleared (status) | **Recent searches cleared.** |
-| Hint, empty query, no recent | **Searches titles and summaries of articles from the last 30 days. Related articles are found by meaning.** |
+| Hint, empty query, no recent | **Searches titles and summaries of articles from the last 30 days.** (The Related sentence arrives with TID-081.) |
 | Too short | **Type at least 2 characters.** |
 | Still searching | **Still searching...** |
 | Loading (label) | **Searching** |
@@ -434,7 +417,7 @@ Straight quotes are written above for the doc; the UI uses typographic quotes ("
 
 ## Questions for the PM or owner (recommended answers)
 
-1. **Entry point.** The top-of-list search row (recommended) or a header icon? Recommended: the row; if the owner finds it too far from the thumb mid-list, swap it for a header icon and keep everything else.
+1. **Entry point.** Answered by the owner on 2026-11-30: a header icon button between Mark all as read and Filters (the row was dropped). Built.
 2. **Does a chosen topic chip carry into the search scope?** Recommended: yes, because the topic is a view of All articles. Needs the backend to take `topic` with `q`. If not, search from All with a topic chosen searches All articles and the row says so.
 3. **Result cap and paging.** Recommended: top 50 Matches and at most 10 Related per query, no paging in v1 (fewer reads on the free tier; people refine a search rather than scroll it). Paging is supported by the layout if the API has it.
 4. **When does Related show?** Recommended: always below Matches when at least one article passes a similarity cut-off the backend sets, otherwise no section, so a precise search is not padded with weak guesses.

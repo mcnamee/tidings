@@ -111,8 +111,10 @@ export function useEntries(
   refetchOnMount: boolean | 'always',
   sort: EntrySort = 'newest',
   topic: string | null = null,
+  enabled = true,
 ) {
   return useInfiniteQuery({
+    enabled,
     queryKey: entriesKey(view, id, state, sort, topic),
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) => {

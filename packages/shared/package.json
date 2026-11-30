@@ -9,6 +9,7 @@
     "./url": "./src/url.ts",
     "./address": "./src/address.ts",
     "./text": "./src/text.ts",
+    "./search": "./src/search.ts",
     "./dedup": "./src/dedup.ts",
     "./dedup-keys": "./src/dedup-keys.ts"
   },

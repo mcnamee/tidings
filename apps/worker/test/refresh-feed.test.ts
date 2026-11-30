@@ -73,15 +73,16 @@ describe('success path (AC4) and write budget (spec 9.4, 9.5)', () => {
     // titles have under 4 words, so no entries_headline_key row).
     // TID-067: 1 more row per linked new entry (embed_queue), once per entry however many subscribers.
     // TID-071: + 1 image_queue row per new linked entry that has a link and no feed image.
-    expect(second.usage.rowsWritten).toBe(3 * 4 + 3 * 6 * subscribers + 1 + 3 + 3);
+    // TID-080: + 1 entry_search row per linked new entry (metered 1; ADR 0022), once however many subscribers.
+    expect(second.usage.rowsWritten).toBe(3 * 4 + 3 * 6 * subscribers + 1 + 3 + 3 + 3);
     // Reads, measured (spec 9.5 budgets "<= 50 per changed fetch" for dedup): D1 counts every key
     // of an IN list (50) plus every hit (47), so dedup costs 97, not 47. Whole refresh: 121
     // (1 probe + 97 dedup + 3 insert checks + 18 link + 2 feed update). The bound is the worst case
     // of 50 keys all known: 1 + 100 + 9 + 18 + 2, with headroom for the link join.
     // TID-061 adds the duplicate probe: 3 reads per new entry and subscriber (index row, 3 x 2 = 18).
-    expect(second.usage.rowsRead).toBe(121 + 18 + 12 + 12); // + 4 per new entry for each queue insert (embed_queue, TID-067; image_queue, TID-071)
+    expect(second.usage.rowsRead).toBe(121 + 18 + 12 + 12 + 12); // + 4 per new entry for the search index statement (TID-080: IN-list key, entry row, holder probe, duplicate guard) // + 4 per new entry for each queue insert (embed_queue, TID-067; image_queue, TID-071)
     expect(second.usage.rowsRead).toBeLessThanOrEqual(
-      1 + 2 * 50 + 9 + 3 * 3 * subscribers + 2 + 10 + 3 * subscribers * 6 + 3 * 4 + 3 * 4,
+      1 + 2 * 50 + 9 + 3 * 3 * subscribers + 2 + 10 + 3 * subscribers * 6 + 3 * 4 + 3 * 4 + 3 * 4,
     );
     // Well inside the D1 limit of 50 queries per invocation (spec 7.3).
     expect(second.usage.statements).toBeLessThanOrEqual(15);
@@ -94,7 +95,8 @@ describe('success path (AC4) and write budget (spec 9.4, 9.5)', () => {
     // 4 new entries x 4 rows (3 + entries_url_key, ADR 0017), 4 x 3 subscribers x 6 rows, 1 feeds update.
     // TID-067: + 4 embed_queue rows (one per new linked entry).
     // TID-071: + 4 image_queue rows.
-    expect(out.usage.rowsWritten).toBe(4 * 4 + 4 * 3 * 6 + 1 + 4 + 4);
+    // TID-080: + 4 entry_search rows.
+    expect(out.usage.rowsWritten).toBe(4 * 4 + 4 * 3 * 6 + 1 + 4 + 4 + 4);
   });
 
   it('a feed with 50 items stays at or under 15 statements', async () => {

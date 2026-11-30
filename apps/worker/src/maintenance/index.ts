@@ -6,6 +6,7 @@
  */
 import { Db, sql, type Meta, type Statement } from '../db';
 import { Meter } from '../refresh/store';
+import { removePurgedAt } from '../search/index-sql';
 
 export const CHUNK = 500;
 export const MAX_STATEMENTS = 10;
@@ -91,16 +92,42 @@ export async function runMaintenance(deps: MaintenanceDeps): Promise<Maintenance
     return meta;
   };
 
+  /** `stmt` plus its index companion(s) in one batch; returns `stmt`'s own result. */
+  const runWithIndex = async (
+    stmt: Statement,
+    index: { before?: Statement; after?: Statement },
+  ): Promise<Meta> => {
+    const batch = [
+      ...(index.before ? [index.before] : []),
+      stmt,
+      ...(index.after ? [index.after] : []),
+    ];
+    const results = await db.batch(batch);
+    for (const r of results) {
+      meter.add(r.meta);
+      if (typeof r.meta.size_after === 'number') sizeAfter = r.meta.size_after;
+    }
+    return results[index.before ? 1 : 0]?.meta as Meta;
+  };
+
   /**
    * Runs `stmt` until a chunk comes back short or the shared budget is spent. With `collect`, the
    * statement ends in `RETURNING entry_id` and the ids are gathered for the targeted purge.
    */
-  const drain = async (stmt: Statement, collect?: number[]): Promise<number> => {
+  const drain = async (
+    stmt: Statement,
+    collect?: number[],
+    index?: { before?: Statement; after?: Statement },
+  ): Promise<number> => {
     let total = 0;
     while (budget > 0) {
       budget -= 1;
       let changes: number;
-      if (collect) {
+      if (index) {
+        // TID-080: the search index is emptied in the same batch (one transaction) as the rows it
+        // describes, so a crash between the two cannot leave a posting for a purged or deleted entry.
+        changes = (await runWithIndex(stmt, index)).changes;
+      } else if (collect) {
         const { rows, meta } = await db.all<{ entry_id: number }>(stmt);
         meter.add(meta);
         for (const r of rows) collect.push(r.entry_id);
@@ -235,11 +262,13 @@ export async function runMaintenance(deps: MaintenanceDeps): Promise<Maintenance
     const ids = [...new Set(released)];
     for (let i = 0; i < ids.length && budget > 0; i += CHUNK) {
       budget -= 1;
-      s.entriesPurged += (await exec(purgeIds(ids.slice(i, i + CHUNK)))).changes;
+      s.entriesPurged += (
+        await runWithIndex(purgeIds(ids.slice(i, i + CHUNK)), { after: removePurgedAt(now) })
+      ).changes;
     }
     if (budget > 0) {
       budget -= 1;
-      s.entriesPurged += (await exec(purgeWindow)).changes;
+      s.entriesPurged += (await runWithIndex(purgeWindow, { after: removePurgedAt(now) })).changes;
     }
     if (isDailyRun) {
       s.entriesPurged += await drain(
@@ -253,6 +282,8 @@ export async function runMaintenance(deps: MaintenanceDeps): Promise<Maintenance
           now,
           now - READ_RETENTION_S,
         ),
+        undefined,
+        { after: removePurgedAt(now) },
       );
     }
   });
@@ -282,16 +313,16 @@ export async function runMaintenance(deps: MaintenanceDeps): Promise<Maintenance
     meter.add(meta);
     if (rows.length === 0) return;
     const ids = JSON.stringify(rows.map((r) => r.id));
-    s.deadFeedEntriesDeleted = await drain(
-      sql(
-        `DELETE FROM entries WHERE id IN (
-           SELECT e.id FROM entries e JOIN feeds f ON f.id = e.feed_id
+    // TID-080: the same candidate set leaves the search index first, in the same batch (one transaction,
+    // so both statements see the same rows).
+    const candidates = `SELECT e.id FROM entries e JOIN feeds f ON f.id = e.feed_id
             WHERE e.feed_id IN (SELECT value FROM json_each(?)) AND ${DEAD_FEED_WHERE}
               AND NOT EXISTS (SELECT 1 FROM user_entries ue WHERE ue.entry_id = e.id)
-            LIMIT ${CHUNK})`,
-        ids,
-        cutoff,
-      ),
+            LIMIT ${CHUNK}`;
+    s.deadFeedEntriesDeleted = await drain(
+      sql(`DELETE FROM entries WHERE id IN (${candidates})`, ids, cutoff),
+      undefined,
+      { before: sql(`DELETE FROM entry_search WHERE rowid IN (${candidates})`, ids, cutoff) },
     );
     if (budget === 0) return;
     budget -= 1;

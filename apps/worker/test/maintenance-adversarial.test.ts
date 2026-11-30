@@ -29,6 +29,12 @@ async function run(at = NOW, hook?: { when: RegExp; before: () => Promise<void> 
       await this.maybe(s);
       return super.all<T>(s);
     }
+    // TID-080: purge and dead-feed deletes run as a batch with their search-index companion; the hook
+    // fires before the batch, which is the same moment as before its first statement.
+    override async batch(statements: readonly Statement[]) {
+      for (const s of statements) await this.maybe(s);
+      return super.batch(statements);
+    }
   })(env.DB);
   const summary = await runMaintenance({
     db: hooked,

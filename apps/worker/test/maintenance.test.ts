@@ -45,6 +45,17 @@ async function run(at = NOW): Promise<Run> {
       changes.push(r.meta.changes);
       return r;
     }
+    // TID-080: purge and dead-feed deletes run in a batch with their search-index companion
+    // (`DELETE FROM entry_search`). Only the statement for the rows themselves is counted here.
+    override async batch(statements: readonly Statement[]) {
+      const results = await super.batch(statements);
+      statements.forEach((s, i) => {
+        if (!s.sql.startsWith('DELETE FROM entry_search')) {
+          changes.push(Number(results[i]?.meta.changes ?? 0));
+        }
+      });
+      return results;
+    }
   })(env.DB);
   const summary = await runMaintenance({
     db: counting,

@@ -20,6 +20,7 @@ import {
   type Statement,
 } from '../db';
 import { notDuplicateOf } from '../db/dedup';
+import { indexLinkedEntries } from '../search/index-sql';
 import { safeFetch, type FetchFn, type SafeFetchResult } from '../fetch';
 import { parseRetryAfter } from './backoff';
 import {
@@ -273,6 +274,14 @@ export async function refreshFeed(job: RefreshJob, deps: RefreshDeps): Promise<R
          SELECT e.id FROM entries e
           WHERE e.feed_id = ? AND e.guid_hash IN (${placeholders(toLink.length)})
             AND EXISTS (SELECT 1 FROM user_entries ue WHERE ue.entry_id = e.id AND ue.is_read = 0)`,
+        job.feedId,
+        ...toLink.map((h) => h.hash),
+      ),
+      // TID-080 (ADR 0022 section 1): the new entries now linked to any subscriber, read or unread, become
+      // searchable in this same batch. Guarded against a second posting (a contentless FTS5 table accepts a
+      // duplicate rowid).
+      indexLinkedEntries(
+        `e.feed_id = ? AND e.guid_hash IN (${placeholders(toLink.length)})`,
         job.feedId,
         ...toLink.map((h) => h.hash),
       ),
