@@ -1,6 +1,6 @@
 # Tidings Backlog
 
-Owner: product-manager. Last updated 2026-11-30 (TID-080 and TID-081 search added, ADR 0022; TID-041 folded in). Earlier: 2026-11-17 (TID-053 email sign-in added, ADR 0016; MVP feature stories accepted, ADR 0015; reorganised into releases: MVP, R2, R3, ADR 0014).
+Owner: product-manager. Last updated 2026-11-30 (TID-080 built; TID-080 and TID-081 search added, ADR 0022; TID-041 folded in). Earlier: 2026-11-17 (TID-053 email sign-in added, ADR 0016; MVP feature stories accepted, ADR 0015; reorganised into releases: MVP, R2, R3, ADR 0014).
 
 - **Releases (ADR 0014):** MVP gets the owner reading their feeds on their phone as soon as possible; R2 and R3 follow over the next couple of weeks. Old "M1" stories are split across MVP, R2 and R3; M2 and M3 are unchanged.
 - Stories are in priority order within each release. Build top to bottom unless dependencies allow parallel work.
@@ -57,7 +57,7 @@ Owner: product-manager. Last updated 2026-11-30 (TID-080 and TID-081 search adde
 | TID-077 | Topic tagging pipeline: migration 0013, model tags in batches, daily neuron cap, embedding fallback (ADR 0021) | R3 | Done (accepted 2026-11-28 after QA round 3; AC3 accepted on the 39-article sample) | TID-067 |
 | TID-078 | Topic chips on All articles, and the Topics setting to choose and order them (ADR 0021) | R3 | Done (accepted 2026-11-28 after QA and UX round 3; DEF-112, M1 and M2 fixed) | TID-077, TID-074 |
 | TID-079 | Hide articles by topic or keyword, per feed or folder | Later | Later (deferred by the owner 2026-11-26; not scheduled) | TID-078 |
-| TID-080 | Search within the current list (All, folder or feed): FTS5 keyword Matches, migration 0014, `POST /api/search`, search UI (owner request 2026-11-30, ADR 0022; folds in TID-041) | R4 | Ready | TID-021, TID-078, TID-068 |
+| TID-080 | Search within the current list (All, folder or feed): FTS5 keyword Matches, migration 0014, `POST /api/search`, search UI (owner request 2026-11-30, ADR 0022; folds in TID-041) | R4 | Built (2026-11-30, branch `tid-080-search`; QA next) | TID-021, TID-078, TID-068 |
 | TID-081 | Related results by meaning in search (embeddings, ADR 0022 §7) | R4 | Ready after TID-080 | TID-080, TID-067 |
 | TID-023 | Persisted client cache and installable PWA shell | R3 | Ready | TID-018, 019 |
 | TID-036 | SSRF guard hardening (TID-010 follow-up) | R3 | Done (deployed 2026-11-28) | TID-010 |
@@ -1327,7 +1327,7 @@ The owner asked for search on 2026-11-30, scoped to the list they're in: "I migh
 - **Agents:** UX (designed: `docs/ux/screens/search.md`), SE, QA, UX (review), PM
 - **Depends on:** TID-021 (retention), TID-078 (topic chips and the `topic` filter), TID-068 (change feed URL: a link path)
 - **Release:** R4
-- **Status:** Ready. The owner's answers to Q21 to Q23 can come during the build; the defaults stand until then.
+- **Status:** Built (2026-11-30, branch `tid-080-search`, SE). Owner answered Q21 to Q23 yes (2026-11-30). **Entry point changed by the owner on 2026-11-30:** a header search icon button between Mark all as read and Filters, with the search bar dropping down from the top edge, instead of the top-of-list search row (UX doc updated). AC1's production check was done by the orchestrator on 2026-11-30 on a throwaway remote D1 database: production D1 accepted the DDL, the backfill, `bm25` ranking, prefix, accent folding and delete-by-rowid, so no fallback (ADR 0022 Amendment 1). AC13 (production cost check after deploy) is still to do. **Measured at build: search reads about 3 rows per matching entry, not 1 (ADR 0022 Amendment 1, spec 9.5).**
 
 **User story:** As the owner, I want to search the titles and summaries of my articles within the list I'm looking at (All articles, a folder or a feed), so that I can find a story I've seen or missed, for example "Hamilton" in my Formula 1 folder, without results from unrelated feeds.
 
@@ -1380,7 +1380,7 @@ The owner asked for search on 2026-11-30, scoped to the list they're in: "I migh
    - In the deployed Worker's log it also records the `rows_written` of one refresh batch that indexed entries, so we learn whether production D1 meters FTS5 shadow writes.
    - The results go in spec §9.9. If writes per indexed entry exceed 4, the PM revisits ADR 0022.
 14. **UI, as `docs/ux/screens/search.md`:**
-   - **Entry and scope.** The search row on All, folder and feed lists, labelled with the list name, and the "/" key on a keyboard. The scope strip with the widen and narrow button, with Back returning to the list the search was opened from.
+   - **Entry and scope.** (Changed by the owner, 2026-11-30: a header icon button, "Search {list name}", between Mark all as read and Filters; the bar drops down from the top edge.) On All, folder and feed lists, and the "/" key on a keyboard. The scope strip with the widen and narrow button, with Back returning to the list the search was opened from.
    - **Querying.** The 300 ms debounce, the 2-character minimum and immediate run on Enter.
    - **Results.** Read rows dimmed. The matched words highlighted in titles and snippets as text, never as HTML. The cap note when `more` is true. The end-of-results widen button.
    - **States.** Too short, loading, no results (narrow and All copy), error, rate limited (toast), offline (cached queries only).

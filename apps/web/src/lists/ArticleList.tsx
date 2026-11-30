@@ -7,9 +7,10 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowUp, Check, CheckCheck, Loader2, SlidersHorizontal } from 'lucide-react';
+import { ArrowUp, Check, CheckCheck, Loader2, Search, SlidersHorizontal } from 'lucide-react';
 import {
   MARK_ALL_CONFIRM_OVER,
   TOPIC_SCAN_LIMIT,
@@ -24,10 +25,13 @@ import {
   refreshOnEnter,
   trimToFirstPage,
   useCounts,
+  useFolders,
   useTopicCounts,
   useEntries,
   useSubscriptions,
 } from '../lib/queries';
+import { isSearchPath, searchPath } from '../lib/search';
+import { openState } from '../lib/articleNav';
 import { markAllRead } from '../lib/markAllRead';
 import { useSession } from '../lib/session';
 import { effectiveSort, markReadOnScroll, unreadOnlyDefault } from '../lib/settings';
@@ -429,6 +433,60 @@ export function ArticleList({
     <TopicChipsSkeleton chosen={chips.length} />
   ) : null;
 
+  // TID-080: search within this list. The button sits in the header between the tick and Filters; it opens the
+  // search layer (a child route of this list, so the list stays mounted under it). The topic chip carries in.
+  const navigate = useNavigate();
+  const location = useLocation();
+  const searching = isSearchPath(location.pathname);
+  const folders = useFolders(view === 'folder');
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const listName =
+    view === 'folder'
+      ? folders.data?.find((f) => f.id === id)?.name
+      : view === 'feed'
+        ? subscriptions.data?.find((s) => s.id === id)?.title
+        : topic
+          ? topic.name
+          : 'all articles';
+  function openSearch() {
+    if (covered || revealed || filtersOpen) return;
+    // iOS opens the keyboard only for a field focused inside the tap's own event, so the layer renders
+    // synchronously and the field is focused here.
+    flushSync(() =>
+      navigate(searchPath(base, { topic: topicSlug, state: params.get('state') }), {
+        replace: isStandalone(),
+        state: openState(),
+      }),
+    );
+    document.getElementById('search-field')?.focus({ preventScroll: true });
+  }
+  // "/" opens search from a list when no text field has focus and nothing is open (like most readers).
+  const openSearchRef = useRef(openSearch);
+  openSearchRef.current = openSearch;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      const t = e.target;
+      if (
+        t instanceof HTMLElement &&
+        (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
+      ) {
+        return;
+      }
+      if (document.querySelector('[role="dialog"]')) return;
+      e.preventDefault();
+      openSearchRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  // Back from search returns focus to the button, with no scroll (the list is restored where it was).
+  const wasSearching = useRef(false);
+  useEffect(() => {
+    if (wasSearching.current && !searching) searchButton.current?.focus({ preventScroll: true });
+    wasSearching.current = searching;
+  }, [searching]);
+
   const notFound =
     entries.error instanceof ApiRequestError && entries.error.status === 404 && !entries.data;
   const subscription = view === 'feed' ? subscriptions.data?.find((s) => s.id === id) : undefined;
@@ -558,6 +616,18 @@ export function ArticleList({
             className={HEADER_ICON}
           >
             <CheckCheck aria-hidden="true" className="size-6" strokeWidth={1.75} />
+          </button>
+        )}
+        {!notFound && !(view === 'all' && subscriptions.data?.length === 0) && (
+          <button
+            ref={searchButton}
+            type="button"
+            aria-label={listName ? `Search ${listName}` : 'Search'}
+            aria-keyshortcuts="/"
+            onClick={openSearch}
+            className={HEADER_ICON}
+          >
+            <Search aria-hidden="true" className="size-6" strokeWidth={1.75} />
           </button>
         )}
         <button

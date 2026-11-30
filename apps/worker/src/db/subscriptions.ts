@@ -15,6 +15,7 @@ import {
 import { PARKED_AT } from '../refresh/backoff';
 import { Db, sql, type SqlValue, type Statement } from './client';
 import { notDuplicateOf } from './dedup';
+import { indexLinkedEntries } from '../search/index-sql';
 import { toIso } from './ids';
 
 /** FR-SU-3. */
@@ -175,6 +176,15 @@ function linkNewestStatements(p: FeedAttach): Statement[] {
           AND NOT EXISTS (SELECT 1 FROM entry_embeddings ee WHERE ee.entry_id = ue.entry_id)`,
       p.userId,
       p.subscriptionId,
+      p.userId,
+    ),
+    // TID-080: what was just linked becomes searchable in the same batch (guarded: another subscriber may
+    // already have had these entries indexed).
+    indexLinkedEntries(
+      `e.feed_id = (SELECT feed_id FROM subscriptions WHERE ${MINE})
+       AND EXISTS (SELECT 1 FROM user_entries mine WHERE mine.entry_id = e.id AND mine.user_id = ?)`,
+      p.subscriptionId,
+      p.userId,
       p.userId,
     ),
   ];

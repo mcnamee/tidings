@@ -60,6 +60,8 @@ export function seedListData(data: {
     sql.push(
       `INSERT INTO entries (id, feed_id, guid_hash, url, title, author, summary, content_html, image_url, published_at, fetched_at, topics) VALUES (${e.id}, ${e.feedId}, ${q(`e2e-guid-${e.id}`)}, ${e.url ? q(e.url) : 'NULL'}, ${q(e.title)}, ${e.author ? q(e.author) : 'NULL'}, ${e.summary ? q(e.summary) : 'NULL'}, ${e.contentHtml ? q(e.contentHtml) : 'NULL'}, ${e.imageUrl ? q(e.imageUrl) : 'NULL'}, ${e.publishedAt}, ${e.publishedAt}, ${e.topics ?? 'NULL'});`,
       `INSERT INTO user_entries (user_id, entry_id, feed_id, published_at, is_read) VALUES (${q(SEED_USER_ID)}, ${e.id}, ${e.feedId}, ${e.publishedAt}, ${e.isRead ? 1 : 0});`,
+      // TID-080: what the owner holds is searchable (ADR 0022).
+      `INSERT INTO entry_search (rowid, title, summary) VALUES (${e.id}, ${q(e.title)}, ${q(e.summary ?? '')});`,
     );
   }
   if (sql.length > 0) runSql(sql.join(' '));
@@ -67,6 +69,6 @@ export function seedListData(data: {
 
 export function clearListData(): void {
   runSql(
-    'DELETE FROM user_entries; DELETE FROM entries; DELETE FROM subscriptions; DELETE FROM folders; DELETE FROM feeds;',
+    'DELETE FROM entry_search; DELETE FROM user_entries; DELETE FROM entries; DELETE FROM subscriptions; DELETE FROM folders; DELETE FROM feeds;',
   );
 }

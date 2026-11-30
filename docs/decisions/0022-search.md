@@ -1,6 +1,6 @@
 # 0022. Search within the current list: SQLite FTS5 for Matches, embeddings for Related
 
-- Status: Proposed (PM, 2026-11-30). The design is the PM's call. Three points are the owner's to confirm (spec Q21 to Q23); work goes ahead on the recommended defaults.
+- Status: **Accepted** (owner answered Q21 to Q23 yes, 2026-11-30; Q22 is built later as TID-081). Production D1 accepts the DDL (Amendment 1). Built as TID-080 on branch `tid-080-search`.
 - Date: 2026-11-30
 - Deciders: product-manager (approach, storage, caps); owner (Q21 one-time backfill spend, Q22 Related results via AI, Q23 the search read cap)
 - Stories: TID-080 (search: keyword Matches, index, API, UI), TID-081 (Related results by meaning). This replaces the M3 spike TID-041, now done here. Builds on ADR 0003 (data store), ADR 0008 (list read budgets), ADR 0012 (isolation), ADR 0018 (embeddings), ADR 0021 (topics) and TID-021 (retention).
@@ -195,3 +195,11 @@ The search cap makes B's reads hit the cap before it reaches 10%, which is the i
 - Production shows more than 4 rows written per indexed entry.
 - A second user is added (TID-042): per-user caps.
 - The owner asks for typo tolerance: spike `fts5vocab` with an edit distance in the Worker, measuring the vocabulary reads.
+
+## Amendment 1 (TID-080 build, 2026-11-30)
+
+- **Owner answers (2026-11-30):** Q21 backfill in the migration, yes. Q22 Related section, yes, as the later story TID-081. Q23 the 400,000-rows-a-day read cap, yes (`SEARCH_DAILY_READS`, one constant).
+- **Production check (TID-080 AC1), done by the orchestrator on 2026-11-30 on a throwaway remote D1 database (since deleted).** Production D1 accepted exactly the DDL in section 1 (`fts5(title, summary, content = '', contentless_delete = 1, tokenize = 'unicode61 remove_diacritics 2')`), the backfill `INSERT ... SELECT`, `bm25(entry_search, 3.0, 1.0)` ranking, prefix `hamil*`, accent folding (`perez` found "Pérez"), the 2-letter term `f1`, and `DELETE FROM entry_search WHERE rowid = ?` (the deleted row no longer matched). **No fallback is needed.** The built migration `0014_search.sql` is that DDL plus that backfill, unchanged.
+- **Rows read per search are about 3 per matching entry, not 1.** The query shape of section 1 ("rows read ≈ entries matching + 4 per returned row") did not reproduce on the build's seeded 4,000-entry database: the index row, the `user_entries` key probe and the sorter's row (D1 meters the sorter) are each one row per match, so a word in 1,333 of 4,000 entries read 4,050 rows (16 for a word with 4 matches, 1 for no match). The built statement has two stages (rank and cut to 51 in the inner query, fetch the entry columns for those 51 in the outer one) and forces the `user_entries` primary key (`INDEXED BY`), which saved a third of the first shape's reads (5,332 for the same word). The worst case is about 3 × the index (about 45,000 rows at 15,000 entries), so the 400,000 cap is about 9 worst-case searches or about 130 typical ones, not 27. Nothing else in the cost table moves, because the typical figure (about 3,000 rows a search) was already a rows-read figure. Spec §9.5 carries the new numbers. If searches near the cap become common, the cheapest lever is a lower per-search ceiling on matching entries, not a lower cap.
+- **One-character words are dropped** from the expression (they match a large part of the index), a query of one character is `400`, and a query of only such words returns an empty result without reading the index.
+- **Removal at purge** runs in the same batch as the purge: the purge statement, then `DELETE FROM entry_search WHERE rowid IN (SELECT id FROM entries WHERE purged_at = now)` (index `entries_tombstones`). The dead-feed delete runs the same candidate subquery against the index first, in the same batch. An entry that loses its last holder through unsubscribe stays in the index until it is purged or deleted; it can never be returned (results join `user_entries`).

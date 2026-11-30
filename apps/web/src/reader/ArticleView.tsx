@@ -13,6 +13,16 @@ import { ApiRequestError } from '../api';
 import { isUserOpen, stepState } from '../lib/articleNav';
 import { clickThrough, sendEngagement } from '../lib/engagement';
 import { useEntries, useEntry } from '../lib/queries';
+import {
+  isSearchPath,
+  isSearchable,
+  normaliseQuery,
+  readSearchUrl,
+  searchBase,
+  searchRequest,
+  useSearchResults,
+  viewOfBase,
+} from '../lib/search';
 import { setEntryRead } from '../lib/readState';
 import { useSession } from '../lib/session';
 import { effectiveSort, markReadOnOpen, unreadOnlyDefault } from '../lib/settings';
@@ -31,7 +41,10 @@ const BAR_STEP_LABEL = 'max-[26rem]:sr-only';
 
 const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-/** Where this article was opened from: the list's view, its ID and the path of the list itself. */
+/**
+ * Where this article was opened from: the list's view, its ID and the path of the list itself (or of the
+ * search layer, `<list>/search`, for an article opened from a result).
+ */
 function listContext(pathname: string, params: Record<string, string | undefined>) {
   const base = pathname.replace(/\/a\/[^/]+$/, '');
   if (pathname.startsWith('/folders/')) {
@@ -92,6 +105,20 @@ export function ArticleRoute() {
   // The list is only read here, never refetched on mount: Back must show the list as it was.
   // TID-078: an article opened from a topic list steps through that topic's articles.
   const topic = topicFromParams(search, view, topicChipsPref(session.data?.user?.settings));
+  // TID-080: opened from a search result, Previous and Next walk the results (at most 50, no paging).
+  const inSearch = isSearchPath(base);
+  const searchUrl = readSearchUrl(search);
+  const searchList = viewOfBase(searchBase(base));
+  const searchTopic = topicFromParams(
+    search,
+    searchList.view,
+    topicChipsPref(session.data?.user?.settings),
+  );
+  const q = normaliseQuery(searchUrl.q);
+  const searched = useSearchResults(
+    searchRequest(q, searchList, searchUrl, searchTopic),
+    inSearch && isSearchable(q),
+  );
   const list = useEntries(
     view,
     id,
@@ -99,21 +126,30 @@ export function ArticleRoute() {
     false,
     effectiveSort(session.data?.user?.settings, state),
     topic,
+    !inSearch,
   );
-  const items = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const items = inSearch
+    ? (searched.data?.items ?? [])
+    : (list.data?.pages.flatMap((p) => p.items) ?? []);
+  const hasNextPage = !inSearch && !!list.hasNextPage;
   const index = items.findIndex((i) => i.id === entryId);
   const [loadingMore, setLoadingMore] = useState(false);
 
   const go = (to: EntrySummary, step: -1 | 1) =>
-    navigate(`${base}/a/${to.id}?state=${state}${topic ? `&topic=${topic}` : ''}`, {
-      replace: true,
-      state: stepState(step),
-    });
+    navigate(
+      inSearch
+        ? `${base}/a/${to.id}?${search.toString()}`
+        : `${base}/a/${to.id}?state=${state}${topic ? `&topic=${topic}` : ''}`,
+      {
+        replace: true,
+        state: stepState(step),
+      },
+    );
 
   async function step(dir: -1 | 1) {
     if (index < 0 || loadingMore) return;
     let all = items;
-    if (dir === 1 && index === items.length - 1 && list.hasNextPage) {
+    if (dir === 1 && index === items.length - 1 && hasNextPage) {
       setLoadingMore(true);
       try {
         const r = await list.fetchNextPage({ throwOnError: true });
@@ -130,7 +166,7 @@ export function ArticleRoute() {
   }
 
   const hasPrev = index > 0;
-  const hasNext = index >= 0 && (index < items.length - 1 || list.hasNextPage);
+  const hasNext = index >= 0 && (index < items.length - 1 || hasNextPage);
 
   return (
     <ArticleLayer contentKey={entryId}>

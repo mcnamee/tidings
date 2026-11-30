@@ -965,14 +965,14 @@ Rows read per page: a page that fills stops early. A page that does not fill rea
 **Input.**
 
 - `q` is NFKC-normalised, trimmed and whitespace-collapsed, and must be 2 to 100 characters (`400` otherwise).
-- The server splits it into runs of Unicode letters and digits and keeps at most 8 terms. A balanced double-quoted part becomes a phrase.
+- The server splits it into runs of Unicode letters, digits and combining marks and keeps at most 8 terms (counting the words of a phrase). One-character words are dropped (they would match a large part of the index). A balanced double-quoted part with two or more words becomes a phrase; an unbalanced quote is plain text.
 - It builds the FTS5 expression itself:
   - a term of 3 or more characters becomes `"term"*` (prefix);
   - a term of 2 characters becomes `"term"` (exact, so `f1` and `ai` match only those tokens);
   - `"` inside a term is doubled;
   - terms are joined by spaces (AND).
 - User text is never FTS5 syntax: `NEAR`, `OR`, `NOT`, `^`, `-`, `*`, column filters and stray quotes are words or are dropped.
-- A query with no terms returns `200 { items: [], more: false }`.
+- A query with no terms ("!!", quotes only, one-character words) returns `200 { items: [], more: false }` and reads nothing. A query of one character is `400` (the 2-character minimum applies to the normalised text).
 - `view`, `id` and `topic` follow `GET /api/entries` (§8.5). `topic` is accepted with `view=all` only, and an unknown or retired slug is `400`.
 - Widening a search to all articles is the client sending `view: "all"` without `topic`. The SPA keeps `scope=all` in its own URL.
 
@@ -982,29 +982,27 @@ Rows read per page: a page that fills stops early. A page that does not fill rea
 - Search reaches what retention leaves: **read articles up to 30 days after publication, unread up to 90 days**, starred while starred (M2).
 - The index covers every entry with content that any user holds. It is filled when an entry is linked (§7.3) and emptied at purge (§7.6), so a new article is searchable as soon as it appears in a list.
 
-**Matches query** (FTS drives; the `CROSS JOIN`s stop SQLite from walking `user_entries` first, which cost 30,202 rows read for a miss at 15,000 entries):
+**Matches query** (FTS drives; `INDEXED BY` the `user_entries` primary key and the `CROSS JOIN`s stop SQLite from walking `user_entries` first, which cost 30,202 rows read for a miss at 15,000 entries, and from probing by `ue_entry`, which costs twice the reads per match). Two stages: the inner one ranks and cuts to 51, the outer one fetches the columns of those 51 only (`entries` is also joined inside when a topic filter needs `entries.topics`):
 
 ```sql
-SELECT k.entry_id, ue.feed_id, ue.published_at, ue.is_read, ue.is_starred,
+SELECT x.entry_id, x.feed_id, x.published_at, x.is_read, x.is_starred,
        e.title, e.author, e.url, e.summary, e.image_url, e.topics
-  FROM (SELECT rowid AS entry_id, bm25(entry_search, 3.0, 1.0) AS score
-          FROM entry_search WHERE entry_search MATCH ?2) k
-  CROSS JOIN user_entries ue ON ue.user_id = ?1 AND ue.entry_id = k.entry_id
-  CROSS JOIN entries e ON e.id = k.entry_id
- WHERE 1 [AND ue.feed_id = ?]                         -- feed
-         [AND ue.feed_id IN (SELECT feed_id FROM subscriptions WHERE user_id = ?1 AND folder_id = ?)]  -- folder
-         [AND (topic in any of the 3 packed slots)]   -- topic, as §8.6
- ORDER BY k.score, ue.published_at DESC, k.entry_id DESC
- LIMIT 51;                                            -- 50 returned; more = a 51st exists
+  FROM (SELECT k.entry_id, k.score, ue.feed_id, ue.published_at, ue.is_read, ue.is_starred
+          FROM (SELECT rowid AS entry_id, bm25(entry_search, 3.0, 1.0) AS score
+                  FROM entry_search WHERE entry_search MATCH ?) k
+          CROSS JOIN user_entries ue INDEXED BY sqlite_autoindex_user_entries_1
+            ON ue.user_id = ? AND ue.entry_id = k.entry_id
+          [CROSS JOIN entries te ON te.id = k.entry_id]            -- topic only
+         WHERE 1 [AND ue.feed_id = ?]                              -- feed
+                 [AND ue.feed_id IN (SELECT feed_id FROM subscriptions WHERE user_id = ? AND folder_id = ?)]  -- folder
+                 [AND (topic in any of the 3 packed slots, on te.topics)]  -- topic, as §8.6
+         ORDER BY k.score, ue.published_at DESC, k.entry_id DESC
+         LIMIT 51) x                                               -- 50 returned; more = a 51st exists
+  CROSS JOIN entries e ON e.id = x.entry_id
+ ORDER BY x.score, x.published_at DESC, x.entry_id DESC;
 ```
 
-Order is relevance (`bm25`, title weight 3, summary 1), then newest, then ID. There is no paging and no cursor in v1. **Rows read ≈ entries matching in the whole index + about 4 per returned row**, whatever the scope. Measured at 15,000 entries:
-
-- "hamilton": 1,089 rows read;
-- a word in 96% of articles: 14,629;
-- no match: 2.
-
-The ceiling is the index size. FTS work runs in D1, not in the Worker.
+Order is relevance (`bm25`, title weight 3, summary 1), then newest, then ID. There is no paging and no cursor in v1. **Rows read ≈ 3 per entry matching in the whole index (the index row, the `user_entries` key probe and the sorter's row, which D1 meters) + about 4 per returned row**, whatever the scope (measured at build, 4,000 entries: a rare word with 4 matches 16 rows, a word in a third of the articles, 1,333 matches, 4,050 rows, no match 1). ADR 0022 had expected about 1 per match; the difference is in §9.5. The ceiling is therefore about 3 × the index size: about 45,000 rows for a word in every one of 15,000 entries. FTS work runs in D1, not in the Worker.
 
 **Related** (TID-081, ADR 0022 §7):
 
@@ -1153,7 +1151,7 @@ Ceiling: one dispatcher leasing a full batch every minute is 1,440 × (1 + 20) =
 
 **TID-080 and TID-081 (ADR 0022) add about 160,000 reads a day in A (3.2%) and about 480,000 in B (9.6%), and a global cap holds search at 400,000 (8%)**:
 
-- **Matches:** a request reads about the number of entries matching in the whole index, plus 4 per returned row. Measured at 15,000 entries: 1,089 for "hamilton", 520 for "perez", 14,629 for a word in 96% of articles, 2 for no match. That's the same in All and in a folder. Assumed: 40 requests a day at about 3,000.
+- **Matches:** a request reads about **3 rows per entry matching in the whole index** (the index row, the `user_entries` key probe and the sorter's row) plus 4 per returned row. ADR 0022 had measured about 1 per match; the build's own measure (`apps/worker/test/search.test.ts`, 4,000 entries) is 3: 16 rows for a word with 4 matches, 4,050 for 1,333 matches, 1 for no match, the same in All and in a folder. A typical search (a name or topic word, a few hundred to a thousand matches) reads about 1,500 to 3,500. Assumed: 40 requests a day at about 3,000 rows. The worst case is now about 3 × the index: about 45,000 rows at 15,000 entries, so the cap below is reached after about 9 such searches (it was about 27), and after about 130 typical ones.
 - **Related:** 2,000 rows a request (the newest 1,000 embedded entries in scope and their vectors). Assumed: 20 a day.
 - **Link-time duplicate guard:** 1 read per indexed entry (400 a day in A).
 - **The cap:** `SEARCH_DAILY_READS` (400,000) answers `429` past it (§8.9). In B, three heavy searchers would reach it, which is intended. Rejected: a `LIKE` scan reads 2 rows per scoped entry for a miss (30,000 in All at 15,000 entries).
@@ -1341,6 +1339,8 @@ For automated tests only, an `ALLOW_FETCH_HOSTS` var can allow the local fixture
 | `/` | Redirect to the last list route viewed on this device (`localStorage['tidings.lastList']`, one of the three list patterns below), falling back to `/all` if none is stored, it's malformed, or the folder/feed no longer exists |
 | `/all`, `/folders/:folderId`, `/feeds/:subscriptionId` | Article lists |
 | `/all/a/:entryId`, `/folders/:folderId/a/:entryId`, `/feeds/:subscriptionId/a/:entryId` | Article view, keeping list context for next/previous and back |
+| `/all/search`, `/folders/:folderId/search`, `/feeds/:subscriptionId/search` | Search layer above its list (TID-080). `?q=` the query, `?scope=all` widened to All articles (the path never changes, so Back returns to the list it was opened from), `?topic=` a topic carried from All articles, `?state=` the list's own |
+| `/all/search/a/:entryId`, `/folders/:folderId/search/a/:entryId`, `/feeds/:subscriptionId/search/a/:entryId` | An article opened from a search result (keeps `q`, `scope`, `topic`); Previous and Next walk the results |
 | `/manage` | Subscriptions and folders (with health) |
 | `/manage/add` | Add a feed |
 | `/manage/import` | OPML import and progress |
@@ -1472,6 +1472,9 @@ The user accepted every recommended default on 2026-11-16 and chose the hostname
 | Q16 | Reverse "Won't do: AI features" for a recommended sort built from my own engagement signals? | **Yes, for this one feature** (owner, 2026-11-19, ADR 0018). Stage 1 (TID-066) records signals; stage 2 (TID-067) adds the sort. Other AI features (summaries, translation, chat) stay Won't do. |
 | Q17 | Tag articles by topic with Workers AI, and filter All articles by topic chips? | **Yes** (owner, 2026-11-26, ADR 0021). Model `@cf/meta/llama-3.3-70b-instruct-fp8-fast` in batches (93% of first tags right in the accuracy test), at about 15% to 25% of the daily free neurons with a cap in code. Past the cap, or when the call fails, the embedding top-1 is used. A fixed system list of 28 topics (the test's 27 plus UK politics). A Topics setting chooses and orders the chips. Hide rules by topic or keyword (TID-079) are deferred: "don't do the hidden articles filter yet". TID-077, TID-078. |
 | Q15 | Email sign-in for the work computer (no phone or password safe there)? | **Yes, as an extra method** (owner's request, 2026-11-17). Passkeys stay primary; recovery codes stay. Sent from `signin@tidings.mcn.am` through Resend's free tier (owner's decision 2026-11-17, replacing the `send_email` binding: Workers Free would have needed Email Routing on the apex, replacing Google Workspace MX). DNS records go on subdomains of `tidings.mcn.am` only. The recipient is the `MAGIC_LINK_EMAIL` secret and the key is the `RESEND_API_KEY` secret, both kept out of the repo. TID-053, ADR 0016. |
+| Q21 | Search (TID-080): index every article currently held, in one go in the migration (about 4,000 rows written today, at most about 16,500 at the 30-day ceiling, once). | **Yes** (owner, 2026-11-30). The backfill is in `0014_search.sql`. Deploy early in the UTC day. |
+| Q22 | Search (TID-081): a "Related" section below the keyword matches, found by meaning with the embeddings. | **Yes** (owner, 2026-11-30), as a later story (TID-081). TID-080 draws no Related section and leaves a seam for it (§8.9). |
+| Q23 | Search: cap the rows search may read at 400,000 a day (8% of the free allowance). | **Yes** (owner, 2026-11-30). One constant, `SEARCH_DAILY_READS` in `packages/shared/src/index.ts`. At the measured 3 rows per matching entry the cap is about 130 typical searches or about 9 that match almost everything. |
 
 ### 16.1 Open questions (pending the user)
 
@@ -1481,6 +1484,3 @@ The user accepted every recommended default on 2026-11-16 and chose the hostname
 | Q14 | Approve the first production deploy (TID-024) to `tidings.mcn.am`, and do the one-time setup it needs: create the production D1 database, set `SETUP_TOKEN` with `wrangler secret`, add the custom domain route, and give CI a deploy token. | **Approve** when you are ready to set it up; nothing deploys until you say so. |
 | Q19 | Which topics show as chips before you choose any in Settings? | **None.** There is no chip row until you pick topics in Settings → Topics. |
 | Q20 | Show an article's topics anywhere else (on list rows, in the article view), or offer topic chips on folder and feed views? | **Not now.** The `topics` field is in the API, so either is a small UI story later. |
-| Q21 | Search (TID-080): the migration indexes every article you currently hold in one go. That's about 4,000 rows written today, and at most about 16,500 (16.5% of one day's free writes) if you hold the full 30 days. It happens once, on deploy day. OK? | **Yes.** Deploy early in the UTC day. A normal day peaks at 13%, so deploy day stays under about 35%. |
-| Q22 | Search (TID-081): show a "Related" section below the keyword matches, found by meaning with the AI embeddings you already have (about 0.06 neurons a search, the newest 1,000 embedded articles in the list)? | **Yes**, as a separate section that never holds up or hides the keyword results. |
-| Q23 | Search: cap the rows search may read at 400,000 a day (8% of the free allowance). That's about 130 typical searches, or about 27 that match almost everything. Past it, search pauses until 00:00 UTC. | **Yes.** It is one constant if it ever gets in your way. |

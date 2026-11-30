@@ -56,7 +56,25 @@ export function AppShell() {
   const onAll = location.pathname === '/all' || location.pathname.startsWith('/all/');
   const topic = useActiveTopic(onAll ? 'all' : 'folder', searchParams);
   const title = useRouteTitle(route, location.pathname);
-  useDocumentTitle(topic ? `${topic.name} - ${title.documentTitle}` : title.documentTitle);
+  // TID-080: the search layer's title names the scope and the query (docs/ux/screens/search.md).
+  const searchScope =
+    searchParams.get('scope') === 'all'
+      ? 'All articles'
+      : topic
+        ? topic.name
+        : route.path === '/all/search'
+          ? 'all articles'
+          : title.documentTitle;
+  const searchQuery = searchParams.get('q')?.trim() ?? '';
+  useDocumentTitle(
+    route.kind === 'search'
+      ? searchQuery
+        ? `\u201c${searchQuery}\u201d in ${searchScope}`
+        : `Search ${searchScope}`
+      : topic
+        ? `${topic.name} - ${title.documentTitle}`
+        : title.documentTitle,
+  );
 
   const initialKey = useRef(location.key);
   // A drawer entry that survived a reload is stale: only entries pushed in this session count.
@@ -66,7 +84,7 @@ export function AppShell() {
   const [bottomBarEl, setBottomBarEl] = useState<HTMLElement | null>(null);
   // An article is a full-screen layer above the list it was opened from (reader/ArticleLayer). The
   // list stays mounted underneath, inert and hidden from assistive tech, so Back finds it as it was.
-  const covered = route.kind === 'article';
+  const covered = route.kind === 'article' || route.kind === 'search';
 
   // TID-075: below lg the drawers are revealed under the page, which becomes a card that slides
   // aside. The left drawer's states live here: `peeking` while an edge swipe drags it in, `closing`
@@ -147,7 +165,9 @@ export function AppShell() {
     return () => window.removeEventListener('scroll', track);
   }, [frozen]);
   // A different list (menu, sidebar, Manage) starts at the top; an article of the same list does not.
-  const listKey = location.pathname.replace(/\/a\/[^/]+$/, '');
+  const listKey = location.pathname
+    .replace(/\/search(\/a\/[^/]+)?$/, '')
+    .replace(/\/a\/[^/]+$/, '');
   const shownList = useRef(listKey);
   useLayoutEffect(() => {
     const main = mainRef.current;
@@ -252,7 +272,8 @@ export function AppShell() {
     if (before.pathname !== location.pathname) {
       // An article's layer moves focus to its own heading. Coming back from an article (a replace
       // in the installed app, TID-070) leaves focus alone, like Back does: the list is as it was.
-      const fromArticle = findRoute(before.pathname).kind === 'article';
+      const fromKind = findRoute(before.pathname).kind;
+      const fromArticle = fromKind === 'article' || fromKind === 'search';
       if (navType !== 'POP' && !covered && !fromArticle) heading.current?.focus();
     } else if (before.open && !open) {
       menuButton.current?.focus();

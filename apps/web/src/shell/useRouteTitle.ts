@@ -17,7 +17,7 @@ export interface RouteTitle {
  */
 export function useRouteTitle(route: RouteMeta, pathname: string): RouteTitle {
   // Article routes (`/folders/:id/a/:entryId`) are titled by the list they belong to.
-  const named = route.kind === 'list' || route.kind === 'article';
+  const named = route.kind === 'list' || route.kind === 'article' || route.kind === 'search';
   const folderId = named ? matchPath('/folders/:id/*', pathname)?.params.id : undefined;
   const feedId = named ? matchPath('/feeds/:id/*', pathname)?.params.id : undefined;
   const folders = useFolders(folderId !== undefined);

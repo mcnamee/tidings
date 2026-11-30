@@ -5,6 +5,8 @@ import {
   IMPORT_CHUNK_SIZE,
   PASSKEY_NAME_MAX,
   READ_STATE_MAX_IDS,
+  SEARCH_MAX_CHARS,
+  SEARCH_MIN_CHARS,
   SUBSCRIPTION_TITLE_MAX,
   TEXT_SIZES,
   ENTRY_SORTS,
@@ -131,6 +133,32 @@ export const entriesQuerySchema = z
     sort: z.enum(ENTRY_SORTS).optional(),
     limit: z.coerce.number().int().min(1).max(100).default(50),
     cursor: z.string().min(1).max(200).optional(),
+    topic: topicSlugSchema.optional(),
+  })
+  .refine((q) => q.view === 'all' || q.id !== undefined, {
+    message: 'id is required unless view=all',
+    path: ['id'],
+  })
+  .refine((q) => q.topic === undefined || q.view === 'all', {
+    message: 'topic is only allowed with view=all',
+    path: ['topic'],
+  });
+
+/**
+ * `POST /api/search` body (spec 8.9, strict). `q` is NFKC-normalised, trimmed and whitespace-collapsed
+ * before its length is checked (2 to 100 characters).
+ */
+export const searchRequestSchema = z
+  .strictObject({
+    q: z
+      .string()
+      .max(SEARCH_MAX_CHARS * 8)
+      .transform((t) => t.normalize('NFKC').replace(/\s+/gu, ' ').trim())
+      .refine((t) => [...t].length >= SEARCH_MIN_CHARS && [...t].length <= SEARCH_MAX_CHARS, {
+        message: `q must be ${SEARCH_MIN_CHARS} to ${SEARCH_MAX_CHARS} characters`,
+      }),
+    view: z.enum(['all', 'folder', 'feed']),
+    id: z.string().min(1).max(64).optional(),
     topic: topicSlugSchema.optional(),
   })
   .refine((q) => q.view === 'all' || q.id !== undefined, {

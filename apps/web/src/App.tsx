@@ -18,6 +18,7 @@ import { Login } from './auth/Login';
 import { Recover } from './auth/Recover';
 import { ArticleList } from './lists/ArticleList';
 import { ArticleRoute } from './reader/ArticleView';
+import { SearchLayer } from './search/SearchLayer';
 import { AddFeed } from './manage/AddFeed';
 import { ImportOpml } from './manage/ImportOpml';
 import { Settings } from './settings/Settings';
@@ -106,6 +107,17 @@ function AllList() {
   );
 }
 
+/** The search layer above its list, and an article opened from a result above the layer. */
+function SearchRoute() {
+  const article = useOutlet();
+  return (
+    <>
+      <SearchLayer covered={!!article} />
+      {article}
+    </>
+  );
+}
+
 function FolderList() {
   const { folderId = '' } = useParams();
   const article = useOutlet();
@@ -179,7 +191,9 @@ function screenFor(path: string) {
   return <Placeholder />;
 }
 
-const shellRoutes = ROUTES.filter((r) => r.kind !== 'auth' && r.kind !== 'article');
+const shellRoutes = ROUTES.filter(
+  (r) => r.kind !== 'auth' && r.kind !== 'article' && r.kind !== 'search',
+);
 
 export function App() {
   const queryClient = useQueryClient();
@@ -205,6 +219,13 @@ export function App() {
             {shellRoutes.map((r) => (
               <Route key={r.path} path={r.path} element={screenFor(r.path)}>
                 {r.kind === 'list' && <Route path="a/:entryId" element={<ArticleRoute />} />}
+                {r.kind === 'list' && (
+                  // TID-080: the search layer is a child of its list, like an article, so the list stays mounted
+                  // under it; an article opened from its results is the layer's own child.
+                  <Route path="search" element={<SearchRoute />}>
+                    <Route path="a/:entryId" element={<ArticleRoute />} />
+                  </Route>
+                )}
               </Route>
             ))}
             <Route path="*" element={<NotFound />} />

@@ -435,6 +435,27 @@ export interface EntriesResponse {
   sortNote?: SortNote;
 }
 
+// ── Search (spec 8.9, TID-080, ADR 0022) ──────────────────────
+
+/** `POST /api/search` (strict). `view`, `id` and `topic` follow `GET /api/entries`. */
+export interface SearchRequest {
+  q: string;
+  view: EntryListView;
+  id?: string;
+  topic?: string;
+}
+/** At most {@link SEARCH_MAX_RESULTS} items, ranked by relevance. `more` is true when a 51st matched. */
+export interface SearchResponse {
+  items: EntrySummary[];
+  more: boolean;
+}
+export const SEARCH_MIN_CHARS = 2;
+export const SEARCH_MAX_CHARS = 100;
+export const SEARCH_MAX_TERMS = 8;
+export const SEARCH_MAX_RESULTS = 50;
+/** The owner's cap on D1 rows read by search per UTC day (8% of the free 5 million; ADR 0022 section 6, Q23). */
+export const SEARCH_DAILY_READS = 400_000;
+
 /** Unread only. A subscription or folder with nothing unread is 0 or absent. */
 export interface Counts {
   total: number;
