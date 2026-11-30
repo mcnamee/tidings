@@ -124,9 +124,9 @@ export function SearchLayer({ covered }: { covered: boolean }) {
         : topic
           ? topicName(topic, topics.data)
           : 'all articles';
-  const canWiden = list.view !== 'all' || topic !== null;
-  const widened = url.widened && canWiden;
-  const scopeLabel = widened ? 'all articles' : narrowLabel;
+  // Search covers the list you came from (owner 2026-12-01: no scope strip and no widening; browse to All
+  // articles to search everything).
+  const scopeLabel = narrowLabel;
 
   // ── The field and the query ────────────────────────────────
   const [text, setText] = useState(url.q);
@@ -165,7 +165,7 @@ export function SearchLayer({ covered }: { covered: boolean }) {
   }
 
   const searchable = isSearchable(committed);
-  const request = searchRequest(committed, list, { widened }, topic);
+  const request = searchRequest(committed, list, { widened: false }, topic);
   const results = useSearchResults(request, searchable);
   const words = useMemo(() => searchWords(committed), [committed]);
 
@@ -251,19 +251,6 @@ export function SearchLayer({ covered }: { covered: boolean }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
-
-  function flipScope() {
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (widened) next.delete('scope');
-        else next.set('scope', 'all');
-        return next;
-      },
-      { replace: true },
-    );
-    setAnnounce(widened ? `Searching ${narrowLabel}` : 'Searching all articles');
-  }
 
   // ── Edge swipe back (installed app only) ───────────────────
   const width = () => window.innerWidth;
@@ -415,16 +402,7 @@ export function SearchLayer({ covered }: { covered: boolean }) {
   } else if (shown.items.length === 0) {
     body = (
       <Notice title={`No matches for “${committed}”`} testId="search-empty">
-        <p>
-          {canWiden && !widened
-            ? `Nothing in ${narrowLabel} matches. Try different words, or search all articles.`
-            : 'Try fewer or different words.'}
-        </p>
-        {canWiden && !widened && (
-          <button type="button" onClick={flipScope} className={BUTTON}>
-            Search all articles
-          </button>
-        )}
+        <p>Try fewer or different words.</p>
       </Notice>
     );
   } else {
@@ -452,14 +430,6 @@ export function SearchLayer({ covered }: { covered: boolean }) {
             Showing the top {SEARCH_MAX_RESULTS}. Try a more specific search.
           </p>
         )}
-        {canWiden && !widened && settled && (
-          <div className="flex flex-col items-center gap-2 px-2 py-8 text-center">
-            <p className="text-sm text-fg-muted">Not here? Try all your articles.</p>
-            <button type="button" onClick={flipScope} className={BUTTON}>
-              Search all articles
-            </button>
-          </div>
-        )}
       </>
     );
   }
@@ -472,7 +442,7 @@ export function SearchLayer({ covered }: { covered: boolean }) {
         ref={setHeader}
         data-testid="search-header"
         onAnimationEnd={() => closing && navigateBack()}
-        className={`fixed inset-x-0 top-0 z-[31] flex-none touch-pan-y ${left} ${
+        className={`fixed inset-x-0 top-0 z-[29] flex-none touch-pan-y ${left} ${
           closing ? 'search-lift' : dropIn.current ? 'search-drop' : ''
         }`}
         inert={covered}
@@ -529,19 +499,6 @@ export function SearchLayer({ covered }: { covered: boolean }) {
               )}
             </form>
           </div>
-          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 text-sm lg:mx-auto lg:max-w-2xl">
-            <p className="min-w-0 truncate" data-testid="search-scope">
-              <span className="text-fg-muted">Searching </span>
-              <span className="font-semibold text-fg">
-                {scopeLabel === 'all articles' ? 'All articles' : scopeLabel}
-              </span>
-            </p>
-            {canWiden && (
-              <button type="button" onClick={flipScope} className={TEXT_BUTTON}>
-                {widened ? `Search ${narrowLabel} only` : 'Search all articles'}
-              </button>
-            )}
-          </div>
         </header>
         <OfflineBanner />
       </div>
@@ -554,7 +511,7 @@ export function SearchLayer({ covered }: { covered: boolean }) {
           // Dragging the results closes the touch keyboard, like a native list; a wheel on a keyboard device does not.
           if (window.matchMedia?.('(pointer: coarse)').matches) input.current?.blur();
         }}
-        className={`fixed inset-x-0 bottom-0 top-[var(--header-h,6rem)] z-30 touch-pan-y overflow-y-auto overscroll-contain bg-canvas ${left} ${
+        className={`fixed inset-x-0 bottom-0 top-[var(--header-h,6rem)] z-[28] touch-pan-y overflow-y-auto overscroll-contain bg-canvas ${left} ${
           closing ? 'search-fade' : dropIn.current ? 'search-reveal' : ''
         }`}
       >
