@@ -112,7 +112,7 @@ The server builds the FTS5 expression itself. It applies NFKC, splits the query 
 - **Folder:** the folder's subscriptions.
 - **Feed:** that subscription.
 - **Topic chip:** a chosen topic chip carries into the scope. `topic` is accepted with `view=all` only, as on lists (TID-078), and filters on the packed `entries.topics` like the list does. It cost 1,061 rows read for "hamilton" at 15,000, against 1,089 without.
-- **Widening** is the client sending `view: "all"` with no topic. The SPA's URL carries `scope=all` (UX), and the API needs nothing more.
+- **Widening** was the client sending `view: "all"` with no topic, with `scope=all` in the SPA's URL. *(Removed 2026-12-01 at the owner's request, TID-082: search always covers the list you came from; to search everything, search from All articles. The API is unchanged.)*
 - **Read and unread both.** The `state` / Unread only setting is ignored.
 - **Window:** what retention leaves. Read articles up to 30 days after publication, unread up to 90 days, and starred ones while starred (M2). The UX hint "from the last 30 days" is accurate for read articles and conservative for unread ones; spec §8.9 gives the exact rule for the copy.
 
