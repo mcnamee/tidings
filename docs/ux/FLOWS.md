@@ -32,7 +32,7 @@ Authenticated routes are inside the shell. Auth routes are not.
 | `/all` | Menu | All articles (with a topic chosen: kicker "All articles" above the topic name, TID-078) | Mark all as read (tick), Filters (TID-074) | none (TID-074) |
 | `/folders/:id` | Menu | Folder name | same | same |
 | `/feeds/:id` | Menu | Feed title (custom title if set) | same, plus feed overflow | same |
-| `/all/search`, `/folders/:id/search`, `/feeds/:id/search` (`?q=`, `?scope=all`, TID-080) | Back (a layer over the list, `screens/search.md`) | Search {list name} (visually hidden `h1`; the field is the header) | none | none |
+| `/all/search`, `/folders/:id/search`, `/feeds/:id/search` (`?q=`, TID-080) | Back (a layer over the list, `screens/search.md`) | Search {list name} (visually hidden `h1`; the field is the header) | none | none |
 | `/*/a/:entryId` | Back | Feed title | Open original | Previous, Mark read/unread, Next |
 | `/manage` | Menu | Manage feeds | Add feed | none |
 | `/manage/add` | Back | Add a feed | none | Primary action when keyboard is closed |
@@ -248,7 +248,7 @@ Decision recorded here for the list spec: in Unread-only mode a row that has jus
 Full spec, states, copy and mock-ups: `screens/search.md`. In short:
 
 1. On All articles, a folder or a feed, the first thing in the list's content is a **search row** ("Search Formula 1"), above the topic chips. There is no new header button (the header is full, r3). On a keyboard, "/" opens it.
-2. -> tap it. A **search layer** slides in over the list (like an article): header with **Back** and the search field, a one-line **scope strip** ("Searching Formula 1" and a button "Search all articles"), then results. Search is scoped to the list you were in; the button widens it to All articles and back, without changing where Back goes.
+2. -> tap it. A **search layer** slides in over the list (like an article): header with **Back** and the search field, then results. Search is scoped to the list you were in and cannot be widened (owner, 2026-12-01, TID-082: browse to All articles to search everything). The search layer sits below an open article, so nothing of it shows over an article opened from the results.
 3. Type 2 or more characters; results appear after 300 ms (Enter runs at once). Results are **Matches** (words found, matched words highlighted, read and unread both shown, read dimmed) then **Related** (found by meaning; it can be unavailable without affecting Matches). Opening a result is an ordinary article open; Back returns to the same results.
 4. Leave with header Back, Escape, or in the installed app the edge swipe-back (same gesture as an article). No history entries are left behind in the installed app (TID-070); in a browser tab opening search pushes one entry.
 5. Search ignores Unread only, has no tick or Filters, does not mark read on scroll and has no pull to refresh. Recent searches (last 8, this device) show while the field is empty.

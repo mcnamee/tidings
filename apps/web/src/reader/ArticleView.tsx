@@ -116,7 +116,7 @@ export function ArticleRoute() {
   );
   const q = normaliseQuery(searchUrl.q);
   const searched = useSearchResults(
-    searchRequest(q, searchList, searchUrl, searchTopic),
+    searchRequest(q, searchList, searchTopic),
     inSearch && isSearchable(q),
   );
   const list = useEntries(

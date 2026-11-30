@@ -1,12 +1,14 @@
 # Screen spec: Search (a list's search layer)
 
+**Owner decision, 2026-12-01 (TID-082, supersedes every mention of the scope strip and of widening below): there is no scope strip and no way to widen.** The owner saw the "Searching Tech | Search all articles" strip over an article opened from results and said: "I don't need the 'searching tech' or link to all. I'll just browse to all articles if I need it." Search always covers the list it was opened from (and the topic chip when opened from All articles). The header is the Back button and the field, nothing else. The strip, the "Search all articles" and "Search Formula 1 only" buttons, the "Not here? Try all your articles." block, the widen button in the no-results state, the `scope=all` URL and the "Searching all articles" announcement are all removed; the sections below describe the layer without them. A stale `?scope=all` in an old link is ignored. **Layering (TID-082):** the search layer sits below an open article. Search header `z-[29]` and results `z-[28]`; article scrim and body `z-30`, article header and bar `z-[31]`; the shell is `z-20`; toasts `z-40`.
+
 **Owner decision, 2026-11-30 (supersedes the search row below): the entry point is a search icon button in the header**, between Mark all as read and Filters, not a row at the top of the list. Tapping it drops a search bar down from the top edge. Everything else here stands. Q21 to Q23 were answered yes; Related (TID-081) comes in a later story, so no Related section or copy is drawn by TID-080.
 
 Story: TID-080 (owner request 2026-11-30). Designed before build and before the backend approach is settled, 2026-11-30. The PM is writing the story and the ADR in parallel, so this spec depends only on what the owner asked for and on one assumption: **results arrive ranked by relevance, as one or two groups, "Matches" (words found, fuzzy allowed) and optionally "Related" (found by meaning, AI embeddings)**. If the backend returns one blended list, drop the two headings and keep everything else (see "If the backend returns one blended list").
 
 Owner's words (verbatim): "Can you please add a search - title, summary, fuzzy search or perhaps even use the AI embeddings for search? Make it per folder - I.e I might search within my formula 1 folder for Hamilton - which only returns Lewis Hamilton results. But search Hamilton in 'all articles' might return articles from world news about Hamilton the musical."
 
-So **search is scoped to the list you are in** (All articles, a folder, a feed) and can be widened to All articles in one tap.
+So **search is scoped to the list you are in** (All articles, a folder, a feed) and **cannot be widened** (owner, 2026-12-01: browse to All articles to search everything).
 
 Read with `../DESIGN_SYSTEM.md` (tokens, no new colours), `../FLOWS.md` (header 1.3 to 1.5b, Filters panel 1.5a, back behaviour 1.6, no history in the installed app TID-070), `topics.md` (the chip row this sits above) and `../reviews/r3-2026-11-28.md` (header space). Everything here is CSS classes and CSSOM only (no `style` attributes, CSP).
 
@@ -20,7 +22,7 @@ Mock-ups (light and dark, 375 x 812, six states): `../reviews/tid-080-design/375
 |---|---|---|
 | Where is the search control? | **A search icon button in the header**, lucide `Search` 24 px in a 44 px button (`size-[44px]`, as its neighbours), between the tick (Mark all as read) and Filters, accessible name **Search {list name}**. It replaces the first design's search row (owner, 2026-11-30: one tap from anywhere in the list, and the header is where the list's actions already live). A "/" key opens it on a keyboard. | Measured on the build at 375 px: the title is **151 px wide at 100% text and 103 px at 200%** (the UX estimate for a fourth 44 px button was about 155 px, so it held). The title still clamps to two lines and truncates; the three icons never leave the viewport. Hidden only while the list has no subscriptions or its folder or feed is not found. Shown on an empty list (searching is how you find read articles). |
 | Search mode | A **layer above the list**, in the same family as the article view: slides in from the right, has its own header (Back and the field), the list stays mounted and frozen underneath, and the installed app's edge swipe-back works exactly like the article's (TID-070). | The owner's brief asks how Back and swipe-back exit search with no history. Treating search as an article-like layer reuses the machinery that already solves it (freeze, exact scroll restore, replace-not-push, slide and parallax), and leaves the list where it was. |
-| Scope display and change | A **one-line scope strip** fixed under the search header: "Searching **Formula 1**" on the left, one text button on the right that flips scope: "Search all articles" (or, once widened, "Search Formula 1 only"). Repeated as a big button at the end of results and in the no-results state. | Always visible (it is in the fixed header stack), one tap, and the owner's exact scenario (F1 then All) is one tap. A two-pill control was rejected: it needs a second row and a three-way choice for a feed inside a folder that nobody asked for. |
+| Scope display and change | **Removed by TID-082 (owner, 2026-12-01).** No strip and no widening. The scope is the list you came from and is named only by the field's label and placeholder (**Search Formula 1**), the hidden `h1` and the results status. | The strip showed over the article body (it was in the same stacking level as the article's header), and the owner does not use it: he browses to All articles instead. |
 | Typing | Debounce **300 ms**, minimum **2 characters** (after trim), Enter or the keyboard's Search key runs at once and, on touch, closes the keyboard so results are visible. Max 100 characters. | 2 characters lets "F1" and "AI" work. 300 ms is the usual balance of feel against requests; fewer requests also protect the free tier. |
 | Result rows | The **normal list row**, single column at every width, no hero layout, read rows dimmed as they are everywhere, plus matched-word highlight in the title and, only when the match is in the summary, a two-line summary snippet. | Reuse. Hero images and the desktop grid are for browsing; ranked results are for scanning top to bottom. |
 | Highlight | `<mark>` elements with token classes (`bg-accent-subtle text-accent-subtle-fg`), split client-side from the query words. No `dangerouslySetInnerHTML`, no inline style. | Meets CSP and the rule that feed text is only ever rendered as text. Colour pair is 8.26:1 light and 9.46:1 dark. |
@@ -54,14 +56,13 @@ URL shape (recommended; the engineer may change the spelling as long as the thre
 | Search over All articles | `/all/search?q=hamilton` |
 | Over a folder | `/folders/12/search?q=hamilton` |
 | Over a feed | `/feeds/7/search?q=hamilton` |
-| Widened to everything | the same URL plus `&scope=all` |
 | A topic chosen on All (TID-078) | `/all/search?topic=formula-1&q=hamilton` (the topic is part of the scope, see below) |
-| An article opened from a result | `<list path>/search/a/:entryId?q=hamilton&scope=all` |
+| An article opened from a result | `<list path>/search/a/:entryId?q=hamilton` |
 
 Rules:
 
-1. **The path says where Back goes.** Widening the scope changes only `scope`, never the path, so after "F1 folder, Hamilton, widen to All" Back still returns to the F1 folder list, not to All articles.
-2. **`q`, `scope` and `topic` survive the article round trip**, so Back from an article returns to the same results (cached query, same scroll position).
+1. **The path says where Back goes.** Back from search returns to the list it was opened from.
+2. **`q` and `topic` survive the article round trip**, so Back from an article returns to the same results (cached query, same scroll position).
 3. **Typing updates the URL with `replace`**, every time, in every mode.
 
 History:
@@ -108,15 +109,17 @@ An article opened from a result follows the existing article rules (push in a ta
 
 ### 1.2 Scope (what the row and the layer search)
 
-| List you are in | Scope shown | "Widen" target |
-|---|---|---|
-| All articles, no topic | All articles | none (nothing wider) |
-| All articles with a topic chosen | the topic name, for example **Formula 1** | All articles (drops the topic) |
-| A folder | the folder name | All articles |
-| A feed | the feed title (custom title if set) | All articles |
+| List you are in | Scope (field label, status) |
+|---|---|
+| All articles, no topic | All articles |
+| All articles with a topic chosen | the topic name, for example **Formula 1** |
+| A folder | the folder name |
+| A feed | the feed title (custom title if set) |
+
+No scope is ever widened from inside search (TID-082).
 
 - The topic carries into search because it is a view of the list (spec FR-RD-13): searching Hamilton with the Formula 1 chip chosen is the owner's folder scenario on All articles. **Needs the backend to accept a topic with a query; if it cannot, drop the topic from scope and show "All articles"** (question 2 below).
-- A feed inside a folder searches the feed, and widens to All articles, not to its folder. Two choices, never three.
+- A feed inside a folder searches the feed.
 
 ---
 
@@ -124,14 +127,13 @@ An article opened from a result follows the existing article rules (push in a ta
 
 ### 2.1 Phone 375 x 812, empty query, keyboard open (recent searches)
 
-Built by TID-080: the layer's header (Back, field, scope strip) is the bar that drops down; nothing of Related is drawn. The hint reads "Searches titles and summaries of articles from the last 30 days."
+Built by TID-080: the layer's header (Back and the field) is the bar that drops down; nothing of Related is drawn. The hint reads "Searches titles and summaries of articles from the last 30 days."
 
 ```
 +---------------------------------------+
 | (status bar, safe area)               |
 | [<] [ Search Formula 1            ]   |  glass header 56 px: Back 44, field 44 (flex)
 +---------------------------------------+
-| Searching Formula 1  Search all arti..|  scope strip, min 44 px, fixed under header
 +---------------------------------------+  <- --header-h ends here
 | Recent                          Clear |  text-sm semibold muted; Clear is a 44 px text button
 | (o) hamilton                       [x]|  48 px rows, tap = run it
@@ -151,15 +153,13 @@ With no recent searches the area shows the hint instead:
 | meaning.                              |
 ```
 
-(`text-base text-fg-muted`, 16 px gutters, 16 px from the strip. The "30 days" figure is the retention window, TID-021; confirm in question 7.)
+(`text-base text-fg-muted`, 16 px gutters, 16 px from the header. The "30 days" figure is the retention window, TID-021; confirm in question 7.)
 
 ### 2.2 Phone, results
 
 ```
 +---------------------------------------+
 | [<] [ hamilton                    (x)]|
-+---------------------------------------+
-| Searching Formula 1  Search all arti..|
 +---------------------------------------+
 | Matches                               |  h2, text-sm font-semibold text-fg-muted
 | [img]  [Hamilton] and Ferrari find    |  <mark> on matched words (title)
@@ -184,22 +184,16 @@ With no recent searches the area shows the hint instead:
 |---|---|
 | Back | Left, 44 x 44, lucide `ArrowLeft`, `aria-label="Back"`. Behaviour above. |
 | Field | `<form role="search" aria-label="Search Formula 1">` wrapping one `input type="search"`; fills the width between Back and the right gutter. 44 px high (`min-h-11`), `rounded-md border border-line-strong bg-sunken`, `pl-3`, text `text-base` (16 px minimum so iOS does not zoom), placeholder **Search Formula 1** in `fg-muted`. Attributes: `enterkeyhint="search"`, `inputmode="search"`, `autocomplete="off"`, `autocapitalize="off"`, `autocorrect="off"`, `spellcheck="false"`, `maxlength="100"`, `aria-label="Search Formula 1"` (the placeholder is not a name). Focus ring: the field always shows its ring (text fields always do, FLOWS TID-069). |
-| Clear | Inside the field at the right, 44 x 44 hit area, lucide `X` 20 px, `aria-label="Clear search"`; only when the field has text. Clears, keeps focus in the field, keeps the scope, and returns to the empty-query state. |
+| Clear | Inside the field at the right, 44 x 44 hit area, lucide `X` 20 px, `aria-label="Clear search"`; only when the field has text. Clears, keeps focus in the field, and returns to the empty-query state. |
 | Right-hand actions | None. No Filters, no tick (search ignores Unread only; no bulk read). |
 | `h1` | Exactly one `h1`, visually hidden: **Search Formula 1**. Document title `Search Formula 1 - Tidings`; with a query `"hamilton" in Formula 1 - Tidings`. |
-| Glass | The same `glass-bar` header as the shell (FLOWS 1.5b); the strip is in the same fixed stack. |
+| Glass | The same `glass-bar` header as the shell (FLOWS 1.5b). The offline banner, when shown, is in the same fixed stack. |
 | Focus on open | The field (not the `h1`): the person asked for it. This is the one exception to FLOWS 1.7. |
 | Theme | Both themes use existing tokens only. |
 
 #### Scope strip
 
-| Element | Spec |
-|---|---|
-| Strip | Directly under the header, in the same fixed glass stack (so `--header-h` includes it and is re-measured, as it is for the offline banner). `min-h-11`, `px` gutter, `text-sm`, hairline `border-line` below. |
-| Left text | **Searching Formula 1** ("Searching" in `fg-muted`, the scope name in `text-fg font-semibold`), one line, the name truncates. |
-| Right button | Text button, `text-accent font-medium`, 44 px high hit area, no border: **Search all articles** while the scope is narrower than All; **Search Formula 1 only** once widened (it flips back). Absent when the scope is already All articles and there was never a narrower one. |
-| Behaviour | Tap flips scope with `replace` (the path stays), keeps the query, re-runs it, keeps focus where it was and announces **Searching all articles** (polite). Results are replaced, not the layer. |
-| 200% text | The strip wraps: the scope text on the first line, the button on its own line below, left aligned. Nothing clips. |
+Removed (TID-082, owner decision 2026-12-01). The search header is Back and the field only; `--header-h` is the header (plus the offline banner when shown).
 
 #### Results region
 
@@ -211,7 +205,7 @@ With no recent searches the area shows the hint instead:
 | Related heading | **Related** with, on the same line, the hint **Similar in meaning** (`text-sm font-normal`). Hint wraps under the heading at 200% text. |
 | Order | Within a section, relevance as the server returns it (ties newest first). The user's Recommended order is not applied. |
 | Pagination | Recommended: the server returns **the top 50 Matches and up to 10 Related**, no paging (question 3). If the API pages, use the existing end-of-list sentinel and "loading more" row for Matches; Related then loads after the last page. At the cap show **Showing the top 50. Try a more specific search.** (`text-sm text-fg-muted`, centred, 16 px padding) below Matches. There is no "You're all caught up" in search and no end-of-list spacer. |
-| End of results, narrow scope | After the last row (after Related), a full-width outlined button, 44 px+, **Search all articles**, with the line **Not here? Try all your articles.** above it (`text-sm text-fg-muted`). It is the thumb-reachable twin of the strip's button, for the person who has read to the bottom. Not shown in All scope or while a section is still loading. |
+| End of results | Nothing after the last row (TID-082: the "Not here? Try all your articles." block and its button are removed). |
 | While scrolling | **Mark-read-on-scroll is off** in search (passing a result is not reading it). **Pull to refresh is off.** Dragging the results with the keyboard open closes the keyboard on touch (like a native list). Opening a result still marks it read per the setting. |
 | Scroll root | The window, as lists. Scroll restored on Back from an article. |
 
@@ -235,15 +229,14 @@ Everything about the row stays as it is (thumbnail left or text-only, title clam
 | Situation | Behaviour |
 |---|---|
 | Empty or whitespace only | Recent searches or the hint. No request. |
-| 1 character | No request. Under the strip: **Type at least 2 characters.** (`text-sm text-fg-muted`). |
+| 1 character | No request. Under the header: **Type at least 2 characters.** (`text-sm text-fg-muted`). |
 | 2 or more characters | After 300 ms with no keystroke, request. The previous request is cancelled if still running. The query is trimmed and runs of spaces collapse to one for the request; the field keeps exactly what was typed. |
 | Enter / Search key | Runs at once (flushes the debounce). On a coarse pointer the field then blurs so the keyboard closes and results are visible. On a fine pointer focus stays. The query is saved to Recent. |
 | Paste | Runs after the debounce as usual. Newlines are replaced with spaces. |
 | Same query again | Served from the session cache instantly (no spinner), refreshed quietly. |
 | Results already on screen, a new query typing | The old results stay until the new ones arrive (no flash, no skeleton, no layout jump). If the new request takes longer than 1.2 s the status line below appears. |
-| Very slow request | After 1.2 s, **Still searching...** appears as a `text-sm text-fg-muted` line under the strip (inside the fixed stack it would move the content, so it is the first line of the results region instead). After 10 s the request fails (error state). |
+| Very slow request | After 1.2 s, **Still searching...** appears as a `text-sm text-fg-muted` line under the header (inside the fixed stack it would move the content, so it is the first line of the results region instead). After 10 s the request fails (error state). |
 | Query cleared | Back to Recent or hint; the old results are dropped. |
-| Scope flipped | The same query re-runs in the new scope. |
 
 ### 2.4 States
 
@@ -255,20 +248,20 @@ Everything about the row stays as it is (thumbnail left or text-only, title clam
 | **Loading Related** | Matches already shown. Below them the **Related** heading and two skeleton rows (`aria-busy`). Related never delays Matches. |
 | **Results** | Matches, then Related (if any). Live status (below). |
 | **Matches empty, Related has rows** | Above Related: a block, **No exact matches for "xyz".** (`text-base text-fg`, then `Showing related articles instead.` in `text-sm text-fg-muted`). Then the Related section with its heading. |
-| **No results at all** (Matches and Related empty, Related not failed) | Centred `State` block. Title **No matches for "hamilton"** (the query in typographic quotes, `line-clamp-2 break-words` so a long query never overflows). Body, narrow scope: **Nothing in Formula 1 matches. Try different words, or search all articles.** Body, All scope: **Try fewer or different words.** Button, narrow scope only: **Search all articles** (primary, 44 px+, in the content's vertical middle, which is in the thumb zone on a short screen). |
+| **No results at all** (Matches and Related empty, Related not failed) | Centred `State` block. Title **No matches for "hamilton"** (the query in typographic quotes, `line-clamp-2 break-words` so a long query never overflows). Body: **Try fewer or different words.** No button (TID-082: no widening). |
 | **Related unavailable** (AI paused for the day, no AI binding) | Matches shown normally. Where Related would be: the **Related** heading and **Related articles aren't available right now.** (`text-sm text-fg-muted`). No button. If Matches are also empty this line sits under the no-results block. |
 | **Related failed** (request error or time-out) | The same place: **Couldn't load related articles.** with a text button **Try again** (44 px). Matches are unaffected. |
-| **Offline** | The shared banner under the header stack (**You're offline. Showing saved articles.**), pushing content down (header stack re-measured). Queries already run this session show from cache. A query not in the cache shows the `State` block: title **Search needs a connection**, body **Reconnect to search Formula 1.** No button. The field and the scope strip stay usable (a cached query in the other scope may be there). Recent searches still show. |
-| **Error** (500 or time-out on Matches) | Inline in the results region: **Something went wrong on our side.** with **Try again** (the shared state). The header and scope strip stay so the query can be edited. |
+| **Offline** | The shared banner under the header stack (**You're offline. Showing saved articles.**), pushing content down (header stack re-measured). Queries already run this session show from cache. A query not in the cache shows the `State` block: title **Search needs a connection**, body **Reconnect to search Formula 1.** No button. The field stays usable. Recent searches still show. |
+| **Error** (500 or time-out on Matches) | Inline in the results region: **Something went wrong on our side.** with **Try again** (the shared state). The header stays so the query can be edited. |
 | **Rate limited** (429) | The last results stay; the shared toast **Too many requests. Try again in a minute.** |
 | **Long titles** | Clamp at 4 lines as in lists. A match beyond the visible lines is explained by the snippet rule (160 characters). |
 | **No images** | The text-only row layout, as in lists. |
 | **Long query** | The field scrolls its text horizontally (native). The `State` title clamps to 2 lines. The document title truncates in the browser. |
 | **Unknown list** (folder or feed deleted, bad ID) | The same as the list route: the existing not-found state; no search layer. |
 | **Reduced motion** | No slide in or out, no drag parallax (the swipe still works as a jump), nothing else animates anyway. |
-| **200% text** | Back stays 44 CSS px; the field takes the rest and grows in height with its text (`min-h-11`, rem padding); the strip wraps (above); rows reflow as in lists; no horizontal page scroll. |
+| **200% text** | Back stays 44 CSS px; the field takes the rest and grows in height with its text (`min-h-11`, rem padding); rows reflow as in lists; no horizontal page scroll. |
 
-If the backend returns **one blended list**: render it as one `ul` under no heading, keep the scope strip, the highlight and all states; the "Related" copy and its loading, unavailable and failed rows go away.
+If the backend returns **one blended list**: render it as one `ul` under no heading, keep the highlight and all states; the "Related" copy and its loading, unavailable and failed rows go away.
 
 ### 2.5 Recent searches
 
@@ -284,24 +277,16 @@ If the backend returns **one blended list**: render it as one `ul` under no head
 +---------------------------------------+
 | [<] [ musical                     (x)]|
 +---------------------------------------+
-| Searching Formula 1  Search all arti..|
-+---------------------------------------+
 |                                       |
 |       No matches for "musical"        |
 |                                       |
-|   Nothing in Formula 1 matches. Try   |
-|   different words, or search all      |
-|   articles.                           |
-|                                       |
-|        [ Search all articles ]        |
+|   Try fewer or different words.       |
 +---------------------------------------+
 ```
 
 ```
 +---------------------------------------+
 | [<] [ hamilton                    (x)]|
-+---------------------------------------+
-| Searching All articles  Search Form.. |   button now flips back: "Search Formula 1 only"
 +---------------------------------------+
 | Matches                               |
 | [img] [Hamilton] the musical returns  |
@@ -316,9 +301,9 @@ If the backend returns **one blended list**: render it as one `ul` under no head
 
 ### 2.7 Desktop and tablet
 
-- The layer covers only the content column from `lg` (the sidebar stays, no swipe), exactly as the article layer does; the header is the column's own header with Back, the field and the strip.
+- The layer covers only the content column from `lg` (the sidebar stays, no swipe), exactly as the article layer does; the header is the column's own header with Back and the field.
 - The header button is the same button (the list's header spans the column). "/" opens search.
-- Field, strip, rows and states are the same single column (`max-w-2xl`), centred. No hover-only behaviour; rows get `hover:bg-sunken` as lists do.
+- Field, rows and states are the same single column (`max-w-2xl`), centred. No hover-only behaviour; rows get `hover:bg-sunken` as lists do.
 - Down arrow in the field moves focus to the first result link. Up arrow from the first result returns to the field.
 - Tablet (768): the same, with wider gutters.
 
@@ -329,16 +314,16 @@ If the backend returns **one blended list**: render it as one `ul` under no head
 | Topic | Behaviour |
 |---|---|
 | Landmarks | `header` (banner) with a `form role="search"` labelled "Search Formula 1"; `main` for the results. One `h1` (visually hidden). Sections are `h2`. |
-| Tab order | Back, field, Clear (when shown), scope button, then results top to bottom (each row is one link), then the Related retry or the widen button at the end. Skip link first as always. |
+| Tab order | Back, field, Clear (when shown), then results top to bottom (each row is one link), then the Related retry at the end. Skip link first as always. |
 | Opening search | Focus lands in the field; the title announcement is the `h1` text via the document title change. |
-| Live region | One polite `role="status"`, always in the DOM. Messages: **12 matches for hamilton in Formula 1** (when Matches settle with the whole list known) or **Matches for hamilton in Formula 1** (when the count is not known); **No matches for hamilton in Formula 1**; **3 related articles**; **Searching all articles** (on scope change); **Recent searches cleared.** Debounced: nothing is announced per keystroke. |
+| Live region | One polite `role="status"`, always in the DOM. Messages: **12 matches for hamilton in Formula 1** (when Matches settle with the whole list known) or **Matches for hamilton in Formula 1** (when the count is not known); **No matches for hamilton in Formula 1**; **3 related articles**; **Recent searches cleared.** Debounced: nothing is announced per keystroke. |
 | Results | `aria-busy="true"` on the results region while loading, false after. Each section's `ul` is labelled by its `h2`. Each row's accessible name is what it is in lists (unread prefix, title, feed, time). `mark` is left as is; do not add `aria-label`s that would drop the surrounding text. |
 | Keys | **/** opens search from a list. **Enter** runs now. **Escape** clears a non-empty field, then leaves search. **Down** from the field to the first result. **Home/End** inside the field behave as text. |
-| Focus visible | The global ring; the field and the scope button show theirs always for keyboard users (`data-input="keyboard"`), the field also for touch (text fields always do). Ring offset 2 px, never negative on the row or the scope button. |
+| Focus visible | The global ring; the field shows its ring always for keyboard users (`data-input="keyboard"`), the field also for touch (text fields always do). Ring offset 2 px, never negative on the row. |
 | Focus on exit | To the header search button on the list (Back, swipe, Escape). After Back from an article, focus returns to the result row that was opened, as article Back does today. |
-| Tap targets | Back 44, field 44, Clear 44, scope button 44 high, recent rows 48, Remove 44, Clear all 44, result rows at least 44 (they are 96 px thumbnails or text rows with 16 px padding). All in `rem` so they grow with text zoom. |
+| Tap targets | Back 44, field 44, Clear 44, recent rows 48, Remove 44, Clear all 44, result rows at least 44 (they are 96 px thumbnails or text rows with 16 px padding). All in `rem` so they grow with text zoom. |
 | Reduced motion | Section above. |
-| Forced colours | `mark` uses `Mark` / `MarkText`; the field and the scope strip have real borders; the row button has a real border. |
+| Forced colours | `mark` uses `Mark` / `MarkText`; the field has a real border; the row button has a real border. |
 
 ---
 
@@ -350,14 +335,13 @@ If the backend returns **one blended list**: render it as one `ul` under no head
 | Field and row placeholder (`text-muted`) on `sunken` | 6.02 | 7.44 | 4.5 |
 | Typed text (`text`) on `sunken` | 14.26 | 13.86 | 4.5 |
 | Field and search-row border (`border-strong`) on `bg` | 3.60 | 4.60 | 3.0 |
-| Scope strip text (`text-muted`) on `bg` | 6.59 | 7.20 | 4.5 |
-| Scope button and Clear / Try again (`accent`) on `bg` | 6.35 | 8.46 | 4.5 |
+| Clear / Try again (`accent`) on `bg` | 6.35 | 8.46 | 4.5 |
 | Section heading and hints (`text-muted`) on `bg` | 6.59 | 7.20 | 4.5 |
 | Clear (x) and recent icons (`text-muted`) on `sunken` or `bg` | 6.02 / 6.59 | 7.44 / 7.20 | 3.0 |
 | Primary button label (`accent-fg` on `accent`) | 6.93 | 8.21 | 4.5 |
 | Focus ring on `sunken` / on `bg` | 6.50 / 7.11 | 9.73 / 9.41 | 3.0 |
 
-The header and strip sit on the glass over the page canvas; the worst blended case in FLOWS 1.5b still leaves the text pairs at 4.5:1 or better.
+The header sits on the glass over the page canvas; the worst blended case in FLOWS 1.5b still leaves the text pairs at 4.5:1 or better.
 
 ---
 
@@ -371,10 +355,6 @@ The header and strip sit on the glass over the page canvas; the worst blended ca
 | Clear button | **Clear search** |
 | `h1` (hidden) | **Search Formula 1** |
 | Document title | **Search Formula 1 - Tidings**; with a query **"hamilton" in Formula 1 - Tidings** |
-| Scope strip | **Searching Formula 1** |
-| Widen button | **Search all articles** |
-| Narrow button (after widening) | **Search Formula 1 only** |
-| Scope live status | **Searching all articles** / **Searching Formula 1** |
 | Recent heading | **Recent** |
 | Recent clear | **Clear** |
 | Recent remove (label) | **Remove hamilton from recent searches** |
@@ -387,12 +367,9 @@ The header and strip sit on the glass over the page canvas; the worst blended ca
 | Related heading | **Related** |
 | Related hint | **Similar in meaning** |
 | Cap note | **Showing the top 50. Try a more specific search.** |
-| End of results, narrow scope | **Not here? Try all your articles.** with button **Search all articles** |
 | Matches empty, Related present | **No exact matches for "xyz".** and **Showing related articles instead.** |
 | No results title | **No matches for "hamilton"** |
-| No results body, narrow | **Nothing in Formula 1 matches. Try different words, or search all articles.** |
-| No results body, All | **Try fewer or different words.** |
-| No results button | **Search all articles** |
+| No results body | **Try fewer or different words.** |
 | Related unavailable | **Related articles aren't available right now.** |
 | Related failed | **Couldn't load related articles.** with **Try again** |
 | Offline banner | **You're offline. Showing saved articles.** (existing) |
@@ -411,7 +388,7 @@ Straight quotes are written above for the doc; the UI uses typographic quotes ("
 - Query text can be personal: do not log `q` in Worker logs or analytics, send it as a `POST` body or with `Cache-Control: no-store`, and never put it in the session cache key beyond the SPA's own memory.
 - `useSwipe`'s drawer swipe must be off on `/…/search` (Back is showing), and the article swipe-back (x = 5) should be enabled for the search layer by the same hook options as an article.
 - Mark-read-on-scroll and pull to refresh are disabled for the search layer; both observe the window, so the layer should render in the same scroll root and simply not mount them.
-- Tests the tester should add: scope flip keeps the path (Back returns to the original list), article round trip keeps `q` and scroll, no history entries in the installed app after enter, type, widen, open, Back, Back, the Related failure leaves Matches intact, 200% text with no horizontal scroll, and `mark` contrast in both themes.
+- Tests the tester should add: article round trip keeps `q` and scroll and nothing of the search layer shows over the article (TID-082), no history entries in the installed app after enter, type, open, Back, Back, the Related failure leaves Matches intact, 200% text with no horizontal scroll, and `mark` contrast in both themes.
 
 ---
 

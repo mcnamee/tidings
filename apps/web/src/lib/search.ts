@@ -2,7 +2,7 @@
  * Search state that lives outside React (TID-080, docs/ux/screens/search.md): the URL shape, the query
  * rules, highlight and snippet splitting, and the recent-searches list.
  *
- * The URL carries `q`, `scope` and `topic` so Back from an article returns to the same results. `q` is
+ * The URL carries `q` and `topic` so Back from an article returns to the same results. `q` is
  * personal: it is a request body (POST), never in a query-cache key beyond this page's own memory (there
  * is no persisted cache), and the recent list lives only in `localStorage`, cleared on sign out.
  */
@@ -35,16 +35,13 @@ export function viewOfBase(base: string): { view: EntryListView; id: string | nu
 
 export interface SearchUrl {
   q: string;
-  /** `scope=all`: the search was widened to every article (the topic is dropped). */
-  widened: boolean;
-  /** `?topic=` as carried from the list; only meaningful on All articles and while not widened. */
+  /** `?topic=` as carried from the list; only meaningful on All articles. */
   topic: string | null;
 }
 
 export function readSearchUrl(params: URLSearchParams): SearchUrl {
   return {
     q: params.get('q') ?? '',
-    widened: params.get('scope') === 'all',
     topic: params.get('topic'),
   };
 }
@@ -56,23 +53,19 @@ export function searchPath(
 ): string {
   const p = new URLSearchParams();
   if (url.q) p.set('q', url.q);
-  if (url.widened) p.set('scope', 'all');
   if (url.topic) p.set('topic', url.topic);
   if (url.state) p.set('state', url.state);
   const qs = p.toString();
   return `${base}/search${qs ? `?${qs}` : ''}`;
 }
 
-/** The request a search makes for the scope it is in. Widening is `view: 'all'` with no topic. */
+/** The request a search makes: the list it was opened from, and on All articles the topic chip. */
 export function searchRequest(
   q: string,
   list: { view: EntryListView; id: string | null },
-  url: Pick<SearchUrl, 'widened'>,
   topic: string | null,
 ): SearchRequest {
-  if (url.widened || list.view === 'all') {
-    return { q, view: 'all', ...(!url.widened && topic ? { topic } : {}) };
-  }
+  if (list.view === 'all') return { q, view: 'all', ...(topic ? { topic } : {}) };
   return { q, view: list.view, ...(list.id === null ? {} : { id: list.id }) };
 }
 

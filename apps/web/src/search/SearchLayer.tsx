@@ -94,7 +94,7 @@ function ResultsSkeleton() {
 /**
  * The search layer (TID-080, docs/ux/screens/search.md): a layer above the list it was opened from, in the
  * article's family. The list stays mounted and frozen underneath (AppShell treats the route as covered),
- * so Back finds it as it was. The layer's header (Back, the field, the scope strip) drops down from the
+ * so Back finds it as it was. The layer's header (Back and the field) drops down from the
  * top edge when search opens and lifts away when it closes; an article opened from a result is the
  * layer's own child route, above it. The results scroll inside the layer, so the layer keeps its place
  * under an open article without any freezing.
@@ -116,7 +116,7 @@ export function SearchLayer({ covered }: { covered: boolean }) {
   const subscriptions = useSubscriptions(list.view === 'feed');
   const url = readSearchUrl(params);
   const topic = topicFromParams(params, list.view, topicChipsPref(session.data?.user?.settings));
-  const narrowLabel =
+  const scopeLabel =
     list.view === 'folder'
       ? (folders.data?.find((f) => f.id === list.id)?.name ?? 'this folder')
       : list.view === 'feed'
@@ -126,7 +126,6 @@ export function SearchLayer({ covered }: { covered: boolean }) {
           : 'all articles';
   // Search covers the list you came from (owner 2026-12-01: no scope strip and no widening; browse to All
   // articles to search everything).
-  const scopeLabel = narrowLabel;
 
   // ── The field and the query ────────────────────────────────
   const [text, setText] = useState(url.q);
@@ -165,7 +164,7 @@ export function SearchLayer({ covered }: { covered: boolean }) {
   }
 
   const searchable = isSearchable(committed);
-  const request = searchRequest(committed, list, { widened: false }, topic);
+  const request = searchRequest(committed, list, topic);
   const results = useSearchResults(request, searchable);
   const words = useMemo(() => searchWords(committed), [committed]);
 
@@ -435,7 +434,7 @@ export function SearchLayer({ covered }: { covered: boolean }) {
   }
 
   if (!root) return null;
-  const fieldLabel = `Search ${narrowLabel}`;
+  const fieldLabel = `Search ${scopeLabel}`;
   return createPortal(
     <>
       <div
