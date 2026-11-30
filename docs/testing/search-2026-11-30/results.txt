@@ -1,0 +1,180 @@
+=== SUMMARY ===
+all 5 FTS5 variants created (unicode61, trigram, contentless_delete, external content)
+DB size with 4,000 entries + user_entries + embeddings, before FTS: 5312512 bytes
+INDEX u_contentless | 4,000 entries in inserts of 4 | rows written 4000 (1.00/entry) | size +946176 bytes (237 B/entry)
+INDEX u_contentless_prefix | 4,000 entries in inserts of 4 | rows written 4000 (1.00/entry) | size +1986560 bytes (497 B/entry)
+INDEX u_external | 4,000 entries in inserts of 4 | rows written 4000 (1.00/entry) | size +933888 bytes (233 B/entry)
+INDEX u_regular | 4,000 entries in inserts of 4 | rows written 4000 (1.00/entry) | size +2572288 bytes (643 B/entry)
+INDEX trigram_contentless | 4,000 entries in inserts of 4 | rows written 4000 (1.00/entry) | size +4624384 bytes (1156 B/entry)
+
+## 4000 entries
+FTS u_contentless | All "hamilton" | results 51 | rows read 864 | 1 ms wall
+FTS u_contentless | F1 folder "hamilton" | results 51 | rows read 808 | 2 ms wall
+FTS u_contentless | All prefix "hamil" | results 51 | rows read 864 | 1 ms wall
+FTS u_contentless | All "perez" (accent) | results 51 | rows read 396 | 1 ms wall
+FTS u_contentless | All phrase "lewis hamilton" | results 51 | rows read 495 | 1 ms wall
+FTS u_contentless | All common word "reslo" | results 51 | rows read 8864 | 2 ms wall
+FTS u_contentless | All two common words | results 51 | rows read 4488 | 2 ms wall
+FTS u_contentless_prefix | All "hamilton" | results 51 | rows read 864 | 1 ms wall
+FTS u_contentless_prefix | F1 folder "hamilton" | results 51 | rows read 808 | 1 ms wall
+FTS u_contentless_prefix | All prefix "hamil" | results 51 | rows read 864 | 15 ms wall
+FTS u_contentless_prefix | All "perez" (accent) | results 51 | rows read 396 | 2 ms wall
+FTS u_contentless_prefix | All phrase "lewis hamilton" | results 51 | rows read 495 | 1 ms wall
+FTS u_contentless_prefix | All common word "reslo" | results 51 | rows read 8864 | 2 ms wall
+FTS u_contentless_prefix | All two common words | results 51 | rows read 4488 | 2 ms wall
+FTS u_external | All "hamilton" | results 51 | rows read 864 | 1 ms wall
+FTS u_external | F1 folder "hamilton" | results 51 | rows read 808 | 1 ms wall
+FTS u_external | All prefix "hamil" | results 51 | rows read 864 | 1 ms wall
+FTS u_external | All "perez" (accent) | results 51 | rows read 396 | 1 ms wall
+FTS u_external | All phrase "lewis hamilton" | results 51 | rows read 495 | 1 ms wall
+FTS u_external | All common word "reslo" | results 51 | rows read 8864 | 2 ms wall
+FTS u_external | All two common words | results 51 | rows read 4488 | 1 ms wall
+FTS u_regular | All "hamilton" | results 51 | rows read 864 | 2 ms wall
+FTS u_regular | F1 folder "hamilton" | results 51 | rows read 808 | 1 ms wall
+FTS u_regular | All prefix "hamil" | results 51 | rows read 864 | 1 ms wall
+FTS u_regular | All "perez" (accent) | results 51 | rows read 396 | 1 ms wall
+FTS u_regular | All phrase "lewis hamilton" | results 51 | rows read 495 | 2 ms wall
+FTS u_regular | All common word "reslo" | results 51 | rows read 8864 | 2 ms wall
+FTS u_regular | All two common words | results 51 | rows read 4488 | 2 ms wall
+FTS trigram_contentless | All "hamilton" | results 51 | rows read 864 | 1 ms wall
+FTS trigram_contentless | F1 folder "hamilton" | results 51 | rows read 808 | 1 ms wall
+FTS trigram_contentless | All prefix "hamil" | results 51 | rows read 864 | 1 ms wall
+FTS trigram_contentless | All "perez" (accent) | results 51 | rows read 396 | 2 ms wall
+FTS trigram_contentless | All phrase "lewis hamilton" | results 51 | rows read 495 | 2 ms wall
+FTS trigram_contentless | All common word "reslo" | results 51 | rows read 9083 | 3 ms wall
+FTS trigram_contentless | All two common words | results 51 | rows read 4524 | 5 ms wall
+LIKE | All LIKE hamilton (31+ matches) | results 51 | rows read 1702
+LIKE | F1 folder LIKE hamilton | results 51 | rows read 2471
+LIKE | All LIKE rare term (no match) | results 0 | rows read 8000
+LIKE | F1 folder LIKE rare term (no match) | results 0 | rows read 2293
+LIKE | All LIKE common "reslo" | results 51 | rows read 128
+SEMANTIC | All scan | rows 4000 | rows read 8000 | score+sort CPU median 7.0 ms, max 26.0 ms
+INDEX u_contentless | entries 4,001-15,000 in inserts of 4 | rows written 11000 (1.00/entry) | size +2285568 bytes (208 B/entry)
+INDEX u_contentless_prefix | entries 4,001-15,000 in inserts of 4 | rows written 11000 (1.00/entry) | size +5079040 bytes (462 B/entry)
+INDEX u_external | entries 4,001-15,000 in inserts of 4 | rows written 11000 (1.00/entry) | size +2252800 bytes (205 B/entry)
+INDEX u_regular | entries 4,001-15,000 in inserts of 4 | rows written 11000 (1.00/entry) | size +6770688 bytes (616 B/entry)
+INDEX trigram_contentless | entries 4,001-15,000 in inserts of 4 | rows written 11000 (1.00/entry) | size +12447744 bytes (1132 B/entry)
+SHADOW u_contentless | _data rows 749 | block bytes 2951156 (197 B/entry)
+SHADOW u_contentless_prefix | _data rows 1761 | block bytes 6716073 (448 B/entry)
+SHADOW u_external | _data rows 749 | block bytes 2951041 (197 B/entry)
+SHADOW u_regular | _data rows 749 | block bytes 2951041 (197 B/entry)
+SHADOW trigram_contentless | _data rows 4302 | block bytes 16529120 (1102 B/entry)
+
+## 15000 entries
+FTS u_contentless | All "hamilton" | results 51 | rows read 2817 | 3 ms wall
+FTS u_contentless | F1 folder "hamilton" | results 51 | rows read 2604 | 2 ms wall
+FTS u_contentless | All prefix "hamil" | results 51 | rows read 2817 | 2 ms wall
+FTS u_contentless | All "perez" (accent) | results 51 | rows read 1071 | 1 ms wall
+FTS u_contentless | All phrase "lewis hamilton" | results 51 | rows read 1437 | 2 ms wall
+FTS u_contentless | All common word "reslo" | results 51 | rows read 32856 | 7 ms wall
+FTS u_contentless | All two common words | results 51 | rows read 16503 | 5 ms wall
+FTS u_contentless_prefix | All "hamilton" | results 51 | rows read 2817 | 2 ms wall
+FTS u_contentless_prefix | F1 folder "hamilton" | results 51 | rows read 2604 | 4 ms wall
+FTS u_contentless_prefix | All prefix "hamil" | results 51 | rows read 2817 | 2 ms wall
+FTS u_contentless_prefix | All "perez" (accent) | results 51 | rows read 1071 | 1 ms wall
+FTS u_contentless_prefix | All phrase "lewis hamilton" | results 51 | rows read 1437 | 2 ms wall
+FTS u_contentless_prefix | All common word "reslo" | results 51 | rows read 32856 | 6 ms wall
+FTS u_contentless_prefix | All two common words | results 51 | rows read 16503 | 12 ms wall
+FTS u_external | All "hamilton" | results 51 | rows read 2817 | 4 ms wall
+FTS u_external | F1 folder "hamilton" | results 51 | rows read 2604 | 4 ms wall
+FTS u_external | All prefix "hamil" | results 51 | rows read 2817 | 2 ms wall
+FTS u_external | All "perez" (accent) | results 51 | rows read 1071 | 2 ms wall
+FTS u_external | All phrase "lewis hamilton" | results 51 | rows read 1437 | 5 ms wall
+FTS u_external | All common word "reslo" | results 51 | rows read 32856 | 7 ms wall
+FTS u_external | All two common words | results 51 | rows read 16503 | 5 ms wall
+FTS u_regular | All "hamilton" | results 51 | rows read 2817 | 2 ms wall
+FTS u_regular | F1 folder "hamilton" | results 51 | rows read 2604 | 2 ms wall
+FTS u_regular | All prefix "hamil" | results 51 | rows read 2817 | 1 ms wall
+FTS u_regular | All "perez" (accent) | results 51 | rows read 1071 | 2 ms wall
+FTS u_regular | All phrase "lewis hamilton" | results 51 | rows read 1437 | 1 ms wall
+FTS u_regular | All common word "reslo" | results 51 | rows read 32856 | 7 ms wall
+FTS u_regular | All two common words | results 51 | rows read 16503 | 4 ms wall
+FTS trigram_contentless | All "hamilton" | results 51 | rows read 2817 | 4 ms wall
+FTS trigram_contentless | F1 folder "hamilton" | results 51 | rows read 2604 | 2 ms wall
+FTS trigram_contentless | All prefix "hamil" | results 51 | rows read 2817 | 2 ms wall
+FTS trigram_contentless | All "perez" (accent) | results 51 | rows read 1071 | 2 ms wall
+FTS trigram_contentless | All phrase "lewis hamilton" | results 51 | rows read 1437 | 3 ms wall
+FTS trigram_contentless | All common word "reslo" | results 51 | rows read 33630 | 8 ms wall
+FTS trigram_contentless | All two common words | results 51 | rows read 16650 | 15 ms wall
+LIKE | All LIKE hamilton (31+ matches) | results 51 | rows read 1718
+LIKE | F1 folder LIKE hamilton | results 51 | rows read 9249
+LIKE | All LIKE rare term (no match) | results 0 | rows read 30000
+LIKE | F1 folder LIKE rare term (no match) | results 0 | rows read 8577
+LIKE | All LIKE common "reslo" | results 51 | rows read 146
+SEMANTIC | All scan | rows 15000 | rows read 30000 | score+sort CPU median 32.0 ms, max 40.0 ms
+INSERT u_contentless | 1 entry: 1 rows | 20 in one statement: 20 (1.00/entry) | 40 single inserts: 40 (1.00/entry)
+INSERT u_contentless_prefix | 1 entry: 1 rows | 20 in one statement: 20 (1.00/entry) | 40 single inserts: 40 (1.00/entry)
+INSERT u_external | 1 entry: 1 rows | 20 in one statement: 20 (1.00/entry) | 40 single inserts: 40 (1.00/entry)
+INSERT u_regular | 1 entry: 1 rows | 20 in one statement: 20 (1.00/entry) | 40 single inserts: 40 (1.00/entry)
+INSERT trigram_contentless | 1 entry: 1 rows | 20 in one statement: 20 (1.00/entry) | 40 single inserts: 40 (1.00/entry)
+PURGE u_contentless | 500 in one statement: 500 rows (1.00/entry) | 1 entry: 1
+PURGE u_contentless_prefix | 500 in one statement: 500 rows (1.00/entry) | 1 entry: 1
+PURGE u_external | 500 in one statement: 500 rows (1.00/entry) | 1 entry: 1
+PURGE u_regular | 500 in one statement: 500 rows (1.00/entry) | 1 entry: 1
+PURGE trigram_contentless | 500 in one statement: 500 rows (1.00/entry) | 1 entry: 1
+ROWID PROBE u_contentless | found 1 | rows read 1
+ROWID PROBE u_contentless_prefix | found 1 | rows read 1
+ROWID PROBE u_external | found 1 | rows read 1
+ROWID PROBE u_regular | found 1 | rows read 1
+ROWID PROBE trigram_contentless | found 1 | rows read 1
+DUP INSERT u_contentless | accepted (no uniqueness check)
+DUP INSERT u_contentless_prefix | accepted (no uniqueness check)
+DUP INSERT u_external | accepted (no uniqueness check)
+DUP INSERT u_regular | rejected: D1_ERROR: constraint failed: SQLITE_CONSTRAINT
+DUP INSERT trigram_contentless | accepted (no uniqueness check)
+fts5vocab available | 3265 distinct terms at 15,000 entries
+HAMILTON | F1 folder: 0 musical of 51 | All: 13 musical of 51
+
+=== SUMMARY2 ===
+RANKED matches 862 | All "hamilton"* cap 500 | results 50 | rows read 1451 | 4 ms | first: Lewis Hamilton  conlosanors monlosanor m
+RANKED matches 862 | All "hamilton"* cap 2000 | results 50 | rows read 1089 | 3 ms | first: Lewis Hamilton  conlosanors monlosanor m
+RANKED matches 862 | All "hamilton"* cap 1000000 | results 50 | rows read 1089 | 3 ms | first: Lewis Hamilton  conlosanors monlosanor m
+RANKED matches 862 | F1 "hamilton"* cap 500 | results 50 | rows read 1453 | 3 ms | first: Lewis Hamilton  conlosanors monlosanor m
+RANKED matches 862 | F1 "hamilton"* cap 2000 | results 50 | rows read 1091 | 3 ms | first: Lewis Hamilton  conlosanors monlosanor m
+RANKED matches 862 | F1 "hamilton"* cap 1000000 | results 50 | rows read 1091 | 3 ms | first: Lewis Hamilton  conlosanors monlosanor m
+RANKED matches 862 | All "ham"* (short prefix) cap 500 | results 50 | rows read 1451 | 3 ms | first: Lewis Hamilton  conlosanors monlosanor m
+RANKED matches 862 | All "ham"* (short prefix) cap 2000 | results 50 | rows read 1089 | 3 ms | first: Lewis Hamilton  conlosanors monlosanor m
+RANKED matches 862 | All "ham"* (short prefix) cap 1000000 | results 50 | rows read 1089 | 2 ms | first: Lewis Hamilton  conlosanors monlosanor m
+RANKED matches 862 | F1 "ham"* (short prefix) cap 500 | results 50 | rows read 1453 | 2 ms | first: Lewis Hamilton  conlosanors monlosanor m
+RANKED matches 862 | F1 "ham"* (short prefix) cap 2000 | results 50 | rows read 1091 | 3 ms | first: Lewis Hamilton  conlosanors monlosanor m
+RANKED matches 862 | F1 "ham"* (short prefix) cap 1000000 | results 50 | rows read 1091 | 3 ms | first: Lewis Hamilton  conlosanors monlosanor m
+RANKED matches 297 | All "perez"* cap 500 | results 50 | rows read 520 | 3 ms | first: Lewis Hamilton  conlosanors monlosanor m
+RANKED matches 297 | All "perez"* cap 2000 | results 50 | rows read 520 | 2 ms | first: Lewis Hamilton  conlosanors monlosanor m
+RANKED matches 297 | All "perez"* cap 1000000 | results 50 | rows read 520 | 2 ms | first: Lewis Hamilton  conlosanors monlosanor m
+RANKED matches 297 | F1 "perez"* cap 500 | results 50 | rows read 522 | 3 ms | first: Lewis Hamilton  conlosanors monlosanor m
+RANKED matches 297 | F1 "perez"* cap 2000 | results 50 | rows read 522 | 2 ms | first: Lewis Hamilton  conlosanors monlosanor m
+RANKED matches 297 | F1 "perez"* cap 1000000 | results 50 | rows read 522 | 2 ms | first: Lewis Hamilton  conlosanors monlosanor m
+RANKED matches 10686 | All common "reslo"* cap 500 | results 50 | rows read 21095 | 10 ms | first: Liorsan reslovelor garmi nebasanor reslo
+RANKED matches 10686 | All common "reslo"* cap 2000 | results 50 | rows read 19595 | 11 ms | first: Liorsan reslovelor garmi nebasanor reslo
+RANKED matches 10686 | All common "reslo"* cap 1000000 | results 50 | rows read 10909 | 13 ms | first: Liorsan reslovelor garmi nebasanor reslo
+RANKED matches 10686 | F1 common "reslo"* cap 500 | results 50 | rows read 21407 | 9 ms | first: Orlos fidrapens orlos liorsan reslovelor
+RANKED matches 10686 | F1 common "reslo"* cap 2000 | results 50 | rows read 19907 | 13 ms | first: Orlos fidrapens orlos liorsan reslovelor
+RANKED matches 10686 | F1 common "reslo"* cap 1000000 | results 50 | rows read 11221 | 14 ms | first: Orlos fidrapens orlos liorsan reslovelor
+RANKED matches 5310 | All 2 common cap 500 | results 50 | rows read 10323 | 10 ms | first:  conlosanors  conters orlos  conlosanors
+RANKED matches 5310 | All 2 common cap 2000 | results 50 | rows read 8823 | 12 ms | first:  conlosanors  conters orlos  conlosanors
+RANKED matches 5310 | All 2 common cap 1000000 | results 50 | rows read 5513 | 12 ms | first:  conlosanors  conters orlos  conlosanors
+RANKED matches 5310 | F1 2 common cap 500 | results 50 | rows read 10555 | 11 ms | first: Ordrasanors terressanor mitersanors  con
+RANKED matches 5310 | F1 2 common cap 2000 | results 50 | rows read 9055 | 12 ms | first: Ordrasanors terressanor mitersanors  con
+RANKED matches 5310 | F1 2 common cap 1000000 | results 50 | rows read 5745 | 12 ms | first: Ordrasanors terressanor mitersanors  con
+RANKED matches 0 | All no match "zzqx"* cap 500 | results 0 | rows read 2 | 2 ms | first: undefined
+RANKED matches 0 | All no match "zzqx"* cap 2000 | results 0 | rows read 2 | 2 ms | first: undefined
+RANKED matches 0 | All no match "zzqx"* cap 1000000 | results 0 | rows read 2 | 1 ms | first: undefined
+RANKED matches 0 | F1 no match "zzqx"* cap 500 | results 0 | rows read 2 | 2 ms | first: undefined
+RANKED matches 0 | F1 no match "zzqx"* cap 2000 | results 0 | rows read 2 | 2 ms | first: undefined
+RANKED matches 0 | F1 no match "zzqx"* cap 1000000 | results 0 | rows read 2 | 2 ms | first: undefined
+RANKED matches 14426 | All most common "orlos"* (in almost every article) cap 500 | results 50 | rows read 28555 | 13 ms | first: Orlos orlos orlos orlos bamisanor orlos 
+RANKED matches 14426 | All most common "orlos"* (in almost every article) cap 2000 | results 50 | rows read 27055 | 16 ms | first: Orlos orlos orlos orlos bamisanor orlos 
+RANKED matches 14426 | All most common "orlos"* (in almost every article) cap 1000000 | results 50 | rows read 14629 | 20 ms | first: Orlos orlos orlos orlos bamisanor orlos 
+RANKED matches 14426 | F1 most common "orlos"* (in almost every article) cap 500 | results 50 | rows read 28831 | 13 ms | first: Filosans velsanne velter balo sanlisanor
+RANKED matches 14426 | F1 most common "orlos"* (in almost every article) cap 2000 | results 50 | rows read 27331 | 16 ms | first: Filosans velsanne velter balo sanlisanor
+RANKED matches 14426 | F1 most common "orlos"* (in almost every article) cap 1000000 | results 50 | rows read 14905 | 19 ms | first: Filosans velsanne velter balo sanlisanor
+RANKED All+topic formula-1 "hamilton"* | results 50 | rows read 1061
+RELATED newest 1,000 in scope | rows read 2000 | score+sort median 2.0 ms, max 3.0 ms
+
+=== PHYSICAL (search-physical.test.ts) ===
+PHYSICAL uc insert: 1,000 entries in commits of 4: _data 1359, _idx 855, _docsize 1000 = 3214 (3.21/entry)
+PHYSICAL uc delete: 1,000 entries in chunks of 500: _data 734, _idx 727, _docsize 1000 = 2461 (2.46/entry)
+PHYSICAL uc: _data rows now 233
+PHYSICAL tc insert: 1,000 entries in commits of 4: _data 2569, _idx 2121, _docsize 1000 = 5690 (5.69/entry)
+PHYSICAL tc delete: 1,000 entries in chunks of 500: _data 2638, _idx 2021, _docsize 1000 = 5659 (5.66/entry)
+PHYSICAL tc: _data rows now 774

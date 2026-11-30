@@ -1,6 +1,6 @@
 # Tidings Backlog
 
-Owner: product-manager. Last updated 2026-11-17 (TID-053 email sign-in added, ADR 0016; MVP feature stories accepted, ADR 0015; reorganised into releases: MVP, R2, R3, ADR 0014).
+Owner: product-manager. Last updated 2026-11-30 (TID-080 and TID-081 search added, ADR 0022; TID-041 folded in). Earlier: 2026-11-17 (TID-053 email sign-in added, ADR 0016; MVP feature stories accepted, ADR 0015; reorganised into releases: MVP, R2, R3, ADR 0014).
 
 - **Releases (ADR 0014):** MVP gets the owner reading their feeds on their phone as soon as possible; R2 and R3 follow over the next couple of weeks. Old "M1" stories are split across MVP, R2 and R3; M2 and M3 are unchanged.
 - Stories are in priority order within each release. Build top to bottom unless dependencies allow parallel work.
@@ -57,6 +57,8 @@ Owner: product-manager. Last updated 2026-11-17 (TID-053 email sign-in added, AD
 | TID-077 | Topic tagging pipeline: migration 0013, model tags in batches, daily neuron cap, embedding fallback (ADR 0021) | R3 | Done (accepted 2026-11-28 after QA round 3; AC3 accepted on the 39-article sample) | TID-067 |
 | TID-078 | Topic chips on All articles, and the Topics setting to choose and order them (ADR 0021) | R3 | Done (accepted 2026-11-28 after QA and UX round 3; DEF-112, M1 and M2 fixed) | TID-077, TID-074 |
 | TID-079 | Hide articles by topic or keyword, per feed or folder | Later | Later (deferred by the owner 2026-11-26; not scheduled) | TID-078 |
+| TID-080 | Search within the current list (All, folder or feed): FTS5 keyword Matches, migration 0014, `POST /api/search`, search UI (owner request 2026-11-30, ADR 0022; folds in TID-041) | R4 | Ready | TID-021, TID-078, TID-068 |
+| TID-081 | Related results by meaning in search (embeddings, ADR 0022 §7) | R4 | Ready after TID-080 | TID-080, TID-067 |
 | TID-023 | Persisted client cache and installable PWA shell | R3 | Ready | TID-018, 019 |
 | TID-036 | SSRF guard hardening (TID-010 follow-up) | R3 | Done (deployed 2026-11-28) | TID-010 |
 | TID-037 | Design-token drift and contrast check in CI (TID-006 follow-up) | R3 | Done (2026-11-28) | TID-006 |
@@ -65,7 +67,7 @@ Owner: product-manager. Last updated 2026-11-17 (TID-053 email sign-in added, AD
 | TID-052 | Focus the screen title on first load of a deep link | R3 | Done (deployed 2026-11-28) | TID-016 |
 | TID-039 | Deployed CPU gate (TID-012 AC13) | Later | Deferred (ADR 0014; run only if TID-047 shows CPU trouble) | TID-012 |
 | TID-025 … TID-035 | Comfort features | M2 | Later | R3 |
-| TID-040 … TID-045 | Later features | M3 | Later | M2 |
+| TID-040 … TID-045 | Later features (TID-041 done 2026-11-30, folded into TID-080) | M3 | Later | M2 |
 
 ---
 
@@ -1108,7 +1110,7 @@ Known risks: (a) a Worker fetching another workers.dev Worker on the same accoun
 | ID | Title | User story (short) | First AC |
 |---|---|---|---|
 | TID-040 | Offline reading | As a commuter, I want my unread articles available offline. | Given I was online in the last 24 h, when offline, then the newest 200 unread articles' content is readable. |
-| TID-041 | Spike: full-text search budget | As the PM, I want to know whether D1 FTS5 fits the write budget. | Given 30 days of entries, then FTS insert cost per entry and DB size growth are measured and an ADR is written. |
+| TID-041 | Spike: full-text search budget | Done 2026-11-30, folded into TID-080 | Measured in `docs/testing/search-2026-11-30/` and decided in ADR 0022 (FTS5 fits: about 1 to 3.2 rows written per indexed entry, about 220 bytes each). |
 | TID-042 | Invite-only multi-user | As the owner, I want to invite a family member. | Given an owner-generated single-use invite link, when redeemed within 7 days, then a `member` user is created with their own passkey and no access to the owner's data. |
 | TID-043 | Multiple folders per feed (tags) | As a former Inoreader user, I want a feed in several folders. | Given a feed tagged in two folders, then it appears in both folder views and counts. |
 | TID-044 | Filter rules (to be folded into TID-079 when that is refined) | As the owner, I want to auto-mark-read articles matching keywords. | Given a rule "title contains 'sponsored'", then matching new entries are inserted as read. |
@@ -1315,3 +1317,119 @@ The owner approved a second AI feature: tag each new article with up to 3 topics
 5. Isolation: one user's rules never affect another's lists (entries are shared).
 
 **Out of scope (for now):** everything. This entry is a placeholder so the idea isn't lost.
+
+## Search (owner request 2026-11-30, ADR 0022)
+
+The owner asked for search on 2026-11-30, scoped to the list they're in: "I might search within my formula 1 folder for Hamilton - which only returns Lewis Hamilton results. But search Hamilton in 'all articles' might return articles from world news about Hamilton the musical." ADR 0022 measured the options and chose SQLite FTS5 for keyword **Matches** (TID-080), plus a bounded embedding search for **Related** (TID-081). It replaces the M3 spike TID-041. UX: `docs/ux/screens/search.md` (branch `tid-080-search-ux`). Spec: §2, §6.1, §6.5, §7.3, §7.6, §8.9, §9, §10.8, §10.9, Q21 to Q23.
+
+### TID-080: Search within the current list (All, folder or feed)
+
+- **Agents:** UX (designed: `docs/ux/screens/search.md`), SE, QA, UX (review), PM
+- **Depends on:** TID-021 (retention), TID-078 (topic chips and the `topic` filter), TID-068 (change feed URL: a link path)
+- **Release:** R4
+- **Status:** Ready. The owner's answers to Q21 to Q23 can come during the build; the defaults stand until then.
+
+**User story:** As the owner, I want to search the titles and summaries of my articles within the list I'm looking at (All articles, a folder or a feed), so that I can find a story I've seen or missed, for example "Hamilton" in my Formula 1 folder, without results from unrelated feeds.
+
+**Design:** ADR 0022 sections 1 to 6 and spec §8.9. Matches only. The Related section is TID-081, so with this story alone the screen shows one ranked list with no headings (UX "If the backend returns one blended list"; no Related slot).
+
+**Acceptance criteria**
+
+1. **Migration and production check.** Given a populated 0013 database, when `0014_search.sql` applies, then `entry_search` exists as `fts5(title, summary, content='', contentless_delete=1, tokenize='unicode61 remove_diacritics 2')`. Every entry that has content and is held by at least one user is indexed exactly once. Purged entries, tombstones and entries no one holds are not indexed, and no other table changes. A test covers each part. Before merge, the engineer applies the migration to a throwaway remote D1 database (`wrangler d1 create`, then delete it) to confirm that production D1 accepts `contentless_delete`. If it doesn't, they use the ADR 0022 fallback (external content), record it as an amendment, and tell the PM.
+2. **Every link path indexes.** Given a new entry that a refresh links to a subscriber (unread, or read on a first fetch), or existing entries linked by a new subscription or by a change of feed URL, then each one is searchable straight after that batch commits. An entry linked to a second user, or linked again, is not indexed twice: a test shows one posting (a search returns it once and `rowid` appears once). A guard test fails if a statement that inserts into `user_entries` is added in `apps/worker/src` without the index insert in the same batch.
+3. **Removal.** Given maintenance purges an entry's content (§7.6 step 3) or deletes a dead feed's entries (step 5), then the same batch removes them from `entry_search`, and a search no longer returns them. Removing an ID that isn't indexed is harmless (tested).
+4. **Scope.** Given user A with a folder "Formula 1" (feeds F1a and F1b) and a world-news feed, where F1a has "Lewis Hamilton wins in Brazil" and world news has "Hamilton the musical returns", then:
+   - with `view=folder` and the F1 folder's ID, "hamilton" returns only the F1a article;
+   - with `view=all`, it returns both;
+   - with `view=feed` and the world-news subscription, it returns only the musical.
+   Given `view=all` with `topic=formula-1`, then only articles tagged Formula 1 in any slot are returned. `topic` with `folder` or `feed`, or an unknown or retired topic, is `400 validation_failed`.
+5. **Read and unread, and the window.** Given matching articles that are read and unread, then both are returned (with `isRead` set), whatever the Unread only setting. Given an article whose `user_entries` row retention has deleted, then it isn't returned even when another user still holds it.
+6. **Fuzzy rules (ADR 0022 §2), one test each:**
+   - "HAMILTON" and "hamilton" return the same results;
+   - "perez" finds "Pérez", and "Pérez" finds "Perez";
+   - "hamil" finds "Hamilton";
+   - "f1" and "ai" match only those tokens, so "ai" doesn't return an article whose only match is "said" or "airline";
+   - "hamilton" finds "Hamilton's";
+   - "lewis hamilton" needs both words, in any order;
+   - `"lewis hamilton"` in quotes needs them adjacent;
+   - "hamiltn" finds nothing.
+   A match in the summary only is found.
+7. **Ranking.** Results are ordered by `bm25` with title weight 3 and summary weight 1, then newest first, then entry ID. Given two otherwise equal articles, one matching in the title and one in the summary, the title match comes first. At most 50 items are returned. `more` is true when a 51st exists, and false otherwise.
+8. **Input handling and safety.**
+   - `q` is NFKC-normalised, trimmed and whitespace-collapsed, and must be 2 to 100 characters, otherwise `400 validation_failed`.
+   - The body is strict: unknown keys get `400`.
+   - At most 8 terms are used.
+   - The query is never passed through as FTS5 syntax. Inputs such as `title:x`, `NEAR(a b)`, `a OR b`, `-x`, `^x`, `"`, `*`, `)` and a 100-character run of quotes each return `200` (possibly empty), never `500`, and a test checks the generated expression.
+   - A query with no letters or digits ("!!") returns `200 { items: [], more: false }`.
+9. **Isolation and authorisation.**
+   - Without a session, `401`; with a bad Origin, `403 csrf_failed`.
+   - User B searching for a word that is only in user A's articles gets nothing.
+   - B passing A's folder or subscription ID gets `404 not_found`. Both cases are added to the isolation suite and the route table.
+   - B's results never include an entry B doesn't hold, even when A holds an entry with the same words.
+10. **Privacy.** The query text is in no log line, error message or response header. A test captures the logs of a search and of a failing search and finds no query text. The route is `POST`, so the query is never in a URL. Responses carry `Cache-Control: no-store`. The only log is a counts-only `search` line (`results`, `rowsRead`, `ms`).
+11. **Read cap.** Given the `search:reads` counter for today is at or above `SEARCH_DAILY_READS` (400,000), then search returns `429 rate_limited` with `Retry-After` set to the seconds until 00:00 UTC, having read only the counter. Otherwise, after the search the counter grows by that statement's `meta.rows_read`. The counter resets with the UTC day. Tests use a fake clock.
+12. **Measured cost (tests read `meta`).**
+   - Indexing writes 1 metered row per entry.
+   - The duplicate guard reads 1 row per entry.
+   - Removal writes 1 row per entry.
+   - A search in a seeded 4,000-entry database reads at most (entries matching in the index + 4 × results + 10) rows, for a rare word, a common word and no match, in All and in a folder. A no-match search reads at most 10.
+   - A static check (or test) shows the search statement drives from `entry_search` (`CROSS JOIN` or the equivalent), so a no-match query never walks `user_entries`.
+   - The figures go in spec §9.4 and §9.5 if they differ from ADR 0022.
+13. **Production cost check (after deploy, PM with the orchestrator).**
+   - On the first full UTC day after deploy, the orchestrator records, from `d1AnalyticsAdaptiveGroups` and the maintenance `daily` line, the day's rows written, rows read and database size against the day before.
+   - In the deployed Worker's log it also records the `rows_written` of one refresh batch that indexed entries, so we learn whether production D1 meters FTS5 shadow writes.
+   - The results go in spec §9.9. If writes per indexed entry exceed 4, the PM revisits ADR 0022.
+14. **UI, as `docs/ux/screens/search.md`:**
+   - **Entry and scope.** The search row on All, folder and feed lists, labelled with the list name, and the "/" key on a keyboard. The scope strip with the widen and narrow button, with Back returning to the list the search was opened from.
+   - **Querying.** The 300 ms debounce, the 2-character minimum and immediate run on Enter.
+   - **Results.** Read rows dimmed. The matched words highlighted in titles and snippets as text, never as HTML. The cap note when `more` is true. The end-of-results widen button.
+   - **States.** Too short, loading, no results (narrow and All copy), error, rate limited (toast), offline (cached queries only).
+   - **Recent searches.** Kept only in `localStorage`, cleared on sign-out.
+   - **Behaviour off in search.** No mark-read-on-scroll and no pull to refresh. Opening a result and going Back returns to the same results and scroll position. Previous and Next walk the results.
+   - **Topic chip.** A chosen chip carries into the scope ("Search Formula 1"), and widening drops it.
+   - **Layout.** Works at 375 px and 1280 px, in light and dark, and at 200% text. CSS classes and CSSOM only.
+15. **Tests and docs.**
+   - Unit tests cover the expression builder, highlight splitting (a title containing `<script>` and `&amp;` renders as text) and URL state.
+   - E2E covers mobile-light (search "hamilton" in a folder, then widen to All, open a result, go Back) and desktop-dark (search from All with a topic chip).
+   - `npm run typecheck`, `npm run lint` and `npm test` pass.
+   - Spec §8.9 matches the build, and so do the `docs/DEPLOYMENT.md` note on `wrangler d1 export` and the cost lines in §9.
+
+**Out of scope:**
+- **Related:** results by meaning (TID-081).
+- **Fuzzier matching:** typo tolerance or "did you mean"; stemming ("racing" for "race"); substring matches inside words ("milton").
+- **What is searched:** article bodies (`content_html`), author or feed-name search, and articles already purged by retention.
+- **Results:** sorting by date, paging past 50, and filtering results by read state.
+- **Elsewhere:** saved searches and search from the drawer.
+- **Server-side history:** search history on the server.
+
+### TID-081: Related results by meaning in search
+
+- **Agents:** SE, QA, UX (review), PM
+- **Depends on:** TID-080, TID-067 (embeddings and the embed budget)
+- **Release:** R4
+- **Status:** Ready after TID-080. The owner's answer to Q22 can come during the build; work goes ahead on the default.
+
+**User story:** As the owner, I want search to also show a few articles that are about the same thing even when they don't contain my words, so that a misspelling or different wording still finds the story.
+
+**Design:** ADR 0022 §7 and spec §8.9. A separate request after Matches. It never delays, hides or breaks Matches.
+
+**Acceptance criteria**
+
+1. **Endpoint.** `POST /api/search/related` with `{ q, view, id?, topic?, exclude: string[] }` (the same rules as TID-080 for `q`, `view`, `id` and `topic`; `exclude` is 0 to 50 numeric strings, else `400`) returns `200 { items: EntrySummary[] (0 to 10), status: 'ok' | 'unavailable' | 'failed' }`.
+   - It embeds the normalised query with one `@cf/baai/bge-small-en-v1.5` call, counted in the embed budget (`ai:tokens`).
+   - It scores the newest `RELATED_CANDIDATES` (1,000) embedded entries in scope.
+   - It drops excluded IDs and those under `RELATED_MIN_COSINE`, and returns the rest by cosine, descending.
+2. **Cut-off calibrated.** Before merge, the engineer sets `RELATED_MIN_COSINE` using the TID-077 gold sample (`docs/testing/topic-tagging-2026-11-26/sample.json`) and 20 short queries (names, topics and misspellings), within **20 neurons**. The rule: at least 70% of returned items share the query's intended topic, and a nonsense query returns nothing. The method, queries and result are recorded in `docs/testing/search-2026-11-30/README.md`. Starting value 0.60.
+3. **Unavailable and failed.**
+   - With no `AI` binding, or with the embed budget unable to cover the call, the response is `status: 'unavailable'` with no AI call and no candidate read.
+   - When the AI call throws, times out (5 s) or returns a malformed vector, the response is `status: 'failed'`, and nothing is charged beyond the reads made.
+   - The UI shows the UX copy for each state, with Matches unaffected.
+4. **Coverage limit stated.** Entries without an embedding (linked only as read, or stored before migration 0008) are never Related candidates. In All, only the newest 1,000 embedded entries are considered. A test shows that an older entry outside the newest 1,000 isn't scored.
+5. **Cost and CPU.**
+   - A request reads at most 2 × 1,000 + 4 × 10 + 10 rows, measured.
+   - Scoring 1,000 vectors in workerd takes under 5 ms median, recorded in spec §9.7 (ADR 0022 measured 2 ms).
+   - Rows read are added to the `search:reads` counter, and a spent cap returns `429` as in TID-080 AC11.
+6. **Isolation and privacy.** Results are only the caller's entries, in scope (the TID-080 AC9 cases, repeated). Excluded IDs that aren't the caller's are ignored. The query and its vector are never logged or stored.
+7. **UI.** The Related section, its "Similar in meaning" hint, its loading, unavailable and failed states, "No exact matches" with Related shown, and Previous and Next walking Matches then Related, as `docs/ux/screens/search.md`, at 375 px and 1280 px in both themes. E2E covers Related with a fake AI binding.
+
+**Out of scope:** Related beyond the newest 1,000 embedded entries in scope, embedding entries that have no vector for search's sake, mixing Related into the Matches ranking, and showing similarity scores.

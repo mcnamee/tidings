@@ -57,7 +57,8 @@ The user pays for Inoreader to read a few hundred RSS/Atom feeds, mostly on a ph
 | **R2** (about 1 week after MVP) | Safe to cancel Inoreader | Sign in with a recovery code; OPML export; feed health and "Refresh now"; settings (theme, reading, passkeys, recovery codes, sign out); retention cleanup; post-launch budget and CPU check against real use (TID-047); mark read or unread from a list row (TID-048, FR-RD-8); folder view read cost (TID-049, DEF-050); report OPML folders that weren't created (TID-050). |
 | **R3** (about 2 weeks after MVP) | Polish and hardening | Persisted client cache and installable PWA shell; SSRF guard hardening; design-token and contrast check in CI; E2E harness stability; mark all as read skips backdated late arrivals (TID-051); deep-link heading focus (TID-052); recommended sort, stage 1 engagement signals (TID-066) and stage 2 ranking (TID-067, ADR 0018). |
 | **M2 Comfort** | Inoreader parity for daily use | Star / "Saved" view; mark-read-on-scroll; swipe to next/previous article; oldest-first sort; "mark older than X as read"; adaptive refresh interval (honour `ttl`, `sy:updatePeriod`, back off quiet feeds); feed favicons; desktop keyboard shortcuts; active sessions list; reorder folders. |
-| **M3 Later** | Nice to have | Offline reading of article bodies; full-text search (D1 FTS5, after a budget check); invite-only multi-user; multiple folders per feed (tags); filter rules; update-in-place for edited articles. |
+| **R4** (owner request 2026-11-30) | Search | Search within the current list (All, a folder or a feed; a chosen topic chip narrows it): keyword Matches over titles and summaries with SQLite FTS5 (TID-080), then Related results by meaning from the stored embeddings (TID-081). ADR 0022. |
+| **M3 Later** | Nice to have | Offline reading of article bodies; invite-only multi-user; multiple folders per feed (tags); filter rules; update-in-place for edited articles. |
 | **Won't do** | | Native apps, Inoreader API sync, social, readability extraction, AI features other than the recommended sort and topic tagging below, image proxying (see open question Q9). |
 
 **Recommended sort (owner request 2026-11-19, ADR 0018).** The owner reversed "Won't do: AI features" for one feature, in two stages, both R3. **Stage 1, TID-066:** record engagement signals (opening an article 1 point, going through to the original website 2 points; marking read by scrolling or "Mark all as read" none) in the `engagement` table (§6.1), through `POST /api/entries/:id/engagement` (§8.5). It ranks nothing yet. **Stage 2, TID-067 (built):** embed new entries with Workers AI (`@cf/baai/bge-small-en-v1.5`, §7.7), build an interest profile from the signals, and add a "Recommended" sort next to newest-first (§8.5, §8.6, FR-RD-3). Without the AI binding, or under 20 signals, the list stays newest first and says so.
@@ -522,6 +523,13 @@ CREATE TABLE topic_vectors (                    -- the system topics' embeddings
   version  INTEGER NOT NULL,                    -- TOPICS_VERSION it was computed for; lower = recompute
   vec      TEXT NOT NULL                        -- same 388-byte base64 form as entry_embeddings.vec
 ) WITHOUT ROWID;
+
+-- ── Search (0014, TID-080, ADR 0022) ─────────────────────────
+CREATE VIRTUAL TABLE entry_search USING fts5(   -- keyword index of title + summary; rowid = entries.id
+  title, summary,
+  content = '', contentless_delete = 1,         -- text not stored twice; delete by rowid
+  tokenize = 'unicode61 remove_diacritics 2'    -- case and accent folding; no prefix index, no stemming
+);                                              -- holds exactly the entries with content that some user holds
 ```
 
 Points are derived, never stored: `opened_at` set = 1, `clicked_at` set = 2, so an article opened and then clicked through is 3. Each kind counts once per entry, however often it is repeated.
@@ -587,6 +595,7 @@ Lower-case scheme and host; drop default ports (`:80` for http, `:443` for https
 - Hostile-input bounds: at most 64 nested XML elements (`MAX_DEPTH`). Past that the parser stops and returns the items closed so far, or `parse_error` if there are none. U+0000 is removed and lone surrogates are replaced with U+FFFD in every stored string (ADR 0009).
 - Atom is recognised only with the unprefixed namespace (`<feed xmlns="http://www.w3.org/2005/Atom">`). A prefixed root is `parse_error` (accepted for MVP).
 - Per-user limits: 1,000 subscriptions, 200 folders.
+- **Migration `0014_search.sql` (TID-080, ADR 0022):** creates `entry_search` (§6.1) and, in one statement, indexes every entry with `purged_at IS NULL` that at least one `user_entries` row references (title and summary, `COALESCE` to `''`). That is one FTS transaction, about 1 row written per entry (4,000 today, at most about 16,500 at the 30-day ceiling, once; Q21). No other table changes. `wrangler d1 export` does not work on a database with a virtual table (D1 limit); backups use Time Travel.
 - **Migration `0013_topic_tags.sql` (TID-077, ADR 0021):** adds `entries.topics` (no index, so `ADD COLUMN` writes nothing and tagging costs 1 row written per entry) and creates `topic_vectors` (§6.1). It queues nothing: the hourly tag step (§7.9) finds recent untagged entries itself, so the entries already stored are tagged by its first runs, newest first, inside the daily cap (about 400 rows written for the first 400 entries, once).
 - **Migration `0008_recommended_sort.sql` (TID-067):** creates `entry_embeddings`, `embed_queue` and `user_profiles`, adds `engagement.embedding` and the index `engagement_user_last` (§6.1). Existing rows are untouched (`ADD COLUMN` and creating empty tables write nothing; the new index covers the few existing signals). Entries that exist before it ship are never embedded unless they are linked later (a new subscription) or are engaged with (their stored title is embedded). Costs are in §9.4 to §9.7.
 - **Migration `0007_engagement.sql` (TID-066):** creates `engagement` (§6.1). It touches no existing table or row. Costs are in §9.4 and §9.5.
@@ -634,7 +643,7 @@ When an RPC rejects (exception, CPU limit, timeout), the dispatcher records the 
 4. **200** → stream the body through `crypto.DigestStream` and into a buffer, aborting at **1 MiB** of **decoded** bytes (after the runtime's transparent `Content-Encoding` decompression; `MAX_BODY_BYTES` = 1,048,576; `too_large`). The cap bounds what we hash and parse, so it is measured after decoding. TID-024 verifies that deployed workerd decompresses before the cap applies. If `SHA-256(body) == body_hash` → same as 304. Done.
 5. **Parse** with `packages/feed-parser` (htmlparser2, ADR 0006), stopping the tokenizer after the first **50 items** in document order (`MAX_ITEMS_PER_FETCH`; first fetch for a new subscription: 10 items are linked to the user, FR-SU-3). Parse errors → `parse_error`.
 6. **Dedup** (§6.3): compute keys, query existing, keep new items only. For the items that will be linked, also compute the cross-feed `url_key` and `headline_key` (ADR 0017).
-7. **Write** in one `DB.batch()`: multi-row `INSERT … ON CONFLICT DO NOTHING RETURNING id` into `entries` (chunked to stay within 100 bound parameters per statement: 8 rows, 12 columns), then `INSERT INTO user_entries … SELECT` for every subscriber (`subscriptions_feed` index) that does not already have the story from another feed (two `NOT EXISTS` probes, §6.3), then (TID-067) `INSERT OR IGNORE INTO embed_queue … SELECT` for the new entries that are now linked to a subscriber as unread, and no embedding is computed here: the embed step (§7.7) does it later, so a slow or failed AI call can never fail a refresh, then `UPDATE feeds SET etag, last_modified, body_hash, title (if changed), site_url, last_success_at, last_new_entry_at, state='ok', error_count=0`. Total statements per refresh ≤ 16 (one more since TID-067; D1 free limit is 50 queries per invocation).
+7. **Write** in one `DB.batch()`: multi-row `INSERT … ON CONFLICT DO NOTHING RETURNING id` into `entries` (chunked to stay within 100 bound parameters per statement: 8 rows, 12 columns), then `INSERT INTO user_entries … SELECT` for every subscriber (`subscriptions_feed` index) that does not already have the story from another feed (two `NOT EXISTS` probes, §6.3), then (TID-067) `INSERT OR IGNORE INTO embed_queue … SELECT` for the new entries that are now linked to a subscriber as unread, and no embedding is computed here: the embed step (§7.7) does it later, so a slow or failed AI call can never fail a refresh, then (TID-080) `INSERT INTO entry_search (rowid, title, summary) SELECT …` for the new entries now linked to any subscriber, read or unread, guarded by `NOT EXISTS (SELECT 1 FROM entry_search WHERE rowid = entries.id)` because a contentless FTS5 table accepts a duplicate rowid (1 row read and 1 metered row written per entry), then `UPDATE feeds SET etag, last_modified, body_hash, title (if changed), site_url, last_success_at, last_new_entry_at, state='ok', error_count=0`. Total statements per refresh ≤ 17 (one more each since TID-067 and TID-080; D1 free limit is 50 queries per invocation). Every other path that inserts `user_entries` (a new subscription's first link, a change of feed URL) adds the same index statement to its batch (ADR 0022 §1).
 
 **CPU budget for one refresh invocation (ADR 0006, restated 2026-11-16):** for a changed feed ≤ 1 MiB, **zero `exceededCpu`** over ≥ 200 deployed invocations per fixture and **p95 ≤ 8 ms** for the whole invocation; parse alone p95 ≤ 6 ms. p99 (≈ 10-13 ms, GC/JIT tail) and cold first refresh (≈ 13-23 ms) are recorded, not gated; they rely on the isolate flexibility Cloudflare documents for infrequent overruns. We still design to the 10 ms limit. TID-012 proves this on the deployed Free plan; if it fails, ADR 0006's ladder applies (25 items, then a 50 KB content cap, then the Q6 rule). Caps: `MAX_BODY_BYTES` 1 MiB, `MAX_ITEMS_PER_FETCH` 50, content 100 KB per item. Heavy work we deliberately keep out of the Worker: HTML sanitisation (client), OPML parsing (client), thumbnails (none generated).
 
@@ -663,9 +672,9 @@ Every step is one self-contained, atomic statement of at most 500 rows (`CHUNK`)
 
 1. Delete `user_entries` where `is_read = 1 AND is_starred = 0 AND published_at < now − 30 d` (index `ue_read_old`), `RETURNING entry_id`.
 2. Delete `user_entries` where `is_read = 0 AND is_starred = 0 AND published_at < now − 90 d` (index `ue_unread_all`, probed per user), `RETURNING entry_id`.
-3. Purge content (`content_html = NULL, summary = NULL, purged_at = now`) of entries older than 30 days that no `user_entries` row references. Each statement re-checks "unreferenced", so a row a refresh links meanwhile is safe. Three triggers: (a) the entries that steps 1 and 2 just released (reads proportional to deletions); (b) the oldest 500 purge candidates every run, so an orphan is found at once in a small database; (c) on the 03:17 UTC run, every candidate, for orphans behind the window (unsubscribed feeds, items beyond the first-fetch link limit). Scanning all candidates hourly would cost 2 rows read per old-but-still-referenced entry per hour.
+3. Purge content (`content_html = NULL, summary = NULL, purged_at = now`) of entries older than 30 days that no `user_entries` row references. Each statement re-checks "unreferenced", so a row a refresh links meanwhile is safe. Three triggers: (a) the entries that steps 1 and 2 just released (reads proportional to deletions); (b) the oldest 500 purge candidates every run, so an orphan is found at once in a small database; (c) on the 03:17 UTC run, every candidate, for orphans behind the window (unsubscribed feeds, items beyond the first-fetch link limit). Scanning all candidates hourly would cost 2 rows read per old-but-still-referenced entry per hour. The same batch removes the purged IDs from `entry_search` (`DELETE FROM entry_search WHERE rowid IN (…)`, TID-080: 1 metered row per entry, about 2.5 physical).
 4. Delete tombstones where `purged_at < now − 180 d`. **Measured from the purge, not from `published_at`** (§6.3 says "kept for 180 days"): with `published_at` an item purged at 31 days and still in the feed would lose its tombstone within a day of a 211-day-old post and come back unread.
-5. Delete feeds with no subscriptions whose `COALESCE(last_attempt_at, created_at)` is over 7 days old: pick up to 20 per run, delete their entries in chunks (cascades to `user_entries` through `ue_entry`), then the empty feed rows. Both statements re-check "no subscriptions".
+5. Delete feeds with no subscriptions whose `COALESCE(last_attempt_at, created_at)` is over 7 days old: pick up to 20 per run, delete their entries in chunks (cascades to `user_entries` through `ue_entry`), then the empty feed rows. Both statements re-check "no subscriptions". Entry deletes also remove those IDs from `entry_search` in the same batch (TID-080).
 6. Engagement (TID-066, ADR 0018), on the 03:17 UTC run only, one statement outside the retention budget: delete up to 500 `engagement` rows with `last_at < now − 180 d`. The delete still scans the table rather than using `engagement_user_last` (that index, added by TID-067 for the profile, leads with `user_id`): a few thousand rows at most (§9.5). Reported as `engagementDeleted`.
 6b. Embeddings (TID-067), on the 03:17 UTC run only, one statement outside the retention budget: delete the `entry_embeddings` of entries purged in the last 3 days (up to 500, probing `entries_tombstones`), so an embedding lives about as long as the entry's content (a signal keeps its own copy). Reported as `embeddingsDeleted`. Deleting an entry or tombstone cascades to its embedding and queue row.
 6a. Housekeeping, one statement each: expired `sessions` (`expires_at` or `absolute_expires_at` passed), `webauthn_challenges` of every purpose past `expires_at`, `rate_limits` windows older than 86,400 s (the longest window in use, the daily email-send cap; DEF-110), `magic_links` that are expired or used (ADR 0016).
@@ -944,6 +953,76 @@ Rows read per page: a page that fills stops early. A page that does not fill rea
 |---|---|---|
 | `HEAD /api/health` | Public | `200`, same headers as GET, no body. For uptime monitors, which default to HEAD (DEF-018, ADR 0012). No other route answers HEAD without a session. |
 
+### 8.9 Search (TID-080, TID-081, ADR 0022)
+
+| Method & path | Request | Response |
+|---|---|---|
+| `POST /api/search` | `{ q: string, view: 'all' \| 'folder' \| 'feed', id?: string, topic?: string }` (strict) | `200 { items: EntrySummary[] (0 to 50), more: boolean }`; `400 validation_failed`; `404 not_found` (folder or subscription not the caller's); `429 rate_limited` (daily search read cap, `Retry-After` until 00:00 UTC) |
+| `POST /api/search/related` (TID-081) | `{ q, view, id?, topic?, exclude: string[] (0 to 50 numeric IDs) }` (strict) | `200 { items: EntrySummary[] (0 to 10), status: 'ok' \| 'unavailable' \| 'failed' }`; the same errors |
+
+**Why POST.** Search reads only. It is a `POST` so that the query is never in a URL, which keeps it out of Cloudflare's request logs and analytics, proxies and `Referer`. It passes the CSRF check (§10.3) like any `POST`, and responses carry `Cache-Control: no-store`. **The query text is never logged**: no log line, error message or header holds it (§10.9). The route logs one counts-only line: `event: "search"`, `results`, `rowsRead`, `ms`.
+
+**Input.**
+
+- `q` is NFKC-normalised, trimmed and whitespace-collapsed, and must be 2 to 100 characters (`400` otherwise).
+- The server splits it into runs of Unicode letters and digits and keeps at most 8 terms. A balanced double-quoted part becomes a phrase.
+- It builds the FTS5 expression itself:
+  - a term of 3 or more characters becomes `"term"*` (prefix);
+  - a term of 2 characters becomes `"term"` (exact, so `f1` and `ai` match only those tokens);
+  - `"` inside a term is doubled;
+  - terms are joined by spaces (AND).
+- User text is never FTS5 syntax: `NEAR`, `OR`, `NOT`, `^`, `-`, `*`, column filters and stray quotes are words or are dropped.
+- A query with no terms returns `200 { items: [], more: false }`.
+- `view`, `id` and `topic` follow `GET /api/entries` (§8.5). `topic` is accepted with `view=all` only, and an unknown or retired slug is `400`.
+- Widening a search to all articles is the client sending `view: "all"` without `topic`. The SPA keeps `scope=all` in its own URL.
+
+**Scope and window.**
+
+- Results are the caller's `user_entries` in the view (All; the folder's subscriptions; the subscription), read **and** unread. `state` and the Unread only setting don't apply.
+- Search reaches what retention leaves: **read articles up to 30 days after publication, unread up to 90 days**, starred while starred (M2).
+- The index covers every entry with content that any user holds. It is filled when an entry is linked (§7.3) and emptied at purge (§7.6), so a new article is searchable as soon as it appears in a list.
+
+**Matches query** (FTS drives; the `CROSS JOIN`s stop SQLite from walking `user_entries` first, which cost 30,202 rows read for a miss at 15,000 entries):
+
+```sql
+SELECT k.entry_id, ue.feed_id, ue.published_at, ue.is_read, ue.is_starred,
+       e.title, e.author, e.url, e.summary, e.image_url, e.topics
+  FROM (SELECT rowid AS entry_id, bm25(entry_search, 3.0, 1.0) AS score
+          FROM entry_search WHERE entry_search MATCH ?2) k
+  CROSS JOIN user_entries ue ON ue.user_id = ?1 AND ue.entry_id = k.entry_id
+  CROSS JOIN entries e ON e.id = k.entry_id
+ WHERE 1 [AND ue.feed_id = ?]                         -- feed
+         [AND ue.feed_id IN (SELECT feed_id FROM subscriptions WHERE user_id = ?1 AND folder_id = ?)]  -- folder
+         [AND (topic in any of the 3 packed slots)]   -- topic, as §8.6
+ ORDER BY k.score, ue.published_at DESC, k.entry_id DESC
+ LIMIT 51;                                            -- 50 returned; more = a 51st exists
+```
+
+Order is relevance (`bm25`, title weight 3, summary 1), then newest, then ID. There is no paging and no cursor in v1. **Rows read ≈ entries matching in the whole index + about 4 per returned row**, whatever the scope. Measured at 15,000 entries:
+
+- "hamilton": 1,089 rows read;
+- a word in 96% of articles: 14,629;
+- no match: 2.
+
+The ceiling is the index size. FTS work runs in D1, not in the Worker.
+
+**Related** (TID-081, ADR 0022 §7):
+
+- One `@cf/baai/bge-small-en-v1.5` call embeds the normalised query, counted in the embed budget `ai:tokens` (about 0.06 neurons).
+- The newest `RELATED_CANDIDATES` = 1,000 embedded entries in scope are read with their vectors (index order joined to `entry_embeddings`, 2,000 rows read measured) and scored in the Worker (2 ms median measured).
+- `exclude` IDs are dropped (IDs that aren't the caller's are ignored), and so is any entry below `RELATED_MIN_COSINE` (0.60 to start, calibrated in TID-081). The top 10 are returned by cosine.
+- `status` is `unavailable` with no `AI` binding or when the embed budget can't cover the call (no AI call, no candidate read). It is `failed` when the AI call throws, times out (5 s) or returns a malformed vector.
+- Entries without an embedding (linked only as read, or stored before migration 0008) are never Related.
+
+**Daily read cap.**
+
+- Both routes read `rate_limits` key `search:reads` (UTC day) first (1 read). At or over `SEARCH_DAILY_READS` = **400,000** (8% of the free 5 million), they answer `429 rate_limited` with `Retry-After` set to the seconds until 00:00 UTC.
+- Otherwise, after running, they add the statements' `meta.rows_read` to it (1 to 2 rows written).
+- The cap is global while there is one user (per user with TID-042).
+- `API_RL` (§10.7) applies as to every route.
+
+**Isolation.** `id` is resolved with the caller's `user_id` (`404 not_found` otherwise), and results are joined through the caller's `user_entries`, so another user's entries never appear. Both routes are in the route table and the isolation suite (ADR 0012). The index is shared, so `bm25` statistics include other users' entries (§10.8).
+
 ---
 
 ## 9. Free-tier budget
@@ -980,6 +1059,7 @@ Sources: [Workers limits](https://developers.cloudflare.com/workers/platform/lim
 | Resend HTTP API (`POST https://api.resend.com/emails`, from a Worker) | Free tier 3,000 emails/month and 100/day (our own cap is 10/day); one `fetch` subrequest per sign-in email, inside `ctx.waitUntil`, with a 5 s timeout; counts against the Worker's 50 subrequests, negligible | Delivery **verified in production 2026-11-28** (TID-053 AC15); quota numbers are the vendor's. Replaces the `send_email` binding (ADR 0016 amendment) |
 | Workers AI (`env.AI`, `@cf/baai/bge-small-en-v1.5`, TID-067) | Free: **10,000 neurons / day** (resets 00:00 UTC); the owner measured 1,841 neurons per million input tokens (ADR 0018). The binding is remote-only: local dev and E2E run `wrangler dev --local` (no AI), tests use `remoteBindings: false`. Our own cap is 3,000 neurons and 3,000 entries a day (§7.7) | Price **measured by the owner** (ADR 0018); the cap is enforced in code and tested; the deployed call is first exercised after TID-024's deploy of this story |
 | Workers AI, `@cf/meta/llama-3.3-70b-instruct-fp8-fast` (topic tagging, TID-077, ADR 0021) | Same 10,000 neurons a day, shared with the embed step. Price **26,668 neurons per million input tokens, 204,805 per million output tokens** ($0.293 and $2.253 per million). Consistent with the owner's measurement on 2026-11-26: 1,270 input and about 100 output tokens = 53.5 neurons. Our own cap is 2,500 neurons a day (§7.9). Embed cap 3,000 + tag cap 2,500 = at most **5,500 a day (55%)** | Price **checked 2026-11-26** against the Workers AI pricing page via search results. A direct fetch of developers.cloudflare.com was blocked in that session, so re-read the page at TID-077 build. The cap is enforced in code from the response's `usage` |
+| D1 FTS5 (search, TID-080, ADR 0022) | Supported for virtual tables; **`wrangler d1 export` does not work on a database with a virtual table**. Local workerd accepts `unicode61 remove_diacritics 2`, `trigram`, `contentless_delete=1` and `fts5vocab`. Free-plan D1 figures (5 million rows read, 100,000 rows written a day) re-confirmed | **Checked 2026-11-30** through search results on Cloudflare's D1 SQL statements, import/export and pricing pages (a direct fetch of developers.cloudflare.com was blocked in that session). `contentless_delete` in production is confirmed by TID-080 AC1; whether production meters FTS5 shadow-table writes is recorded by TID-080 AC13 |
 | PBKDF2 iterations in Workers | 100,000 max (workerd issue #1346, 2023) | Unverified for 2026 production; relevant only to the rejected password option |
 
 ### 9.2 Assumed load
@@ -1041,6 +1121,8 @@ Ceiling: one dispatcher leasing a full batch every minute is 1,440 × (1 + 20) =
 
 **TID-061 (ADR 0017) adds +1,600 rows a day in A (5.7%) and +3,200 in B (4.3%)**: two key-index rows when an entry is inserted and two when it is deleted, at 400 and 800 new entries a day. That is under the 10% target. The rows a hidden duplicate does not write (6 per subscriber) are not subtracted. An OPML import adds 20 rows per feed (10 linked entries × 2), 5,000 for 250 feeds, one time.
 
+**TID-080 (ADR 0022) adds about 900 to 2,400 rows a day in A (0.9% to 2.4%) and 1,800 to 5,000 in B (1.8% to 5.0%)**, plus a one-time backfill in the migration of about 1 row per held entry (4,000 today, at most about 16,500 at the ceiling: Q21). Per linked entry: 1 metered row to index it and 1 to remove it at purge (measured locally, `docs/testing/search-2026-11-30/`). The local meter doesn't count FTS5's shadow-table writes. Counted physically, they come to 3.2 rows per entry indexed in refresh-sized commits and 2.5 per entry removed, so the range runs from the metered figure up to that physical bound until TID-080 AC13 measures production. The search read cap's counter adds 1 to 2 rows a request (60 to 120 a day in A). Trigram was rejected partly on writes (5.7 and 5.7).
+
 **Why `feeds.next_fetch_at` has no index.** An index would add one write per lease (+12,000/day in A, +12% of the write quota). Without it the dispatcher scans the feeds table each minute: 250 rows × 1,440 = 360,000 reads/day (7% of the read quota). Writes are the scarcer resource, so we scan. Revisit above ~1,000 feeds.
 
 ### 9.5 D1 rows read per day
@@ -1069,6 +1151,13 @@ Ceiling: one dispatcher leasing a full batch every minute is 1,440 × (1 + 20) =
 - **Mark all as read with a topic** (TID-078): about 2 × unread, so 2,000. Assumed 5 a day per user: 10,000 in A, 30,000 in B.
 - **Per-topic unread counts** (TID-078 amendment, `GET /api/counts/topics`): at most about 2,000 rows a call (1,000 unread index rows and their entries; measured at the bound in `topic-counts.test.ts`, fewer with fewer unread). Asked only while the chip row is wanted, on the counts' cadence. Assumed 60 a day per user: 120,000 in A (+2.4%), 360,000 in B (+7.2%), no writes. If it matters, `TOPIC_SCAN_LIMIT` is one constant, and the call can be dropped from the 5-minute poll.
 
+**TID-080 and TID-081 (ADR 0022) add about 160,000 reads a day in A (3.2%) and about 480,000 in B (9.6%), and a global cap holds search at 400,000 (8%)**:
+
+- **Matches:** a request reads about the number of entries matching in the whole index, plus 4 per returned row. Measured at 15,000 entries: 1,089 for "hamilton", 520 for "perez", 14,629 for a word in 96% of articles, 2 for no match. That's the same in All and in a folder. Assumed: 40 requests a day at about 3,000.
+- **Related:** 2,000 rows a request (the newest 1,000 embedded entries in scope and their vectors). Assumed: 20 a day.
+- **Link-time duplicate guard:** 1 read per indexed entry (400 a day in A).
+- **The cap:** `SEARCH_DAILY_READS` (400,000) answers `429` past it (§8.9). In B, three heavy searchers would reach it, which is intended. Rejected: a `LIKE` scan reads 2 rows per scoped entry for a miss (30,000 in All at 15,000 entries).
+
 Ordinary list pages and `topics` on entries add nothing: the column is in the row already read. If topic pages turn out heavier than assumed, `TOPIC_SCAN_LIMIT` is one constant.
 
 **TID-067 (ADR 0018) adds about 200,000 reads a day in A (+3.9%) and about 590,000 in B (+11.8%, the worst case: three users who always read in Recommended)**, so B is above the 10% line and is raised with the owner (the owner is one user: A). Where it comes from: the biggest item is the **recommended list**, which reads 500 candidates and their embeddings to rank them: **1,202 rows for a 50-item page** (measured, `apps/worker/test/recommend-cpu.test.ts`), against about 150 for a newest-first page. At 150 pages a day that is +157,500 (A) and +472,500 (B) over the newest-first figure above. Then the hourly profile: 500 signals × 3 rows × 24 = 36,000 a user a day (108,000 in B). Then the refresh queue insert (+4 reads per new linked entry, measured: 1,600 and 3,200), the embed step (about 2 per entry plus one idle probe a minute, 2,400 and 4,000). Mitigation if it matters: the candidate cap is one constant (`CANDIDATE_LIMIT`, 500) and halving it halves the biggest item; ADR 0018 lists a precomputed-score alternative that was not chosen because its writes are scarcer than these reads.
@@ -1080,6 +1169,8 @@ Updated 2026-11-17 from TID-012's measurements (ADR 0013). A 304 or an identical
 Average stored article ≈ 6 KB (content cap = 102,400 UTF-16 code units: ≈ 100 KB for Latin text, ≈ 300 KB worst case of UTF-8 for CJK text, well under D1's 2 MB row limit; it affects only the tail, not the average; many feeds are summary-only at 1–2 KB; full-content feeds are 10–30 KB; content capped at 100 KB). A: 400 × 6 KB × 30 days ≈ 72 MB content + ~20% indexes + 180 days of tombstones (≈ 7 MB) ≈ **95 MB (19% of 500 MB)**. A full-content-heavy mix at 25 KB average ≈ 360 MB (72%). B with 800/day at 6 KB ≈ 180 MB (36%). Mitigations: 100 KB content cap, 30-day content retention, hourly cleanup, daily size log, warning in Settings above 70% (M2).
 
 **TID-067 storage.** An embedding is 388 bytes, stored as 520 base64 characters in a `WITHOUT ROWID` row: about 0.55 KB with its key. They are deleted with the entry's content (about 33 days), so A holds about 13,000 (7 MB, 1.4%) and B about 26,000 (14 MB, 2.8%). Each signal keeps its own copy (so the profile survives the purge) for 180 days: 75 signals a day is 13,500 rows, 7 MB (A), up to 21 MB (B). `user_profiles` is 2 KB a user. Together about 14 MB (2.8%) in A and 35 MB (7%) in B.
+
+**TID-080 storage.** `entry_search` (contentless `unicode61`): 208 to 237 bytes per indexed entry measured, so about 1 MB today, 3.3 MB at the 15,000-entry ceiling (0.7%) and about 6 MB in B (1.2%). Trigram would have been 1.1 KB per entry, and a prefix index or a stored copy of the text about 2.5 times.
 
 **TID-077 storage.** `entries.topics` is about 9 bytes per entry (13,000 to 26,000 live entries plus tombstones: under 1 MB). `topic_vectors` is 28 × about 0.55 KB = 15 KB. Negligible.
 
@@ -1099,6 +1190,8 @@ Average stored article ≈ 6 KB (content cap = 102,400 UTF-16 code units: ≈ 10
 | Image step (TID-071) | per run: 3 D1 calls, up to 12 page fetches (I/O), decode and scan up to 128 KB each, one batch | Measured in workerd (`apps/worker/test/image-cpu.test.ts`, 1 ms timer): **one 128 KB page about 0 to 1 ms (max 2); twelve pages about 4 ms median, 6 ms max**, under the 10 ms Free limit; subrequests at most 12 × 3 (page plus 2 redirects) + 4 = 40, under 50. Own `ImageEnricher` invocation |
 | Tag step (TID-077) | per run: one range query, up to 10 prompts (about 6 KB each) and parses of about 20 short lines, per batch one fallback read and one write batch, and on fallback 20 × 28 cosines of 384 dimensions (about 215,000 multiply-adds); the model call is I/O (up to 30 s wall, not CPU) | Measured in workerd (`topic-tagging.test.ts`, 40 runs per sample): **prompt, parse, decoding 48 vectors and 20 × 28 cosines for one 20-entry batch, about 0.75 ms median (max 0.82)**, under the 2 ms target; own `Recommender` invocation; at most about 37 subrequests in a full run (10 model calls, 1 embed for stale topic vectors, about 26 D1 calls), under 50 |
 | Topic list page (TID-078) | as a newest-first page; the scan and topic match run in D1, not in the Worker | p95 ≤ 5 ms, as any API request |
+| Search, Matches (TID-080) | session, the cap counter, one FTS query run in D1 (not Worker CPU), JSON of up to 50 items, the expression builder | p95 ≤ 5 ms, as any API request |
+| Search, Related (TID-081) | as above plus one AI call (I/O) and scoring the newest 1,000 vectors in scope | Measured in workerd (`docs/testing/search-2026-11-30/`): **1,000 vectors scored and sorted in 2 ms median, 4 max**. The whole scope at 15,000 would take 32 ms median, which is why Related is capped at 1,000 |
 | Profile step (TID-067) | 500 signals: decode about 1 ms + weighted mean about 2 ms, own invocation | ≈ 3 ms |
 
 All rows: the gate is **zero `exceededCpu`** plus the p95 shown; p99 is recorded for information. The spikes showed a GC/JIT tail of ≈ 10–13 ms even on tiny workloads, so a p99 ≤ 8 ms target can't be met by capping work (ADR 0006).
@@ -1109,6 +1202,7 @@ All rows: the gate is **zero `exceededCpu`** plus the p95 shown; p99 is recorded
 2. **First daily quota: D1 rows written.** 30% at baseline (3× headroom), 78% in the heavy multi-user case (1.3×; TID-061 added 4 to 6 points). Mitigations: no index on `next_fetch_at`; no write on unchanged fetches; first-fetch cap of 10 items per new subscription; adaptive refresh intervals for quiet feeds (M2; halves lease writes for typical feed mixes); denormalisation only where it saves reads without adding writes. **An OPML import of 250 feeds costs about 57,250 extra writes** (52,250 plus 5,000 for TID-061's key-index rows on the 10 linked entries per feed) (corrected 2026-11-17, DEF-015): a first fetch stores up to 50 entries so that items 11-50 don't arrive as unread later, and links 10 (50 × 3 + 10 × 5 + 1 = 201 rows), plus about 8 rows for the feed, subscription and lease: about 209 per feed. Import day in scenario A peaks near **82%**. To keep larger files from exhausting the quota, imports schedule at most **250 first fetches per UTC day** and defer the rest to the next day (TID-016, ADR 0013). A feed with churning GUIDs is bounded at 200 new entries a day (≈ 1,600 rows, §6.3).
 3. **Requests/day** (callee invocations count, verified 2026-11-16): 16% at baseline, 31% heavy; capped at ≈ 38% per dispatcher cron. Only adding dispatcher crons could exhaust it (§9.3).
 4. **Workers AI neurons** (TID-067 and TID-077): about 20% a day typically (measured 2026-11-26 in Cloudflare's analytics: embeddings 30 to 60 neurons a day, tagging about 2,000), at most 95% by our two caps (embed 1,500 + tag 8,000, ADR 0021 amendment 5). The two caps together stay under the free 10,000, so a call never fails for lack of allowance; past the tag cap, tags come from the embedding fallback. On the Free plan, going past 10,000 is not charged: calls fail with a 429 until 00:00 UTC.
+Search (TID-080, TID-081, ADR 0022) moves no headline: writes up 0.9 to 2.4 points, reads up about 3 points under a hard search cap of 8%, neurons about 1 a day. The first limit search would hit is its own read cap.
 5. Everything else is at or under 40% in both scenarios (D1 reads are 20% / 40% after TID-012's measurements). KV and Queues are unused.
 
 **Monitoring:** the maintenance job logs daily counts; the deployment guide, `docs/DEPLOYMENT.md` (TID-021), documents where to see D1 and Workers usage in the dashboard. If writes exceed 70% on 3 days in a week, the PM opens an ADR (options: longer interval, adaptive scheduling, Workers Paid at $5/month: Q6).
@@ -1225,11 +1319,12 @@ For automated tests only, an `ALLOW_FETCH_HOSTS` var can allow the local fixture
 - Every function in `apps/worker/src/db` that touches user data takes `userId` as its first parameter and includes `user_id = ?` in SQL; IDs from the URL are always resolved *with* the user ID (`WHERE id = ? AND user_id = ?`). Cross-user access returns 404.
 - `entries` are only reachable by joining through `user_entries` (or, for new subscriptions, through `subscriptions`).
 - The tester's isolation suite creates two users directly in D1 and calls every route as user B against user A's IDs.
+- Search (TID-080, ADR 0022): `entry_search` is shared like `entries` and is only ever joined through the caller's `user_entries`. Its `bm25` statistics are corpus-wide, so another user's articles can shift the ranking slightly but can never appear, be counted or be named. This is accepted.
 
 ### 10.9 Other
 
 - Parameterised SQL only (lint rule bans template literals in `prepare()`).
-- Never log cookies, tokens, setup token, recovery codes, WebAuthn payloads, email sign-in tokens or links, or email addresses.
+- Never log cookies, tokens, setup token, recovery codes, WebAuthn payloads, email sign-in tokens or links, email addresses, or **search queries or their embeddings** (TID-080, TID-081). Search uses `POST` so the query is never in a URL (§8.9). Recent searches live only in the browser's `localStorage` and are cleared on sign-out.
 - `npm audit --audit-level=high` runs in CI.
 
 ---
@@ -1386,3 +1481,6 @@ The user accepted every recommended default on 2026-11-16 and chose the hostname
 | Q14 | Approve the first production deploy (TID-024) to `tidings.mcn.am`, and do the one-time setup it needs: create the production D1 database, set `SETUP_TOKEN` with `wrangler secret`, add the custom domain route, and give CI a deploy token. | **Approve** when you are ready to set it up; nothing deploys until you say so. |
 | Q19 | Which topics show as chips before you choose any in Settings? | **None.** There is no chip row until you pick topics in Settings → Topics. |
 | Q20 | Show an article's topics anywhere else (on list rows, in the article view), or offer topic chips on folder and feed views? | **Not now.** The `topics` field is in the API, so either is a small UI story later. |
+| Q21 | Search (TID-080): the migration indexes every article you currently hold in one go. That's about 4,000 rows written today, and at most about 16,500 (16.5% of one day's free writes) if you hold the full 30 days. It happens once, on deploy day. OK? | **Yes.** Deploy early in the UTC day. A normal day peaks at 13%, so deploy day stays under about 35%. |
+| Q22 | Search (TID-081): show a "Related" section below the keyword matches, found by meaning with the AI embeddings you already have (about 0.06 neurons a search, the newest 1,000 embedded articles in the list)? | **Yes**, as a separate section that never holds up or hides the keyword results. |
+| Q23 | Search: cap the rows search may read at 400,000 a day (8% of the free allowance). That's about 130 typical searches, or about 27 that match almost everything. Past it, search pauses until 00:00 UTC. | **Yes.** It is one constant if it ever gets in your way. |
