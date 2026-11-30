@@ -32,6 +32,7 @@ Authenticated routes are inside the shell. Auth routes are not.
 | `/all` | Menu | All articles (with a topic chosen: kicker "All articles" above the topic name, TID-078) | Mark all as read (tick), Filters (TID-074) | none (TID-074) |
 | `/folders/:id` | Menu | Folder name | same | same |
 | `/feeds/:id` | Menu | Feed title (custom title if set) | same, plus feed overflow | same |
+| `/all/search`, `/folders/:id/search`, `/feeds/:id/search` (`?q=`, `?scope=all`, TID-080) | Back (a layer over the list, `screens/search.md`) | Search {list name} (visually hidden `h1`; the field is the header) | none | none |
 | `/*/a/:entryId` | Back | Feed title | Open original | Previous, Mark read/unread, Next |
 | `/manage` | Menu | Manage feeds | Add feed | none |
 | `/manage/add` | Back | Add a feed | none | Primary action when keyboard is closed |
@@ -58,6 +59,7 @@ The right-hand and bottom slots are provided by the shell and filled by each scr
 | Topics setting (TID-078) | Settings, Reading, a "Topics" row opening `/settings/topics`: add topics as chips, drag or use arrows to order them. | FR-ST-5 |
 | Mark all as read | Tick button (lucide `CheckCheck`, name "Mark all as read", 44 px) in the list header, left of Filters. Hidden on an empty list, disabled when nothing is left to mark. | FR-RD-9 |
 | Filters | List header, far right: a 44 px icon button (lucide `SlidersHorizontal`, name "Filters") that opens the filter panel (below). Always shown, including on an empty list, so Unread only can be switched off. | TID-074 |
+| Search (TID-080) | A 44 px search row at the top of each list's content, above the topic chips; opens the search layer (`screens/search.md`). Not in the header. | Scoped to the list |
 | Refresh | Pull to refresh on touch. The "Refresh" button in the filter panel for desktop. The list-end "Scroll to top" also refreshes. Lists have no bottom bar (TID-074). | Refetches cached server data only (FR-RD-11) |
 | Offline state | A banner directly under the header, on every screen | |
 | Toasts (undo, errors) | Bottom of the screen (above the article bottom bar when one is showing) | |
@@ -240,6 +242,16 @@ Decision recorded here for the list spec: in Unread-only mode a row that has jus
 3. -> open an article -> Back: the same topic, the same scroll position.
 4. -> the tick marks only Formula 1 articles (confirm copy names the topic, Undo as usual). Other topics stay unread.
 5. -> tap **All** (or **Show all topics**) to clear the filter. The Filters panel's Unread only and Recommended order apply inside the chosen topic.
+
+### 2.10 Search a list (TID-080, designed 2026-11-30)
+
+Full spec, states, copy and mock-ups: `screens/search.md`. In short:
+
+1. On All articles, a folder or a feed, the first thing in the list's content is a **search row** ("Search Formula 1"), above the topic chips. There is no new header button (the header is full, r3). On a keyboard, "/" opens it.
+2. -> tap it. A **search layer** slides in over the list (like an article): header with **Back** and the search field, a one-line **scope strip** ("Searching Formula 1" and a button "Search all articles"), then results. Search is scoped to the list you were in; the button widens it to All articles and back, without changing where Back goes.
+3. Type 2 or more characters; results appear after 300 ms (Enter runs at once). Results are **Matches** (words found, matched words highlighted, read and unread both shown, read dimmed) then **Related** (found by meaning; it can be unavailable without affecting Matches). Opening a result is an ordinary article open; Back returns to the same results.
+4. Leave with header Back, Escape, or in the installed app the edge swipe-back (same gesture as an article). No history entries are left behind in the installed app (TID-070); in a browser tab opening search pushes one entry.
+5. Search ignores Unread only, has no tick or Filters, does not mark read on scroll and has no pull to refresh. Recent searches (last 8, this device) show while the field is empty.
 
 ## 3. Cross-cutting states every flow must handle
 
