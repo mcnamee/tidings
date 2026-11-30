@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>TID-080 search mock</title>
+<style>
+:root,[data-theme='light']{--c-bg:#f6f5f1;--c-surface:#fff;--c-sunken:#ecebe5;--c-border:#dad7cf;--c-border-strong:#858077;--c-text:#1d1c1a;--c-text-muted:#5b574f;--c-accent:#2750c4;--c-accent-fg:#fff;--c-accent-subtle:#e4eafa;--c-on-accent-subtle:#1b3a99;--c-warning-subtle:#fbefd5;--c-on-warning-subtle:#6b3e00;--c-focus:#1a47c0}
+[data-theme='dark']{--c-bg:#131417;--c-surface:#1b1c20;--c-sunken:#0f1012;--c-border:#2e3036;--c-border-strong:#7c7f88;--c-text:#dddcd7;--c-text-muted:#a3a29c;--c-accent:#8eaeff;--c-accent-fg:#0d1630;--c-accent-subtle:#1f2a4a;--c-on-accent-subtle:#c3d3ff;--c-warning-subtle:#33270f;--c-on-warning-subtle:#f5ce80;--c-focus:#9db8ff}
+*{box-sizing:border-box}
+body{margin:0;background:#888;font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--c-text);display:flex;gap:24px;padding:24px;width:max-content}
+.phone{width:375px;height:812px;background:var(--c-bg);position:relative;overflow:hidden;display:flex;flex-direction:column}
+.status{height:47px;flex:none}
+.hdr{flex:none;display:flex;align-items:center;gap:4px;padding:6px 8px;min-height:56px;border-bottom:1px solid var(--c-border);background:var(--c-bg)}
+.btn{width:44px;height:44px;display:grid;place-items:center;flex:none;color:var(--c-text)}
+.btn svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ttl{flex:1;font-size:18px;font-weight:600;line-height:1.25;padding:0 4px}
+.field{flex:1;display:flex;align-items:center;gap:8px;height:44px;border:1px solid var(--c-border-strong);background:var(--c-sunken);border-radius:10px;padding:0 4px 0 12px;font-size:16px;min-width:0}
+.field .ph{color:var(--c-text-muted);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.field .q{flex:1}
+.field svg{width:20px;height:20px;stroke:var(--c-text-muted);fill:none;stroke-width:2;flex:none;stroke-linecap:round}
+.caret{display:inline-block;width:2px;height:20px;background:var(--c-accent);vertical-align:middle}
+.strip{flex:none;display:flex;align-items:center;gap:8px;padding:0 16px;min-height:44px;font-size:14px;border-bottom:1px solid var(--c-border)}
+.strip .l{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--c-text-muted)}
+.strip .l b{color:var(--c-text);font-weight:600}
+.strip .a{color:var(--c-accent);font-weight:500;min-height:44px;display:flex;align-items:center;white-space:nowrap}
+.main{flex:1;overflow:hidden;padding:0 16px}
+.srow{margin:8px 0 4px;height:44px;border:1px solid var(--c-border-strong);background:var(--c-sunken);border-radius:10px;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:16px;color:var(--c-text-muted)}
+.srow svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.row{display:flex;gap:12px;padding:16px 0;border-bottom:1px solid var(--c-border)}
+.img{width:96px;height:96px;border-radius:10px;background:var(--c-sunken);flex:none}
+.row h2{margin:0;font-size:18px;line-height:1.3;font-weight:600}
+.row.read h2{font-weight:400;color:var(--c-text-muted)}
+.row p.m{margin:6px 0 0;font-size:15px;color:var(--c-text-muted);display:flex;align-items:center;gap:6px}
+.row p.sn{margin:6px 0 0;font-size:14px;line-height:1.4;color:var(--c-text-muted)}
+.dot{width:8px;height:8px;border-radius:99px;background:var(--c-accent)}
+.fd{color:var(--c-accent);font-weight:500}
+mark{background:var(--c-accent-subtle);color:var(--c-on-accent-subtle);border-radius:3px;padding:0 2px}
+.sec{display:flex;align-items:baseline;gap:8px;margin:16px 0 0;font-size:14px;font-weight:600;color:var(--c-text-muted)}
+.sec small{font-weight:400}
+.hint{font-size:14px;color:var(--c-text-muted);margin:4px 0 0}
+.state{text-align:center;padding:40px 8px}
+.state h2{font-size:20px;margin:0 0 8px;font-weight:600}
+.state p{margin:0 0 16px;color:var(--c-text-muted);font-size:16px}
+.pb{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:10px;background:var(--c-accent);color:var(--c-accent-fg);font-weight:500;font-size:16px}
+.rec{display:flex;align-items:center;min-height:48px;border-bottom:1px solid var(--c-border);gap:12px;font-size:16px}
+.rec svg{width:20px;height:20px;stroke:var(--c-text-muted);fill:none;stroke-width:2;flex:none;stroke-linecap:round}
+.rec span{flex:1}
+.kb{flex:none;height:300px;background:var(--c-sunken);border-top:1px solid var(--c-border);display:grid;place-items:center;color:var(--c-text-muted);font-size:13px}
+.off{flex:none;background:var(--c-warning-subtle);color:var(--c-on-warning-subtle);font-size:14px;padding:10px 16px}
+.cap{position:absolute;left:0;right:0;bottom:0;padding:6px 10px;font:11px monospace;background:rgba(0,0,0,.55);color:#fff}
+.clr{margin-left:auto;color:var(--c-accent);font-weight:500}
+</style>
+</head>
+<body>
+<script>
+const ic={
+ menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
+ back:'<path d="M19 12H5M12 19l-7-7 7-7"/>',
+ tick:'<path d="M2 12l5 5L17 7M12 17l10-10"/>',
+ sl:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+ s:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+ x:'<path d="M18 6L6 18M6 6l12 12"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
+};
+const I=(n)=>`<svg viewBox="0 0 24 24">${ic[n]}</svg>`;
+const B=n=>`<div class="btn">${I(n)}</div>`;
+const row=(t,f,tm,o)=>{o=o||{};return `<div class="row ${o.read?'read':''}"><div class="img"></div><div style="min-width:0"><h2>${t}</h2>${o.sn?`<p class="sn">${o.sn}</p>`:''}<p class="m">${o.read?'':'<span class="dot"></span>'}<span class="fd">${f}</span><span>&middot;</span><span>${tm}</span></p></div></div>`};
+const hdrS=(q)=>`<div class="hdr">${B('back')}<div class="field">${q?`<span class="q">${q}<i class="caret"></i></span>${I('x')}`:`<span class="ph">Search Formula 1</span>`}</div></div>`;
+const strip=(a,b)=>`<div class="strip"><span class="l">Searching <b>${a}</b></span><span class="a">${b}</span></div>`;
+const screens=[
+ ['1. Entry: row at the top of the folder list',`
+  <div class="hdr">${B('menu')}<div class="ttl">Formula 1</div>${B('tick')}${B('sl')}</div>
+  <div class="main"><div class="srow">${I('s')}Search Formula 1</div>
+  ${row('Hamilton and Ferrari find pace in Qatar sprint','Autosport','2 h')}
+  ${row('Verstappen on pole as McLaren struggle with tyre wear','Motorsport.com','4 h',{read:1})}
+  ${row('How the 2027 engine rules could reshuffle the grid','The Race','6 h')}</div>`],
+ ['2. Results: Matches, then Related',`${hdrS('hamilton')}${strip('Formula 1','Search all articles')}
+  <div class="main"><div class="sec">Matches</div>
+  ${row('<mark>Hamilton</mark> and Ferrari find pace in Qatar sprint','Autosport','2 h')}
+  ${row('Sprint report: Russell takes the win','The Race','1 d',{read:1,sn:'...Lewis <mark>Hamilton</mark> finished fourth after a late safety car...'})}
+  <div class="sec">Related <small>Similar in meaning</small></div>
+  ${row('Leclerc: Ferrari must fix its Saturday problem','Motorsport.com','5 h')}</div>`],
+ ['3. No matches, widen',`${hdrS('musical')}${strip('Formula 1','Search all articles')}
+  <div class="main"><div class="state"><h2>No matches for &ldquo;musical&rdquo;</h2><p>Nothing in Formula 1 matches. Try different words, or search all articles.</p><span class="pb">Search all articles</span></div></div>`],
+ ['4. Empty query, recent searches',`${hdrS('')}${strip('Formula 1','Search all articles')}
+  <div class="main"><div class="sec">Recent <span class="clr">Clear</span></div>
+  <div class="rec">${I('clock')}<span>hamilton</span>${I('x')}</div>
+  <div class="rec">${I('clock')}<span>ferrari</span>${I('x')}</div>
+  <div class="rec">${I('clock')}<span>regulations</span>${I('x')}</div></div>
+  <div class="kb">keyboard</div>`],
+ ['5. Offline',`${hdrS('hamilton')}${strip('Formula 1','Search all articles')}
+  <div class="off">You're offline. Showing saved articles.</div>
+  <div class="main"><div class="state"><h2>Search needs a connection</h2><p>Reconnect to search Formula 1.</p></div></div>`],
+ ['6. All articles, Related unavailable',`${hdrS('hamilton')}${strip('All articles','Search Formula 1 only')}
+  <div class="main"><div class="sec">Matches</div>
+  ${row('<mark>Hamilton</mark> the musical returns to the West End','Guardian World','3 h')}
+  ${row('<mark>Hamilton</mark> and Ferrari find pace in Qatar sprint','Autosport','2 h',{read:1})}
+  <div class="sec">Related</div><p class="hint">Related articles aren't available right now.</p></div>`]
+];
+document.body.insertAdjacentHTML('beforeend',screens.map(s=>`<div class="phone"><div class="status"></div>${s[1]}<div class="cap">${s[0]}</div></div>`).join(''));
+</script>
+</body></html>
