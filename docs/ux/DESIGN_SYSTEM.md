@@ -736,7 +736,7 @@ A header icon button like Mark all as read and Filters: `HEADER_ICON` (`size-[44
 
 ### 13.3 The search bar drop
 
-The search layer's header (Back, field, scope strip) drops from the top edge on open and lifts away on close. Classes in `index.css`, no inline style:
+The search layer's header (Back and the field) drops from the top edge on open and lifts away on close. Classes in `index.css`, no inline style:
 
 | Class | Effect |
 |---|---|
@@ -750,9 +750,8 @@ Reduced motion shortens every animation to nothing (section 7.1), and the layer 
 
 A list of ranked results (search) is **one column at every width, `max-w-2xl`, with no hero rows and no `LIST_GRID`**: it is for scanning top to bottom, in relevance order, not for browsing. Rows are the normal `ArticleRow` in its `search` variant (a hero is shown as a thumbnail row; the matched words are marked; a two-line snippet, `text-sm text-fg-muted line-clamp-2`, shows only when no word is in the first 160 characters of the title).
 
-### 13.5 The scope strip and the search field
+### 13.5 The search field
 
 | Part | Classes |
 |---|---|
 | Field | `min-h-11 w-full rounded-md border border-line-strong bg-sunken pl-3 pr-11 text-base text-fg placeholder:text-fg-muted`, `type="search"`, the browser's own cancel button hidden (ours is a 44 px `X`) |
-| Scope strip | `min-h-11 flex flex-wrap justify-between text-sm`; "Searching" `text-fg-muted`, the scope name `font-semibold text-fg`, the widen or narrow button `text-accent font-medium min-h-11` |

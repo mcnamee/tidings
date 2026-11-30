@@ -974,7 +974,7 @@ Rows read per page: a page that fills stops early. A page that does not fill rea
 - User text is never FTS5 syntax: `NEAR`, `OR`, `NOT`, `^`, `-`, `*`, column filters and stray quotes are words or are dropped.
 - A query with no terms ("!!", quotes only, one-character words) returns `200 { items: [], more: false }` and reads nothing. A query of one character is `400` (the 2-character minimum applies to the normalised text).
 - `view`, `id` and `topic` follow `GET /api/entries` (§8.5). `topic` is accepted with `view=all` only, and an unknown or retired slug is `400`.
-- Widening a search to all articles is the client sending `view: "all"` without `topic`. The SPA keeps `scope=all` in its own URL.
+- The SPA searches the list it was opened from and does not widen (TID-082, owner 2026-12-01); the API still accepts `view: "all"` without `topic`, and an old `?scope=all` in a SPA URL is ignored.
 
 **Scope and window.**
 
@@ -1339,8 +1339,8 @@ For automated tests only, an `ALLOW_FETCH_HOSTS` var can allow the local fixture
 | `/` | Redirect to the last list route viewed on this device (`localStorage['tidings.lastList']`, one of the three list patterns below), falling back to `/all` if none is stored, it's malformed, or the folder/feed no longer exists |
 | `/all`, `/folders/:folderId`, `/feeds/:subscriptionId` | Article lists |
 | `/all/a/:entryId`, `/folders/:folderId/a/:entryId`, `/feeds/:subscriptionId/a/:entryId` | Article view, keeping list context for next/previous and back |
-| `/all/search`, `/folders/:folderId/search`, `/feeds/:subscriptionId/search` | Search layer above its list (TID-080). `?q=` the query, `?scope=all` widened to All articles (the path never changes, so Back returns to the list it was opened from), `?topic=` a topic carried from All articles, `?state=` the list's own |
-| `/all/search/a/:entryId`, `/folders/:folderId/search/a/:entryId`, `/feeds/:subscriptionId/search/a/:entryId` | An article opened from a search result (keeps `q`, `scope`, `topic`); Previous and Next walk the results |
+| `/all/search`, `/folders/:folderId/search`, `/feeds/:subscriptionId/search` | Search layer above its list (TID-080). `?q=` the query (the path never changes, so Back returns to the list it was opened from; a stale `?scope=all` from before TID-082 is ignored), `?topic=` a topic carried from All articles, `?state=` the list's own |
+| `/all/search/a/:entryId`, `/folders/:folderId/search/a/:entryId`, `/feeds/:subscriptionId/search/a/:entryId` | An article opened from a search result (keeps `q` and `topic`); Previous and Next walk the results |
 | `/manage` | Subscriptions and folders (with health) |
 | `/manage/add` | Add a feed |
 | `/manage/import` | OPML import and progress |

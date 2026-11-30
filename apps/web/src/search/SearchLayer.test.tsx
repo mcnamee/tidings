@@ -152,28 +152,25 @@ describe('the header button', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Search Formula 1' }));
     await field();
     expect(url()).toBe('/all/search?topic=formula-1');
-    expect(screen.getByTestId('search-scope')).toHaveTextContent('Searching Formula 1');
-    // Widening drops the topic.
+    expect(screen.getByRole('searchbox', { name: 'Search Formula 1' })).toBeInTheDocument();
     api.set(SEARCH, { body: { items: [entry(7, { title: 'Hamilton' })], more: false } });
     await userEvent.type(await field(), 'hamilton');
     await waitFor(() => expect(searchCalls()).toHaveLength(1));
     expect(searchCalls()[0]?.body).toEqual({ q: 'hamilton', view: 'all', topic: 'formula-1' });
-    await userEvent.click(screen.getByRole('button', { name: 'Search all articles' }));
-    await waitFor(() => expect(searchCalls()).toHaveLength(2));
-    expect(searchCalls()[1]?.body).toEqual({ q: 'hamilton', view: 'all' });
   });
 });
 
-describe('opening, typing and the scope strip', () => {
-  it('opens with focus in the field, the scope strip, and the hint when nothing was searched', async () => {
+describe('opening and typing', () => {
+  it('opens with focus in the field, no scope strip, and the hint when nothing was searched', async () => {
     renderApp('/folders/f1');
     const input = await openFromFolder();
     expect(url()).toBe('/folders/f1/search');
     expect(input).toHaveFocus();
     expect(input).toHaveAttribute('maxlength', '100');
     expect(input).toHaveAttribute('enterkeyhint', 'search');
-    expect(screen.getByTestId('search-scope')).toHaveTextContent('Searching Formula 1');
-    expect(screen.getByRole('button', { name: 'Search all articles' })).toBeInTheDocument();
+    // TID-082: no scope strip and no way to widen (owner, 2026-12-01).
+    expect(screen.queryByTestId('search-scope')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Search all articles' })).not.toBeInTheDocument();
     expect(
       screen.getByText('Searches titles and summaries of articles from the last 30 days.'),
     ).toBeInTheDocument();
@@ -255,48 +252,35 @@ describe('opening, typing and the scope strip', () => {
     );
   });
 
-  it('the strip widens to All articles with replace (the path stays), and narrows back', async () => {
+  it('ignores a stale ?scope=all: the request stays on the list, and the layer draws no strip', async () => {
     api.set(SEARCH, { body: { items: [entry(7, { title: 'Hamilton' })], more: false } });
-    renderApp('/folders/f1');
-    await userEvent.type(await openFromFolder(), 'hamilton');
+    renderApp('/folders/f1/search?q=hamilton&scope=all');
     await waitFor(() => expect(searchCalls()).toHaveLength(1));
-    await userEvent.click(
-      screen.getAllByRole('button', { name: 'Search all articles' })[0] as HTMLElement,
-    );
-    await waitFor(() => expect(searchCalls()).toHaveLength(2));
-    expect(searchCalls()[1]?.body).toEqual({ q: 'hamilton', view: 'all' });
-    expect(url()).toBe('/folders/f1/search?q=hamilton&scope=all');
-    expect(screen.getByTestId('search-scope')).toHaveTextContent('Searching All articles');
-    await userEvent.click(screen.getByRole('button', { name: 'Search Formula 1 only' }));
-    await waitFor(() => expect(url()).toBe('/folders/f1/search?q=hamilton'));
-    expect(screen.getByTestId('search-scope')).toHaveTextContent('Searching Formula 1');
+    expect(searchCalls()[0]?.body).toEqual({ q: 'hamilton', view: 'folder', id: 'f1' });
+    expect(screen.queryByTestId('search-scope')).not.toBeInTheDocument();
   });
 
-  it('the end of the results offers the wider search, and the cap note shows when more is true', async () => {
+  it('the cap note shows when more is true, with no wider search offered', async () => {
     api.set(SEARCH, { body: { items: [entry(7, { title: 'Hamilton' })], more: true } });
     renderApp('/folders/f1');
     await userEvent.type(await openFromFolder(), 'hamilton');
     expect(
       await screen.findByText('Showing the top 50. Try a more specific search.'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Not here? Try all your articles.')).toBeInTheDocument();
+    expect(screen.queryByText('Not here? Try all your articles.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Search all articles' })).not.toBeInTheDocument();
   });
 });
 
 describe('states', () => {
-  it('no results in a narrow scope offers All articles; in All it says to try other words', async () => {
+  it('no results says to try other words, with no button', async () => {
     api.set(SEARCH, { body: { items: [], more: false } });
     renderApp('/folders/f1');
     await userEvent.type(await openFromFolder(), 'musical');
     const empty = await screen.findByTestId('search-empty');
     expect(empty).toHaveTextContent('No matches for “musical”');
-    expect(empty).toHaveTextContent(
-      'Nothing in Formula 1 matches. Try different words, or search all articles.',
-    );
-    await userEvent.click(within(empty).getByRole('button', { name: 'Search all articles' }));
-    const widened = await screen.findByTestId('search-empty');
-    await waitFor(() => expect(widened).toHaveTextContent('Try fewer or different words.'));
-    expect(within(widened).queryByRole('button')).not.toBeInTheDocument();
+    expect(empty).toHaveTextContent('Try fewer or different words.');
+    expect(within(empty).queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('shows a skeleton while loading, then an error with Try again', async () => {
@@ -425,17 +409,6 @@ describe('leaving', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Search Formula 1' })).toHaveFocus(),
     );
-  });
-
-  it('after widening, Back still returns to the list the search was opened from', async () => {
-    api.set(SEARCH, { body: { items: [], more: false } });
-    renderApp('/folders/f1');
-    await userEvent.type(await openFromFolder(), 'musical');
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Search all articles', hidden: false }),
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
-    await waitFor(() => expect(url()).toBe('/folders/f1'));
   });
 
   it('does not mark rows read or refresh while search covers the list', async () => {

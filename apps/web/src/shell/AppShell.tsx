@@ -57,14 +57,11 @@ export function AppShell() {
   const topic = useActiveTopic(onAll ? 'all' : 'folder', searchParams);
   const title = useRouteTitle(route, location.pathname);
   // TID-080: the search layer's title names the scope and the query (docs/ux/screens/search.md).
-  const searchScope =
-    searchParams.get('scope') === 'all'
-      ? 'All articles'
-      : topic
-        ? topic.name
-        : route.path === '/all/search'
-          ? 'all articles'
-          : title.documentTitle;
+  const searchScope = topic
+    ? topic.name
+    : route.path === '/all/search'
+      ? 'all articles'
+      : title.documentTitle;
   const searchQuery = searchParams.get('q')?.trim() ?? '';
   useDocumentTitle(
     route.kind === 'search'

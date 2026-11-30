@@ -81,21 +81,22 @@ describe('matchesWithin and snippetOf', () => {
 });
 
 describe('URL state', () => {
-  it('reads and writes q, scope and topic; the path says where Back goes', () => {
+  it('reads and writes q and topic; the path says where Back goes', () => {
     expect(searchPath('/folders/12', { q: 'hamilton' })).toBe('/folders/12/search?q=hamilton');
-    expect(searchPath('/folders/12', { q: 'hamilton', widened: true })).toBe(
-      '/folders/12/search?q=hamilton&scope=all',
-    );
     expect(searchPath('/all', { topic: 'formula-1', q: 'ham' })).toBe(
       '/all/search?q=ham&topic=formula-1',
     );
     expect(searchPath('/all', {})).toBe('/all/search');
-    expect(readSearchUrl(new URLSearchParams('q=hamilton&scope=all&topic=ai'))).toEqual({
+    expect(readSearchUrl(new URLSearchParams('q=hamilton&topic=ai'))).toEqual({
       q: 'hamilton',
-      widened: true,
       topic: 'ai',
     });
-    expect(readSearchUrl(new URLSearchParams(''))).toEqual({ q: '', widened: false, topic: null });
+    expect(readSearchUrl(new URLSearchParams(''))).toEqual({ q: '', topic: null });
+    // A stale ?scope=all (TID-080 URLs, removed by TID-082) is ignored.
+    expect(readSearchUrl(new URLSearchParams('q=hamilton&scope=all'))).toEqual({
+      q: 'hamilton',
+      topic: null,
+    });
   });
 
   it('finds the list a search belongs to, with or without an article', () => {
@@ -109,26 +110,24 @@ describe('URL state', () => {
     expect(viewOfBase('/all')).toEqual({ view: 'all', id: null });
   });
 
-  it('widening is view all with no topic; a topic only goes with All', () => {
+  it('searches the list it came from; a topic only goes with All', () => {
     const q = 'hamilton';
-    expect(searchRequest(q, { view: 'folder', id: 'f1' }, { widened: false }, null)).toEqual({
+    expect(searchRequest(q, { view: 'folder', id: 'f1' }, null)).toEqual({
       q,
       view: 'folder',
       id: 'f1',
     });
-    expect(searchRequest(q, { view: 'folder', id: 'f1' }, { widened: true }, null)).toEqual({
+    expect(searchRequest(q, { view: 'feed', id: 's1' }, 'formula-1')).toEqual({
       q,
-      view: 'all',
+      view: 'feed',
+      id: 's1',
     });
-    expect(searchRequest(q, { view: 'all', id: null }, { widened: false }, 'formula-1')).toEqual({
+    expect(searchRequest(q, { view: 'all', id: null }, 'formula-1')).toEqual({
       q,
       view: 'all',
       topic: 'formula-1',
     });
-    expect(searchRequest(q, { view: 'all', id: null }, { widened: true }, 'formula-1')).toEqual({
-      q,
-      view: 'all',
-    });
+    expect(searchRequest(q, { view: 'all', id: null }, null)).toEqual({ q, view: 'all' });
   });
 
   it('a query needs 2 characters after normalising', () => {

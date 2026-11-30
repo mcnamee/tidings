@@ -1,6 +1,6 @@
 # Tidings Backlog
 
-Owner: product-manager. Last updated 2026-11-30 (TID-080 built; TID-080 and TID-081 search added, ADR 0022; TID-041 folded in). Earlier: 2026-11-17 (TID-053 email sign-in added, ADR 0016; MVP feature stories accepted, ADR 0015; reorganised into releases: MVP, R2, R3, ADR 0014).
+Owner: product-manager. Last updated 2026-12-01 (TID-082 added and built: search scope strip and widening removed; earlier 2026-11-30: TID-080 built; TID-080 and TID-081 search added, ADR 0022; TID-041 folded in). Earlier: 2026-11-17 (TID-053 email sign-in added, ADR 0016; MVP feature stories accepted, ADR 0015; reorganised into releases: MVP, R2, R3, ADR 0014).
 
 - **Releases (ADR 0014):** MVP gets the owner reading their feeds on their phone as soon as possible; R2 and R3 follow over the next couple of weeks. Old "M1" stories are split across MVP, R2 and R3; M2 and M3 are unchanged.
 - Stories are in priority order within each release. Build top to bottom unless dependencies allow parallel work.
@@ -58,6 +58,7 @@ Owner: product-manager. Last updated 2026-11-30 (TID-080 built; TID-080 and TID-
 | TID-078 | Topic chips on All articles, and the Topics setting to choose and order them (ADR 0021) | R3 | Done (accepted 2026-11-28 after QA and UX round 3; DEF-112, M1 and M2 fixed) | TID-077, TID-074 |
 | TID-079 | Hide articles by topic or keyword, per feed or folder | Later | Later (deferred by the owner 2026-11-26; not scheduled) | TID-078 |
 | TID-080 | Search within the current list (All, folder or feed): FTS5 keyword Matches, migration 0014, `POST /api/search`, search UI (owner request 2026-11-30, ADR 0022; folds in TID-041) | R4 | Deployed 2026-11-30 (migration 0014 backfilled 5,067 entries, index matches every held entry; AC13 production cost check after a day of use) | TID-021, TID-078, TID-068 |
+| TID-082 | Search: remove the scope strip and widening, stack the search layer under an open article (owner request 2026-12-01) | R4 | Built (2026-12-01, branch `tid-082-search-scope-strip`, SE) | TID-080 |
 | TID-081 | Related results by meaning in search (embeddings, ADR 0022 §7) | R4 | Ready after TID-080 | TID-080, TID-067 |
 | TID-023 | Persisted client cache and installable PWA shell | R3 | Ready | TID-018, 019 |
 | TID-036 | SSRF guard hardening (TID-010 follow-up) | R3 | Done (deployed 2026-11-28) | TID-010 |
@@ -1401,6 +1402,32 @@ The owner asked for search on 2026-11-30, scoped to the list they're in: "I migh
 - **Results:** sorting by date, paging past 50, and filtering results by read state.
 - **Elsewhere:** saved searches and search from the drawer.
 - **Server-side history:** search history on the server.
+
+### TID-082: Search: remove the scope strip and widening
+
+- **Agents:** SE, QA, UX (copy and doc updates in `docs/ux/screens/search.md`), PM
+- **Depends on:** TID-080 (live in production)
+- **Release:** R4
+- **Status:** Built (2026-12-01, branch `tid-082-search-scope-strip`, SE). Owner decision 2026-12-01; no ADR (no stack, free-tier or API change).
+
+**User story:** As the owner, I want search to stay out of my way when I open a result, so that an article never shows a "Searching Tech | Search all articles" strip over its body, and I'll browse to All articles when I want to search everything.
+
+**Owner's words (2026-12-01, with a screenshot from the installed iPhone app showing the strip over the article body, just under the article's header):** "I don't need the 'searching tech' or link to all. I'll just browse to all articles if I need it."
+
+**Cause of the overlap:** the search header was `z-[31]`, the same level as the article layer's header and above the article body (`z-30`), so everything in the search header below the field showed through over the article.
+
+**Acceptance criteria:**
+1. **No scope strip.** The search header is Back and the field only. There is no "Searching ..." line.
+2. **No widening.** No "Search all articles" or "Search Formula 1 only" button anywhere (header, end of results, no-results state), no "Not here? Try all your articles." line, no "Searching all articles" announcement. Search covers the list it was opened from, and the topic chip when opened from All articles. The no-results body is "Try fewer or different words." with no button.
+3. **URL.** The SPA no longer writes `scope=all`. A stale `?scope=all` in an old link or bookmark is ignored: the request is for the list in the path and the layer looks the same as without it. The API (`POST /api/search`) is unchanged.
+4. **Layering.** The search layer sits below an article opened from it. Search header `z-[29]`, results `z-[28]`; article scrim and body `z-30`, article header and bar `z-[31]`; the shell `z-20`; toasts `z-40`. At 375 px, light and dark, with an article open from a folder search, no element of the search layer is the topmost element anywhere on screen, and just below the article's header and in the body the topmost element belongs to the article layer.
+5. **Round trip.** Back from that article returns to the results with the query in the field and the scroll position unchanged, and the results are on top again.
+6. **Behaviour kept.** Header drop and lift, the article's close slide-out and edge swipe back, the offline banner, toasts, Recent searches, focus handling and history behaviour (TID-070) are unchanged.
+7. **Docs.** `docs/ux/screens/search.md`, `docs/ux/FLOWS.md` 2.10, `docs/ux/DESIGN_SYSTEM.md` 13.3 and 13.5 and spec §8.9 and the routes table no longer describe the strip or `scope=all` from the SPA.
+
+**Out of scope:** any change to the API or to `view: "all"` handling; a way to switch scope from inside search; ADR 0022's wording (it still mentions the SPA's `scope=all`; the PM may want to annotate it).
+
+**Tests:** unit (`lib/search.test.ts`, `SearchLayer.test.tsx`: no strip, no widen controls, stale `scope=all` ignored) and e2e (`e2e/specs/tid-080-search.spec.ts`: the owner scenario without widening, the 375 px regression for AC4 and AC5 in light and dark).
 
 ### TID-081: Related results by meaning in search
 
