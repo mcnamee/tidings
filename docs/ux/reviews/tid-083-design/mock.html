@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>TID-083 article hero mock</title>
+<!--
+  Static mock-up for docs/ux/screens/article-hero.md. Real tokens from DESIGN_SYSTEM.md section 2.2, and the
+  same component CSS the spec asks for (the `.hero*` rules below are the spec's reference CSS, with
+  `--safe-top`, `--safe-bot` and `--dvh` standing in for env(safe-area-inset-*) and 1dvh on a 375 x 812 phone).
+  Rendered by capture.cjs. The photos are generated stand-ins (img/*.jpg), not real feed images.
+-->
+<style>
+:root,[data-theme='light']{--c-bg:#f6f5f1;--c-surface:#fff;--c-sunken:#ecebe5;--c-border:#dad7cf;--c-border-strong:#858077;--c-text:#1d1c1a;--c-text-muted:#5b574f;--c-accent:#2750c4;--c-accent-fg:#fff;--c-accent-subtle:#e4eafa;--c-on-accent-subtle:#1b3a99;--c-focus:#1a47c0;--c-glass:rgb(246 245 241 / .75);--c-scrim:rgb(20 19 17 / .45);--img-filter:none;--hero-img-filter:none}
+[data-theme='dark']{--c-bg:#131417;--c-surface:#1b1c20;--c-sunken:#0f1012;--c-border:#2e3036;--c-border-strong:#7c7f88;--c-text:#dddcd7;--c-text-muted:#a3a29c;--c-accent:#8eaeff;--c-accent-fg:#0d1630;--c-accent-subtle:#1f2a4a;--c-on-accent-subtle:#c3d3ff;--c-focus:#9db8ff;--c-glass:rgb(19 20 23 / .75);--c-scrim:rgb(0 0 0 / .6);--img-filter:brightness(.9);--hero-img-filter:brightness(.8)}
+*{box-sizing:border-box}
+html{color-scheme:light dark}
+body{margin:0;background:#8a8a8a;font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--c-text);width:max-content}
+.sheet{display:flex;gap:24px;padding:24px;align-items:flex-start}
+.col{display:flex;flex-direction:column;gap:8px}
+.lbl{font:12px/16px ui-monospace,Menlo,monospace;color:#fff;width:375px;min-height:32px}
+
+/* ---- phone: 375 x 812 ---- */
+.phone{--rem:16px;--safe-top:47px;--safe-bot:34px;--dvh:8.12px;--header-h:calc(var(--safe-top) + 3.5 * var(--rem));--bar-h:calc(3.5 * var(--rem) + var(--safe-bot));
+  width:375px;height:812px;position:relative;overflow:hidden;background:var(--c-bg);font-size:var(--rem)}
+.phone.z2{--rem:32px}
+.status{position:absolute;z-index:60;inset:0 0 auto 0;height:var(--safe-top);display:flex;align-items:flex-end;justify-content:space-between;padding:0 28px 8px 34px;font:600 15px/1 ui-sans-serif,system-ui;color:var(--c-text);pointer-events:none}
+.status svg{height:12px;fill:currentColor}
+.scroll{position:absolute;inset:0;overflow:hidden}
+.phone[data-hero='none'] .scroll{padding-top:var(--header-h);padding-bottom:var(--bar-h)}
+.phone:not([data-hero='none']) .scroll{padding-bottom:var(--bar-h)}
+
+/* ---- the spec's reference CSS (article hero) ---- */
+.hero{position:relative;height:calc(var(--safe-top) + clamp(160px, 34 * var(--dvh), 340px));min-height:calc(var(--header-h) + 3 * var(--rem));overflow:hidden;background:var(--c-sunken)}
+@media (prefers-reduced-motion:no-preference){.hero{position:sticky;top:0}}
+.hero-img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 30%;filter:var(--hero-img-filter);pointer-events:none;user-select:none;-webkit-touch-callout:none}
+.hero::after{content:'';position:absolute;inset:0 0 auto 0;height:calc(var(--safe-top) + 4 * var(--rem));background:linear-gradient(to bottom,var(--c-glass) var(--safe-top),transparent);pointer-events:none}
+.hero[data-state='pending'] .hero-img{display:none}
+.hero[data-state='pending']{animation:sk 1.4s ease-in-out infinite}
+@keyframes sk{50%{opacity:.5}}
+.card{position:relative;z-index:1;background:var(--c-bg)}
+.card[data-hero='shown']{margin-top:calc(-1.75 * var(--rem));border-top-left-radius:calc(1.75 * var(--rem));border-top-right-radius:calc(1.75 * var(--rem));border-top:1px solid var(--c-border)}
+.sentinel{position:absolute;inset:0 0 auto 0;height:1px;pointer-events:none}
+
+/* header: glass layer + buttons (hero variant) */
+.hh{position:absolute;z-index:31;inset:0 0 auto 0;padding:var(--safe-top) 16px 0}
+.hh .glass{position:absolute;inset:0;border-bottom:1px solid var(--c-border);background-color:transparent;background-image:linear-gradient(to bottom,var(--c-bg) 0%,var(--c-bg) 10%,var(--c-glass) 100%);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);transition:opacity .2s cubic-bezier(.2,0,0,1)}
+.hh[data-hero='expanded'] .glass{opacity:0}
+.hh .row{position:relative;display:flex;align-items:center;gap:8px;min-height:calc(3.5 * var(--rem));padding:8px 0}
+.btn{width:calc(2.75 * var(--rem));height:calc(2.75 * var(--rem));flex:none;display:grid;place-items:center;border-radius:999px;color:var(--c-text);border:1px solid transparent;transition:transform .2s cubic-bezier(.2,0,0,1),background-color .2s,border-color .2s}
+.btn.back{margin-left:-8px}
+.btn svg{width:calc(1.5 * var(--rem));height:calc(1.5 * var(--rem));stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.hh[data-hero='expanded'] .btn{background-color:var(--c-glass);border-color:var(--c-border);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6)}
+.hh[data-hero='expanded'] .btn.back{transform:translateX(8px)}
+.ttl{flex:1;min-width:0;font-size:calc(1.125 * var(--rem));line-height:1.55;font-weight:600;transition:opacity .2s}
+.hh[data-hero='expanded'] .ttl{opacity:0}
+
+/* ---- the card's content ---- */
+.in{padding:calc(1.5 * var(--rem)) 16px calc(2 * var(--rem))}
+.plain .in{padding-top:var(--rem)}
+.kicker{margin:0;font-size:calc(.75 * var(--rem));line-height:calc(1 * var(--rem));font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--c-accent);overflow-wrap:anywhere}
+h2.t{margin:calc(.5 * var(--rem)) 0 0;font-size:calc(1.75 * var(--rem));line-height:1.2;font-weight:700;overflow-wrap:anywhere}
+.date{margin:calc(.75 * var(--rem)) 0 0;font-size:calc(.875 * var(--rem));line-height:1.43;color:var(--c-text-muted)}
+.by{margin:calc(.125 * var(--rem)) 0 0;font-size:calc(.875 * var(--rem));line-height:1.43;font-weight:500}
+ul.tags{list-style:none;margin:calc(.75 * var(--rem)) 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+ul.tags li{border:1px solid var(--c-border);border-radius:999px;padding:2px 8px;font-size:calc(.75 * var(--rem));line-height:1.33;color:var(--c-text-muted)}
+.prose{margin-top:calc(1.5 * var(--rem));font-size:calc(1.125 * var(--rem));line-height:1.65;overflow-wrap:anywhere}
+.prose>*+*{margin-top:1em}
+.prose p{margin-bottom:0}
+.prose img{display:block;max-width:100%;height:auto;border-radius:10px;filter:var(--img-filter)}
+.prose h3{font-size:1.375em;line-height:1.25;margin-top:1.75em}
+.skl{height:calc(1 * var(--rem));border-radius:6px;background:var(--c-sunken);margin-top:calc(.75 * var(--rem));animation:sk 1.4s ease-in-out infinite}
+
+/* ---- bottom bar (unchanged) ---- */
+.bar{position:absolute;z-index:31;inset:auto 0 0 0;background:var(--c-surface);border-top:1px solid var(--c-border);padding:0 16px var(--safe-bot);display:flex;align-items:center;min-height:calc(3.5 * var(--rem) + var(--safe-bot))}
+.bar>*{min-height:calc(2.75 * var(--rem));display:flex;align-items:center;justify-content:center;font-size:var(--rem);font-weight:500}
+.bar .st{width:56px;flex:none}.bar .st svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.bar .mid{flex:1}
+.home{position:absolute;z-index:60;bottom:8px;left:50%;margin-left:-67px;width:134px;height:5px;border-radius:3px;background:var(--c-text);opacity:.9}
+
+/* ---- desktop 1280 x 800 ---- */
+.desk{--rem:16px;width:1280px;height:800px;position:relative;overflow:hidden;background:var(--c-bg);display:flex;font-size:16px}
+.side{width:288px;flex:none;border-right:1px solid var(--c-border);padding:16px;font-size:16px;line-height:24px}
+.side b{display:block;margin:4px 0 20px;font-size:18px}
+.side div{padding:10px 12px;border-radius:10px;color:var(--c-text-muted)}
+.side div.cur{background:var(--c-accent-subtle);color:var(--c-on-accent-subtle);font-weight:500}
+.dmain{position:relative;flex:1;overflow:hidden}
+.dh{position:absolute;z-index:31;inset:0 0 auto 0;height:56px;padding:0 16px;border-bottom:1px solid var(--c-border);background-image:linear-gradient(to bottom,var(--c-bg) 0%,var(--c-bg) 10%,var(--c-glass) 100%);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
+.dh .row{max-width:672px;margin:0 auto;height:56px;display:flex;align-items:center;gap:8px}
+.dscroll{position:absolute;inset:56px 0 56px 0;overflow:hidden;padding:16px}
+.dcol{max-width:672px;margin:0 auto}
+.dhero{display:block;width:100%;aspect-ratio:2 / 1;object-fit:cover;object-position:50% 30%;border-radius:1rem;background:var(--c-sunken);filter:var(--hero-img-filter)}
+.dcol .kicker{margin-top:24px}
+.dcol h2.t{font-size:36px;line-height:40px}
+.dbar{position:absolute;z-index:31;inset:auto 0 0 0;height:56px;background:var(--c-surface);border-top:1px solid var(--c-border)}
+.dbar .row{max-width:672px;margin:0 auto;height:55px;display:flex;align-items:center}
+.dbar .row>*{flex:1;text-align:center;font-weight:500}
+</style>
+</head>
+<body>
+<script>
+const IC = {
+  back: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+  ext: '<path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  prev: '<path d="M15 18l-6-6 6-6"/>',
+  next: '<path d="M9 18l6-6-6-6"/>',
+};
+const svg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
+const STATUS = `<div class="status"><span>9:41</span><span style="display:flex;gap:6px;align-items:center">
+<svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+<svg viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="16" height="8" rx="2"/><rect x="24" y="4" width="2" height="4" rx="1" opacity=".5"/></svg></span></div>`;
+const P = [
+  'With the number of self-employed people expected to climb, more organisations are starting to embrace remote work as the default, and the habits that grew up around it are hardening into policy.',
+  'The shift has been gradual. Teams that once needed a shared office now coordinate across a dozen time zones, and the tools have caught up with the way people actually work.',
+  'Managers report that output is steady, though the cost of onboarding new staff has risen. Several firms say they now pay for a yearly in-person week instead of a lease.',
+  'Expect more asynchronous work and fewer standing meetings. The open question is what happens to the junior roles that used to be learned by sitting next to someone.',
+  'Not everyone is convinced. Some argue the savings are overstated once travel, equipment and the new tooling are counted, and that creative work still benefits from a room.',
+];
+const prose = (n = 5, extra = '') => `<div class="prose" data-testid="article-content">${P.slice(0, n).map((p, i) => `<p>${p}</p>${i === 1 ? extra : ''}`).join('')}</div>`;
+const IMG = (k) => `img/${k}.jpg`;
+
+function phone(o) {
+  const hero = o.image && !o.noHero;
+  const mode = hero ? (o.collapsed ? 'collapsed' : 'expanded') : 'none';
+  const by = o.author ? `<p class="by">By ${o.author}</p>` : '';
+  const tags = o.topics?.length ? `<ul class="tags" aria-label="Topics">${o.topics.map((t) => `<li>${t}</li>`).join('')}</ul>` : '';
+  const heroEl = hero
+    ? `<div class="hero" data-state="${o.pending ? 'pending' : 'shown'}" aria-hidden="true"><img class="hero-img" alt="" src="${IMG(o.image)}"></div>`
+    : '';
+  const body = o.pending ? `<div class="skl" style="width:83%"></div><div class="skl"></div><div class="skl" style="width:92%"></div><div class="skl" style="width:66%"></div>` : prose(o.paras ?? 5, o.extra ?? '');
+  const card = `<div class="card ${hero ? '' : 'plain'}" data-hero="${hero ? 'shown' : 'none'}"><span class="sentinel"></span><div class="in">
+    <p class="kicker">${o.feed}</p>
+    <h2 class="t">${o.title}</h2>
+    <p class="date"><time>${o.date ?? 'Dec 3, 2026, 10:40 AM'}</time></p>${by}${tags}
+    <div style="margin-top:calc(1.5*var(--rem))">${body}</div></div></div>`;
+  return `<div class="col"><div class="phone ${o.z2 ? 'z2' : ''}" data-hero="${mode}" data-scroll="${o.scroll ?? 0}">
+    ${STATUS}
+    <div class="scroll"><article>${heroEl}${card}</article></div>
+    <header class="hh" data-hero="${mode}"><div class="glass"></div><div class="row">
+      <span class="btn back">${svg('back')}</span><h1 class="ttl">All articles</h1>${o.noUrl ? '' : `<span class="btn">${svg('ext')}</span>`}</div></header>
+    <div class="bar"><span class="st">${svg('prev')}</span><span class="mid">Mark as unread</span><span class="st">${svg('next')}</span></div>
+    <div class="home"></div></div><div class="lbl">${o.label}</div></div>`;
+}
+
+const SHEETS = {
+  1: [
+    { image: 'sunset', feed: 'The Long Read', title: 'Why the freelance life may get easier', author: 'Ted Milano', topics: ['AI', 'Formula 1'], label: 'A. With image, top of article' },
+    { image: 'bright', feed: 'The Guardian: Formula 1 | Grand Prix Weekend Dispatch', title: 'Verstappen and Hamilton clash again as stewards review a late collision that decided the championship at Yas Marina', author: 'Giles Richards and Jonathan Liew, with additional reporting from Abu Dhabi', topics: ['Formula 1', 'UK politics', 'AI'], date: 'Dec 3, 2026, 10:40 AM', label: 'B. Long title, long feed name, long author, high-key photo (worst case)' },
+    { feed: 'Daring Fireball', title: 'A short one', topics: ['AI'], label: 'C. No image, small image or failed load: no hero, same text structure' },
+    { image: 'sunset', feed: 'The Long Read', title: 'Why the freelance life may get easier', author: 'Ted Milano', topics: ['AI', 'Formula 1'], scroll: 238, collapsed: true, paras: 5, label: 'D. After scroll: the card has reached the header, glass fades in' },
+  ],
+  2: [
+    { image: 'night', feed: 'Ars Technica', title: 'The quiet comeback of the compact camera', author: 'Samira Okafor', topics: ['AI'], label: 'E. Dark photo, top of article' },
+    { image: 'sunset', z2: true, feed: 'The Long Read', title: 'Why the freelance life may get easier', author: 'Ted Milano', topics: ['AI', 'Formula 1'], label: 'F. 200% text size (root font 32 px)' },
+    { image: 'sunset', pending: true, feed: 'The Long Read', title: 'Why the freelance life may get easier', author: 'Ted Milano', topics: ['AI', 'Formula 1'], label: 'G. Image still loading: the box is reserved, text is already readable' },
+  ],
+};
+
+function build(sheet) {
+  document.body.innerHTML = `<div class="sheet">${SHEETS[sheet].map(phone).join('')}</div>`;
+  document.querySelectorAll('.phone').forEach((p) => {
+    const n = Number(p.dataset.scroll);
+    if (n) p.querySelector('.scroll').scrollTop = n;
+  });
+}
+
+function desktop() {
+  const o = { feed: 'The Long Read', title: 'Why the freelance life may get easier' };
+  document.body.innerHTML = `<div class="desk">
+    <nav class="side"><b>Tidings</b><div class="cur">All articles</div><div>Formula 1</div><div>News</div><div>Tech</div></nav>
+    <div class="dmain">
+      <header class="dh"><div class="row"><span class="btn back" style="margin-left:-8px">${svg('back')}</span><h1 class="ttl" style="opacity:1">All articles</h1><span class="btn">${svg('ext')}</span></div></header>
+      <div class="dscroll"><div class="dcol"><img class="dhero" alt="" src="img/sunset.jpg">
+        <p class="kicker">${o.feed}</p><h2 class="t">${o.title}</h2>
+        <p class="date">Dec 3, 2026, 10:40 AM</p><p class="by">By Ted Milano</p>
+        <ul class="tags"><li>AI</li><li>Formula 1</li></ul>
+        <div style="margin-top:24px">${prose(2)}</div></div></div>
+      <div class="dbar"><div class="row"><span>Previous</span><span>Mark as unread</span><span>Next</span></div></div>
+    </div></div>`;
+}
+
+const q = new URLSearchParams(location.search);
+if (q.get('view') === 'desktop') desktop();
+else build(q.get('sheet') || '1');
+</script>
+</body>
+</html>
