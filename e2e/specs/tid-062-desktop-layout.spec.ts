@@ -29,6 +29,7 @@ const ITEMS = Array.from({ length: 18 }, (_, i) => ({
   author: null,
   url: `https://example.com/${i}`,
   summary: SUMMARIES[i % SUMMARIES.length],
+  topics: [],
   imageUrl: i % 5 === 3 ? null : svg(i * 31),
   publishedAt: new Date(NOW - (i + 1) * 3_600_000).toISOString(),
   isRead: i === 5,
