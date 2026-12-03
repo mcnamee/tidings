@@ -18,6 +18,7 @@ import { OfflineBanner } from '../shell/OfflineBanner';
 import { LayerContext, ShellSlotsContext, useChromeInsets } from '../shell/slots';
 import { findRoute } from '../routes/table';
 import { useRouteTitle } from '../shell/useRouteTitle';
+import { HeroContext, type HeroSlot } from './heroContext';
 
 /** How far the list underneath is shifted left when the article is fully on top (parallax). */
 export const UNDERLAY_SHIFT = 0.3;
@@ -82,6 +83,30 @@ export function ArticleLayer({
     [headerActionsEl, bottomBarEl],
   );
 
+  // TID-083: the phone hero (set by the article screen) and whether the card has reached the header.
+  const [heroActive, setHeroActive] = useState(false);
+  const [heroCollapsed, setHeroCollapsed] = useState(false);
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const heroAnchor = useRef<{ el: HTMLElement; top: number } | null>(null);
+  const hero = useMemo<HeroSlot>(
+    () => ({
+      setActive: setHeroActive,
+      setCollapsed: setHeroCollapsed,
+      headerHeight,
+      anchor: heroAnchor,
+    }),
+    [headerHeight],
+  );
+  // When the hero collapses after the reader has scrolled, the content moves up by its height: move
+  // the page the same amount so the text under the reader's eyes stays put.
+  useLayoutEffect(() => {
+    const a = heroAnchor.current;
+    if (heroActive || !a) return;
+    heroAnchor.current = null;
+    const moved = a.el.getBoundingClientRect().top - a.top;
+    if (moved !== 0 && window.scrollY > 0) window.scrollBy(0, moved);
+  }, [heroActive]);
+
   const heading = useRef<HTMLHeadingElement>(null);
   const timers = useRef<number[]>([]);
   // A slide in either direction is under way: the Back button must not start another.
@@ -114,6 +139,14 @@ export function ArticleLayer({
   const layerRef = useRef<HTMLDivElement>(null);
   const scrimRef = useRef<HTMLDivElement>(null);
   useChromeInsets(layerRef, headerFrame, bottomBarEl, true);
+  useLayoutEffect(() => {
+    if (!headerFrame) return;
+    const publish = () => setHeaderHeight(headerFrame.offsetHeight);
+    publish();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish);
+    observer?.observe(headerFrame);
+    return () => observer?.disconnect();
+  }, [headerFrame]);
   const width = () => window.innerWidth;
   /** The content, the header frame and the bar frame move as one (see above). */
   const parts = () => [layerRef.current, headerRef.current, barRef.current];
@@ -269,67 +302,77 @@ export function ArticleLayer({
   });
 
   if (!root) return null;
+  const phoneHero = heroActive && !isDesktop;
   return createPortal(
     <ShellSlotsContext.Provider value={slots}>
-      <div
-        ref={scrimRef}
-        aria-hidden="true"
-        data-testid="article-scrim"
-        className={`pointer-events-none fixed inset-0 z-30 bg-scrim opacity-0 ${left}`}
-      />
-      <div
-        ref={setHeaderFrame}
-        className={`fixed inset-x-0 top-0 z-[31] flex-none touch-pan-y ${left}`}
-      >
-        <header className="glass-bar border-b border-line pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)]">
-          <div className="flex min-h-14 items-center gap-2 py-2 lg:mx-auto lg:max-w-2xl">
-            <button
-              type="button"
-              aria-label="Back"
-              onClick={goBack}
-              className="-ml-2 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-fg active:bg-sunken"
-            >
-              <ArrowLeft aria-hidden="true" className="size-6" />
-            </button>
-            <h1
-              ref={heading}
-              tabIndex={-1}
-              {...(title.heading === null ? { 'aria-busy': true, 'aria-label': 'Loading' } : {})}
-              className="min-w-0 flex-1 line-clamp-2 break-words text-lg font-semibold text-fg"
-            >
-              {title.heading ?? (
-                <span
-                  aria-hidden="true"
-                  className="block h-6 w-32 animate-skeleton rounded-md bg-sunken"
-                />
-              )}
-            </h1>
-            <div ref={setHeaderActionsEl} className="flex items-center gap-2" />
-          </div>
-        </header>
-        <OfflineBanner />
-      </div>
-      <div
-        ref={layerRef}
-        data-testid="article-layer"
-        className={`relative z-30 min-h-dvh touch-pan-y bg-canvas max-lg:pb-[var(--bar-h,0px)] max-lg:pt-[var(--header-h,4rem)] lg:fixed lg:inset-x-0 lg:bottom-[var(--bar-h,0px)] lg:top-[var(--header-h,4rem)] lg:flex lg:min-h-0 lg:flex-col ${left}`}
-      >
-        <main
-          key={contentKey}
-          ref={main}
-          id="main"
-          tabIndex={-1}
-          data-testid="article-scroll"
-          className="py-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain"
+      <HeroContext.Provider value={hero}>
+        <div
+          ref={scrimRef}
+          aria-hidden="true"
+          data-testid="article-scrim"
+          className={`pointer-events-none fixed inset-0 z-30 bg-scrim opacity-0 ${left}`}
+        />
+        <div
+          ref={setHeaderFrame}
+          data-hero={phoneHero ? (heroCollapsed ? 'collapsed' : 'expanded') : undefined}
+          className={`fixed inset-x-0 top-0 z-[31] flex-none touch-pan-y ${left}`}
         >
-          <div className="mx-auto max-w-2xl">{children}</div>
-        </main>
-      </div>
-      <div
-        id="bottom-bar"
-        ref={setBar}
-        className={`fixed inset-x-0 bottom-0 z-[31] flex-none border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] empty:hidden ${left}`}
-      />
+          <header className="relative pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)]">
+            {/* The glass is its own layer so the hero can fade it without fading the buttons. */}
+            <div
+              aria-hidden="true"
+              className="hero-glass glass-bar absolute inset-0 border-b border-line"
+            />
+            <div className="relative flex min-h-14 items-center gap-2 py-2 lg:mx-auto lg:max-w-2xl">
+              <button
+                type="button"
+                aria-label="Back"
+                onClick={goBack}
+                className={`-ml-2 inline-flex size-11 shrink-0 items-center justify-center text-fg active:bg-sunken ${phoneHero ? 'hero-btn hero-back' : 'rounded-md'}`}
+              >
+                <ArrowLeft aria-hidden="true" className="size-6" />
+              </button>
+              <h1
+                ref={heading}
+                tabIndex={-1}
+                {...(title.heading === null ? { 'aria-busy': true, 'aria-label': 'Loading' } : {})}
+                className="hero-title min-w-0 flex-1 line-clamp-2 break-words text-lg font-semibold text-fg"
+              >
+                {title.heading ?? (
+                  <span
+                    aria-hidden="true"
+                    className="block h-6 w-32 animate-skeleton rounded-md bg-sunken"
+                  />
+                )}
+              </h1>
+              <div ref={setHeaderActionsEl} className="flex items-center gap-2" />
+            </div>
+          </header>
+          <OfflineBanner />
+        </div>
+        <div
+          ref={layerRef}
+          data-testid="article-layer"
+          className={`relative z-30 min-h-dvh touch-pan-y bg-canvas max-lg:pb-[var(--bar-h,0px)] ${phoneHero ? '' : 'max-lg:pt-[var(--header-h,4rem)]'} lg:fixed lg:inset-x-0 lg:bottom-[var(--bar-h,0px)] lg:top-[var(--header-h,4rem)] lg:flex lg:min-h-0 lg:flex-col ${left}`}
+        >
+          <main
+            key={contentKey}
+            ref={main}
+            id="main"
+            tabIndex={-1}
+            data-testid="article-scroll"
+            className={`lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain ${phoneHero ? '' : 'py-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]'}`}
+          >
+            {/* With the hero the screen is full-bleed: the card carries the gutters and the width. */}
+            <div className={phoneHero ? '' : 'mx-auto max-w-2xl'}>{children}</div>
+          </main>
+        </div>
+        <div
+          id="bottom-bar"
+          ref={setBar}
+          className={`fixed inset-x-0 bottom-0 z-[31] flex-none border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] empty:hidden ${left}`}
+        />
+      </HeroContext.Provider>
     </ShellSlotsContext.Provider>,
     root,
   );

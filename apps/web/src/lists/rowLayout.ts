@@ -14,6 +14,17 @@ export const rememberSmall = (url: string): void => {
   smallImages.add(url);
 };
 
+/**
+ * TID-083: image URLs that failed to load, or that the article hero found unusable (one it would
+ * have to stretch), so a reopened article decides "no hero" before first paint.
+ */
+const brokenImages = new Set<string>();
+export const isKnownBroken = (url: string | null): boolean => url !== null && brokenImages.has(url);
+export const rememberBroken = (url: string): void => {
+  if (brokenImages.size > 500) brokenImages.clear();
+  brokenImages.add(url);
+};
+
 /** Roughly 1 in 5 image entries are hero rows. */
 const HERO_ONE_IN = 5;
 

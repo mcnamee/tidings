@@ -6,6 +6,7 @@
  * sends no referrer, and an iframe becomes a link ("Open embedded content").
  */
 import DOMPurify from 'dompurify';
+import { markHeroDuplicate } from './hero';
 
 const ALLOWED_TAGS = [
   ...'p br a strong em b i u s blockquote q cite code pre kbd ul ol li dl dt dd h1 h2 h3 h4 h5 h6 hr img picture source figure figcaption table thead tbody tfoot tr th td caption sup sub small abbr time mark del ins details summary video audio'.split(
@@ -127,8 +128,16 @@ function replaceIframes(root: ParentNode, baseUrl: URL | null): void {
   }
 }
 
-/** Returns HTML that is safe to insert. `entryUrl` resolves relative links and images. */
-export function sanitizeArticleHtml(html: string, entryUrl: string | null): string {
+/**
+ * Returns HTML that is safe to insert. `entryUrl` resolves relative links and images. With
+ * `heroUrl` (TID-083), the first image is marked `data-hero-dup` when it is the hero's picture; the
+ * mark is added to the sanitiser's own output, which is serialised once, as before.
+ */
+export function sanitizeArticleHtml(
+  html: string,
+  entryUrl: string | null,
+  heroUrl: string | null = null,
+): string {
   installHooks();
   const base = parseBase(entryUrl);
   // Parsed in an inert document (no scripts run, no images load), then handed to DOMPurify as a
@@ -139,7 +148,7 @@ export function sanitizeArticleHtml(html: string, entryUrl: string | null): stri
   // A wrapper, because DOMPurify would try to remove <body> itself (it is not on the allowlist).
   const box = doc.createElement('div');
   box.append(...Array.from(doc.body.childNodes));
-  return DOMPurify.sanitize(box, {
+  const config = {
     ALLOWED_TAGS,
     ALLOWED_ATTR,
     FORBID_TAGS,
@@ -147,6 +156,12 @@ export function sanitizeArticleHtml(html: string, entryUrl: string | null): stri
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,
     ALLOWED_URI_REGEXP: /^(?:https?|mailto):/i,
-    RETURN_TRUSTED_TYPE: false,
-  });
+    RETURN_TRUSTED_TYPE: false as const,
+  };
+  if (!heroUrl) return DOMPurify.sanitize(box, config);
+  const fragment = DOMPurify.sanitize(box, { ...config, RETURN_DOM_FRAGMENT: true });
+  markHeroDuplicate(fragment, heroUrl, entryUrl);
+  const out = doc.createElement('div');
+  out.append(fragment);
+  return out.innerHTML;
 }

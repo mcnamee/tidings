@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   useLocation,
   useNavigate,
@@ -11,6 +11,9 @@ import { ChevronLeft, ChevronRight, ExternalLink, Loader2 } from 'lucide-react';
 import type { Entry, EntryListState, EntrySummary } from '@tidings/shared';
 import { ApiRequestError } from '../api';
 import { isUserOpen, stepState } from '../lib/articleNav';
+import { DESKTOP_QUERY, useMediaQuery } from '../lib/hooks';
+import { heroLayout } from '../lib/hero';
+import { isKnownBroken, isKnownSmall } from '../lists/rowLayout';
 import { clickThrough, sendEngagement } from '../lib/engagement';
 import { useEntries, useEntry } from '../lib/queries';
 import {
@@ -30,7 +33,9 @@ import { topicChipsPref, topicFromParams, topicName, useTopics } from '../lib/to
 import { toast } from '../lib/toast';
 import { BottomBar, HeaderActions } from '../shell/slots';
 import { ArticleContent } from './ArticleContent';
+import { ArticleHero, type HeroState } from './ArticleHero';
 import { ArticleLayer } from './ArticleLayer';
+import { HeroContext } from './heroContext';
 
 const BAR_BUTTON =
   'inline-flex min-h-11 items-center justify-center gap-1 rounded-md px-2 text-base font-medium text-fg active:bg-sunken disabled:text-fg-muted';
@@ -38,6 +43,11 @@ const BAR_BUTTON =
 // rem grows with it), so the three actions fit on one row. The words stay as the accessible name.
 const BAR_STEP = `${BAR_BUTTON} min-w-14 flex-none min-[26rem]:flex-1`;
 const BAR_STEP_LABEL = 'max-[26rem]:sr-only';
+
+/** A phone held sideways is too short for a hero: a strip across the screen is a banner, not a photo. */
+const SHORT_LANDSCAPE = '(orientation: landscape) and (max-height: 32rem)';
+const GUTTERS =
+  'pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]';
 
 const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -208,6 +218,68 @@ function ArticleScreen({
   const entry = detail.data;
   const loaded = !!entry && !detail.isPlaceholderData;
 
+  // TID-083: the hero. Decided from the entry's image URL (known from the list's summary on the
+  // first render), then refined once the image loads (ArticleHero).
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  const shortLandscape = useMediaQuery(SHORT_LANDSCAPE);
+  const heroSlot = useContext(HeroContext);
+  const imageUrl = entry?.imageUrl ?? null;
+  const [heroState, setHeroState] = useState<HeroState>('pending');
+  const layoutInput = { imageUrl, isDesktop, shortLandscape };
+  const planned = heroLayout({
+    ...layoutInput,
+    knownSmall: isKnownSmall(imageUrl),
+    knownBroken: isKnownBroken(imageUrl),
+  });
+  const layout = heroState === 'collapsed' ? 'none' : planned;
+  const phone = layout === 'phone';
+  // The body marks its first image when it is the hero's picture; stable once the hero collapses,
+  // so the picture comes back by CSS alone, with no new HTML.
+  const dupOf =
+    heroLayout({ ...layoutInput, knownSmall: false, knownBroken: false }) === 'none'
+      ? null
+      : imageUrl;
+  const card = useRef<HTMLDivElement>(null);
+  const sentinel = useRef<HTMLDivElement>(null);
+  const setActive = heroSlot?.setActive;
+  const setCollapsed = heroSlot?.setCollapsed;
+  const headerHeight = heroSlot?.headerHeight ?? 0;
+  const anchor = heroSlot?.anchor;
+  // Tell the layer before the first paint, so the header and padding are right at once.
+  useLayoutEffect(() => {
+    if (!phone || !setActive || !setCollapsed) return;
+    setActive(true);
+    return () => {
+      setActive(false);
+      setCollapsed(false);
+    };
+  }, [phone, setActive, setCollapsed]);
+  // The header's glass fades in when the card's top edge reaches the header's bottom edge. A 1px
+  // sentinel and an observer, no scroll listener. `top < headerHeight` (not isIntersecting alone:
+  // a sentinel below the fold is not intersecting either).
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!phone || !el || !setCollapsed || headerHeight <= 0) return;
+    if (typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (records) => {
+        const last = records[records.length - 1];
+        if (last) setCollapsed(last.boundingClientRect.top < headerHeight);
+      },
+      { rootMargin: `-${headerHeight}px 0px 0px 0px` },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [phone, headerHeight, setCollapsed]);
+  const collapseHero = () => {
+    // Collapsing moves the text up; the layer scrolls by the difference so a reader who has
+    // already scrolled keeps their place.
+    if (phone && anchor && card.current && window.scrollY > 0) {
+      anchor.current = { el: card.current, top: card.current.getBoundingClientRect().top };
+    }
+    setHeroState('collapsed');
+  };
+
   // A new article starts at the top: the layer gives each one a fresh scroll container.
 
   // FR-RD-8: opening an unread article marks it read, once. "Mark as unread" then sticks.
@@ -251,7 +323,7 @@ function ArticleScreen({
 
   const title = entry.title?.trim() || 'Untitled article';
   return (
-    <article className="mx-auto max-w-[65ch]">
+    <article className={phone ? '' : 'mx-auto max-w-2xl'}>
       {entry.url && (
         <HeaderActions>
           <a
@@ -260,7 +332,7 @@ function ArticleScreen({
             rel="noopener noreferrer"
             aria-label="Open original"
             {...clickThrough(entry.id)}
-            className="inline-flex size-11 items-center justify-center rounded-md text-fg active:bg-sunken"
+            className={`inline-flex size-11 items-center justify-center text-fg active:bg-sunken ${phone ? 'hero-btn' : 'rounded-md'}`}
           >
             <ExternalLink aria-hidden="true" className="size-6" strokeWidth={1.75} />
           </a>
@@ -299,62 +371,89 @@ function ArticleScreen({
         </button>
       </BottomBar>
 
-      {/* Title, feed, author and date are feed text: rendered as text, never as HTML (spec 10.5). */}
-      <h2 className="break-words text-[1.75rem] font-bold leading-tight text-fg md:text-4xl">
-        {entry.url ? (
-          // TID-054: the title opens the original, like the header's Open original button.
-          <a
-            href={entry.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            {...clickThrough(entry.id)}
-            className="rounded-sm text-inherit no-underline hover:text-accent active:text-accent"
-          >
-            {title}
-          </a>
-        ) : (
-          title
-        )}
-      </h2>
-      <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-fg-muted">
-        <span>{entry.feedTitle}</span>
-        {entry.author && (
-          <>
-            <span aria-hidden="true">&middot;</span>
-            <span>{entry.author}</span>
-          </>
-        )}
-        <span aria-hidden="true">&middot;</span>
-        <time dateTime={entry.publishedAt}>{DATE.format(new Date(entry.publishedAt))}</time>
-      </p>
-      {/* Owner request 2026-11-26: the assigned topics as plain tags, not links. */}
-      {entry.topics.length > 0 && (
-        <ul
-          aria-label="Topics"
-          data-testid="article-topics"
-          className="mt-2 flex flex-wrap gap-1.5"
-        >
-          {entry.topics.map((slug) => (
-            <li
-              key={slug}
-              className="rounded-full border border-line px-2 py-0.5 text-xs text-fg-muted"
-            >
-              {topicName(slug, topics.data)}
-            </li>
-          ))}
-        </ul>
+      {phone && heroState !== 'collapsed' && imageUrl && (
+        <ArticleHero
+          url={imageUrl}
+          variant="phone"
+          state={heroState}
+          onShown={() => setHeroState('shown')}
+          onCollapse={collapseHero}
+        />
       )}
-      <div className="mt-6">
-        {!loaded ? (
-          <Skeleton />
-        ) : entry.contentHtml ? (
-          <ArticleContent html={entry.contentHtml} entryUrl={entry.url} />
-        ) : (
-          <p className="text-base text-fg-muted">
-            This article has no content here.
-            {entry.url ? ' Use Open original to read it on the website.' : ''}
-          </p>
+      <div
+        ref={card}
+        data-hero={layout === 'none' ? undefined : heroState}
+        className={phone ? `hero-card pb-8 pt-6 ${GUTTERS}` : undefined}
+      >
+        {phone && (
+          <div ref={sentinel} aria-hidden="true" className="absolute inset-x-0 top-0 h-px" />
         )}
+        <div className={phone ? 'mx-auto max-w-2xl' : undefined}>
+          {layout === 'desktop' && heroState !== 'collapsed' && imageUrl && (
+            <ArticleHero
+              url={imageUrl}
+              variant="desktop"
+              state={heroState}
+              onShown={() => setHeroState('shown')}
+              onCollapse={collapseHero}
+            />
+          )}
+          {/* Title, feed, author and date are feed text: rendered as text, never as HTML (spec 10.5). */}
+          <p className="break-words text-xs font-semibold uppercase tracking-[0.08em] text-accent">
+            {entry.feedTitle}
+          </p>
+          <h2 className="mt-2 max-w-[65ch] break-words text-[1.75rem] font-bold leading-tight text-fg md:text-4xl">
+            {entry.url ? (
+              // TID-054: the title opens the original, like the header's Open original button.
+              <a
+                href={entry.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                {...clickThrough(entry.id)}
+                className="rounded-sm text-inherit no-underline hover:text-accent active:text-accent"
+              >
+                {title}
+              </a>
+            ) : (
+              title
+            )}
+          </h2>
+          <p className="mt-3 text-sm text-fg-muted">
+            <time dateTime={entry.publishedAt}>{DATE.format(new Date(entry.publishedAt))}</time>
+          </p>
+          {entry.author && (
+            <p className="mt-0.5 break-words text-sm font-medium text-fg">By {entry.author}</p>
+          )}
+          {/* Owner request 2026-11-26: the assigned topics as plain tags, not links. */}
+          {entry.topics.length > 0 && (
+            <ul
+              aria-label="Topics"
+              data-testid="article-topics"
+              className="mt-3 flex flex-wrap gap-1.5"
+            >
+              {entry.topics.map((slug) => (
+                <li
+                  key={slug}
+                  className="rounded-full border border-line px-2 py-0.5 text-xs text-fg-muted"
+                >
+                  {topicName(slug, topics.data)}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="mt-6 max-w-[65ch]">
+            {!loaded ? (
+              <Skeleton />
+            ) : entry.contentHtml ? (
+              <ArticleContent html={entry.contentHtml} entryUrl={entry.url} heroUrl={dupOf} />
+            ) : (
+              <p className="text-base text-fg-muted">
+                This article has no content here.
+                {entry.url ? ' Use Open original to read it on the website.' : ''}
+              </p>
+            )}
+          </div>
+        </div>
       </div>
     </article>
   );

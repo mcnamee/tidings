@@ -760,7 +760,7 @@ A list of ranked results (search) is **one column at every width, `max-w-2xl`, w
 
 ---
 
-## 14. Article hero (TID-083, designed, not yet built)
+## 14. Article hero (TID-083, built)
 
 Screen detail is in `screens/article-hero.md`. This section lists only what the system gains. **No new colour tokens.**
 

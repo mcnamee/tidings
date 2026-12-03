@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,7 +10,7 @@ import { resetEngagementForTests } from '../lib/engagement';
 import { SESSION_KEY } from '../lib/session';
 import { toast, toastStore } from '../lib/toast';
 import { installFakeApi, type FakeApi } from '../test-api';
-import { installMatchMedia } from '../test-utils';
+import { installMatchMedia, type FakeMedia } from '../test-utils';
 
 // TID-019: the article view and read state, through the whole app against a fake API. The server
 // side is tested in apps/worker/test/entry-read.test.ts; the sanitiser in lib/sanitize.test.ts.
@@ -142,7 +142,7 @@ describe('AC1: the article', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Title 2' })).toBeInTheDocument();
     const article = screen.getByRole('article');
     expect(within(article).getByText('Daring Fireball')).toBeInTheDocument();
-    expect(within(article).getByText('John Gruber')).toBeInTheDocument();
+    expect(within(article).getByText('By John Gruber')).toBeInTheDocument();
     expect(within(article).getByText(/2026/)).toBeInTheDocument();
     expect(await within(article).findByText('Body of 2')).toBeInTheDocument();
 
@@ -423,7 +423,7 @@ describe('AC11: feed text is text', () => {
         name: 'Vec<T> & <b>x</b><script>alert(1)</script>',
       }),
     ).toBeInTheDocument();
-    expect(within(article).getByText('<img src=x onerror=alert(2)>')).toBeInTheDocument();
+    expect(within(article).getByText('By <img src=x onerror=alert(2)>')).toBeInTheDocument();
     expect(within(article).getByText('<i>Feed</i>')).toBeInTheDocument();
     expect(article.querySelector('script, img, b, i')).toBeNull();
     await within(article).findByText('Safe');
@@ -528,5 +528,158 @@ describe('TID-066: engagement signals', () => {
     await user.click(await screen.findByRole('link', { name: 'Open original' }));
     await waitFor(() => expect(engagement()).toHaveLength(2));
     expect(toastStore.getSnapshot()).toBeNull();
+  });
+});
+
+// TID-083: the hero. jsdom loads no images, so load and error are fired by hand.
+describe('TID-083: article hero', () => {
+  let media: FakeMedia;
+  let n = 0;
+  const imageFor = () => `https://img.example.com/hero-${++n}.jpg`;
+  const header = () => document.querySelector('[data-hero="expanded"], [data-hero="collapsed"]');
+  const open = async (over: Partial<Entry>) => {
+    api.set('GET /api/entries/1', { body: entry(1, over) });
+    renderApp('/all/a/1');
+    await screen.findByRole('article');
+  };
+  const load = (w: number, h: number) => {
+    const img = screen.getByTestId('article-hero-img') as HTMLImageElement;
+    Object.defineProperty(img, 'naturalWidth', { value: w, configurable: true });
+    Object.defineProperty(img, 'naturalHeight', { value: h, configurable: true });
+    fireEvent.load(img);
+  };
+
+  beforeEach(() => {
+    media = installMatchMedia();
+  });
+
+  it('reserves the hero for an entry with an image, and shows it once it loads well', async () => {
+    await open({ imageUrl: imageFor() });
+    const hero = screen.getByTestId('article-hero');
+    expect(hero).toHaveAttribute('data-state', 'pending');
+    expect(screen.getByTestId('article-hero-img')).toHaveAttribute('alt', '');
+    expect(screen.getByTestId('article-hero-img')).toHaveAttribute('referrerpolicy', 'no-referrer');
+    expect(header()).toHaveAttribute('data-hero', 'expanded');
+    expect(document.querySelector('.hero-card')).toHaveAttribute('data-hero', 'pending');
+    load(1200, 630);
+    expect(hero).toHaveAttribute('data-state', 'shown');
+    expect(document.querySelector('.hero-card')).toHaveAttribute('data-hero', 'shown');
+    // The round glass buttons are the header's own Back and Open original.
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('hero-btn');
+    expect(screen.getByRole('link', { name: 'Open original' })).toHaveClass('hero-btn');
+  });
+
+  it('collapses without a trace when the image fails, and remembers it', async () => {
+    const url = imageFor();
+    await open({ imageUrl: url });
+    fireEvent.error(screen.getByTestId('article-hero-img'));
+    expect(screen.queryByTestId('article-hero')).toBeNull();
+    expect(header()).toBeNull();
+    expect(document.querySelector('.hero-card')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Back' })).not.toHaveClass('hero-btn');
+    // Opened again in this session: decided before paint, no hero box at all.
+    cleanup();
+    api.set('GET /api/entries/1', { body: entry(1, { imageUrl: url }) });
+    renderApp('/all/a/1');
+    await screen.findByRole('article');
+    expect(screen.queryByTestId('article-hero')).toBeNull();
+  });
+
+  it('collapses an image under 300 px wide or one that would be stretched', async () => {
+    await open({ imageUrl: imageFor() });
+    load(299, 400);
+    expect(screen.queryByTestId('article-hero')).toBeNull();
+    cleanup();
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(375);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(323);
+    await open({ imageUrl: imageFor() });
+    load(1200, 100);
+    expect(screen.queryByTestId('article-hero')).toBeNull();
+  });
+
+  it('has no hero for an entry with no image, or a short landscape phone', async () => {
+    await open({ imageUrl: null });
+    expect(screen.queryByTestId('article-hero')).toBeNull();
+    expect(header()).toBeNull();
+    cleanup();
+    media.set('orientation: landscape', true);
+    await open({ imageUrl: imageFor() });
+    expect(screen.queryByTestId('article-hero')).toBeNull();
+  });
+
+  it('is a rounded lead image in the column from lg up, with a plain header', async () => {
+    media.set('min-width: 1024px', true);
+    await open({ imageUrl: imageFor() });
+    expect(screen.getByTestId('article-hero')).toHaveClass('rounded-lg', 'aspect-[2/1]');
+    expect(header()).toBeNull();
+    expect(document.querySelector('.hero-card')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Back' })).not.toHaveClass('hero-btn');
+  });
+
+  it('fades the header in when the card reaches it, and back out', async () => {
+    const callbacks: IntersectionObserverCallback[] = [];
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(cb: IntersectionObserverCallback) {
+          callbacks.push(cb);
+        }
+        observe() {}
+        disconnect() {}
+        unobserve() {}
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(60);
+    await open({ imageUrl: imageFor() });
+    load(1200, 630);
+    await waitFor(() => expect(callbacks.length).toBeGreaterThan(0));
+    const at = (top: number) =>
+      act(() =>
+        callbacks[callbacks.length - 1]!(
+          [{ boundingClientRect: { top } } as IntersectionObserverEntry],
+          {} as IntersectionObserver,
+        ),
+      );
+    expect(header()).toHaveAttribute('data-hero', 'expanded');
+    at(40);
+    expect(header()).toHaveAttribute('data-hero', 'collapsed');
+    at(300);
+    expect(header()).toHaveAttribute('data-hero', 'expanded');
+  });
+
+  it('shows kicker, title, date, "By author" and tags in order, with no dangling separator', async () => {
+    await open({ imageUrl: null, topics: ['ai'] });
+    const article = screen.getByRole('article');
+    const text = article.textContent ?? '';
+    expect(text).not.toContain('·');
+    const order = ['Daring Fireball', 'Title 1', 'By John Gruber', 'Body of 1'].map((t) =>
+      text.indexOf(t),
+    );
+    expect(order.every((i) => i >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(within(article).getByText('Daring Fireball')).toHaveClass('uppercase', 'text-accent');
+    expect(article.querySelector('time')).not.toBeNull();
+  });
+
+  it('has no author line when the feed gives none', async () => {
+    await open({ author: null, imageUrl: null });
+    expect(screen.getByRole('article').textContent).not.toContain('By ');
+  });
+
+  it('marks the body image that repeats the hero, and not a different one', async () => {
+    const url = imageFor();
+    await open({
+      imageUrl: url,
+      contentHtml: `<p><a href="https://example.com/x"><img src="${url}"></a></p><p>Text</p>`,
+    });
+    const body = screen.getByTestId('article-content');
+    expect(body.querySelectorAll('[data-hero-dup]')).toHaveLength(1);
+    expect(body.querySelector('[data-hero-dup]')?.tagName).toBe('P');
+    cleanup();
+    await open({
+      imageUrl: imageFor(),
+      contentHtml: '<p><img src="https://other.example.com/z.jpg"></p>',
+    });
+    expect(screen.getByTestId('article-content').querySelector('[data-hero-dup]')).toBeNull();
   });
 });

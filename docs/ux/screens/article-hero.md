@@ -455,3 +455,17 @@ In `docs/ux/reviews/tid-083-design/`:
 | `1280-light-desktop.png`, `1280-dark-desktop.png` | `lg`: lead image in the column, normal glass header |
 | `375-light-before-current.png`, `375-dark-before-current.png` | The current build, for comparison (real app, fake feed) |
 | `mock.html`, `capture.cjs`, `img/` | Source, renderer, generated stand-in photos |
+
+---
+
+## 16. As built (2026-12-03, SE)
+
+Built as specified, with these differences. Screenshots of the build: `../reviews/tid-083/`.
+
+- **Hero state lives in `ArticleScreen`; the layer gets it through `reader/heroContext.ts`** (`setActive`, `setCollapsed`, `headerHeight`, a scroll-anchor ref). The pure decisions are in `apps/web/src/lib/hero.ts` (`heroLayout`, `heroVerdict`, `sameImage`, `markHeroDuplicate`). `isKnownBroken` and `rememberBroken` sit next to `isKnownSmall` in `lists/rowLayout.ts`; a list row that fails to load also records its URL there.
+- **The 1.33 rule is exactly `<= 1.33`.** A 672 px desktop column therefore needs 506 px of picture, not 504 (672 / 1.33 = 505.3).
+- **A stretched (but 300 px or wider) picture is recorded as broken, not small.** Only a picture under 300 px wide is passed to `rememberSmall`, so a list row never turns a 400 px picture into a small thumbnail because the desktop column needed more.
+- **Duplicate hiding applies while the hero is pending as well as shown** (`[data-hero='pending'|'shown'] .article-prose [data-hero-dup]`), so the picture does not appear in the body for a moment and then vanish. The mark is added to the sanitiser's DOM output (`sanitizeArticleHtml(html, url, heroUrl)`), serialised once; a feed's own `data-hero-dup` is stripped like any data attribute. The marked element is the outermost wrapper whose only content is the image (link, picture, paragraph, or a figure with no caption).
+- **Hero text width.** The text column is `max-w-2xl` (672 px) with the title and body each limited to `65ch` of their own font size, which is how the mock-up looks on desktop (a 672 px lead image over a title wider than the body). This also applies to articles without a hero, so Previous/Next through a mixed list keeps one text width; on a phone it changes nothing.
+- **Discs fade in after a direct link.** A direct link shows the skeleton first, so the header's title fades out and the discs fade in over 200 ms when the entry arrives. Opened from a list the hero is there on the first paint.
+- **Focus halo only shows for keyboard use** (`html[data-input='keyboard'] .hero-btn:focus-visible`), like the global ring.

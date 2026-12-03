@@ -10,12 +10,18 @@ import { sanitizeArticleHtml } from '../lib/sanitize';
 export function ArticleContent({
   html,
   entryUrl,
+  heroUrl = null,
 }: {
   html: string;
   /** Resolves relative links and images. */
   entryUrl: string | null;
+  /** TID-083: the hero's picture; the body's first image is marked when it is the same one. */
+  heroUrl?: string | null;
 }) {
-  const safe = useMemo(() => sanitizeArticleHtml(html, entryUrl), [html, entryUrl]);
+  const safe = useMemo(
+    () => sanitizeArticleHtml(html, entryUrl, heroUrl),
+    [html, entryUrl, heroUrl],
+  );
   return (
     <div
       className="article-prose"

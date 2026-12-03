@@ -291,9 +291,11 @@ test.describe('translucent header', () => {
     mobileOnly(testInfo.project.name);
     await page.goto('/all/a/9800');
     await expect(page.getByRole('article')).toBeVisible();
+    // TID-083: the glass is the header's own layer (so the hero can fade it without the buttons).
     const filter = await page
       .getByRole('banner')
       .first()
+      .locator('.hero-glass')
       .evaluate((e) => getComputedStyle(e).backdropFilter);
     expect(filter).toContain('blur(24px)');
   });

@@ -36,6 +36,7 @@
   --sh-2: 0 8px 24px rgb(29 28 26 / 0.14), 0 2px 6px rgb(29 28 26 / 0.08);
   --sh-3: 0 16px 40px rgb(29 28 26 / 0.2), 0 4px 10px rgb(29 28 26 / 0.1);
   --img-filter: none;
+  --hero-img-filter: none;
 }
 [data-theme='dark'] {
   color-scheme: dark;
@@ -68,6 +69,7 @@
   --sh-2: 0 8px 24px rgb(0 0 0 / 0.5);
   --sh-3: 0 16px 40px rgb(0 0 0 / 0.6);
   --img-filter: brightness(0.9);
+  --hero-img-filter: brightness(0.8);
 }
 
 /* Tailwind mapping: DESIGN_SYSTEM.md section 2.3. */
@@ -138,6 +140,98 @@
 }
 
 @layer components {
+  /* TID-083: the article hero below lg (docs/ux/screens/article-hero.md section 11). The photo is
+     pinned (the curtain) while the card slides over it; the header's glass, title and the round
+     buttons' fills are driven by data-hero on the header frame. */
+  .hero {
+    position: relative;
+    height: calc(env(safe-area-inset-top) + clamp(160px, 34dvh, 340px));
+    min-height: calc(var(--header-h, 4rem) + 3rem);
+    overflow: hidden;
+    background-color: var(--c-sunken);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .hero {
+      position: sticky;
+      top: 0;
+    }
+  }
+  .hero-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 30%;
+    filter: var(--hero-img-filter);
+    pointer-events: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .hero::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: calc(env(safe-area-inset-top) + 4rem);
+    background: linear-gradient(to bottom, var(--c-glass) env(safe-area-inset-top), transparent);
+    pointer-events: none;
+  }
+  .hero-card {
+    position: relative;
+    z-index: 1;
+    background-color: var(--c-bg);
+  }
+  .hero-card[data-hero='pending'],
+  .hero-card[data-hero='shown'] {
+    margin-top: -1.75rem;
+    border-top: 1px solid var(--c-border);
+    border-top-left-radius: 1.75rem;
+    border-top-right-radius: 1.75rem;
+  }
+  /* The body's first image, when it is the hero's picture. Also while the hero is still loading. */
+  [data-hero='pending'] .article-prose [data-hero-dup],
+  [data-hero='shown'] .article-prose [data-hero-dup] {
+    display: none;
+  }
+  .hero-glass {
+    transition: opacity 200ms var(--ease-standard);
+  }
+  .hero-title {
+    transition: opacity 200ms var(--ease-standard);
+  }
+  [data-hero='expanded'] .hero-glass,
+  [data-hero='expanded'] .hero-title {
+    opacity: 0;
+  }
+  .hero-btn {
+    transition:
+      transform 200ms var(--ease-standard),
+      background-color 200ms,
+      border-color 200ms;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+  }
+  [data-hero='expanded'] .hero-btn {
+    background-color: var(--c-bg);
+    border-color: var(--c-border);
+  }
+  @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    [data-hero='expanded'] .hero-btn {
+      background-color: var(--c-glass);
+      -webkit-backdrop-filter: blur(16px) saturate(1.6);
+      backdrop-filter: blur(16px) saturate(1.6);
+    }
+  }
+  [data-hero='expanded'] .hero-back {
+    transform: translateX(0.5rem);
+  }
+  html[data-input='keyboard'] .hero-btn:focus-visible {
+    box-shadow: 0 0 0 6px var(--c-bg);
+  }
+  @media (forced-colors: active) {
+    .hero-btn {
+      border-color: ButtonText;
+    }
+  }
   .article-prose {
     font-family: var(--font-sans);
     font-size: var(--article-size);

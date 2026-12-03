@@ -5,7 +5,13 @@ import { openState } from '../lib/articleNav';
 import { isStandalone } from '../lib/useSwipe';
 import { relativeTime, relativeTimeLong } from '../lib/time';
 import { matchesWithin, snippetOf, splitHighlight } from '../lib/search';
-import { isKnownSmall, MIN_FEATURE_WIDTH, rememberSmall, rowLayout } from './rowLayout';
+import {
+  isKnownSmall,
+  MIN_FEATURE_WIDTH,
+  rememberBroken,
+  rememberSmall,
+  rowLayout,
+} from './rowLayout';
 
 /**
  * The list's columns from `lg` (TID-062): the rows become magazine cards. Two columns beside the
@@ -79,7 +85,10 @@ export function ArticleRow({
       loading="lazy"
       decoding="async"
       referrerPolicy="no-referrer"
-      onError={() => setBroken(true)}
+      onError={() => {
+        if (entry.imageUrl) rememberBroken(entry.imageUrl);
+        setBroken(true);
+      }}
       onLoad={(e) => {
         const w = e.currentTarget.naturalWidth;
         if (w > 0 && w < MIN_FEATURE_WIDTH && entry.imageUrl) {
