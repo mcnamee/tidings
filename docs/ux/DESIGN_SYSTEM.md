@@ -18,6 +18,8 @@ Contents
 10. Focus, forced colours and other accessibility rules
 11. What the engineer must not do
 12. Topic chips and reorderable rows (TID-078)
+13. Search (TID-080)
+14. Article hero (TID-083)
 
 ---
 
@@ -755,3 +757,15 @@ A list of ranked results (search) is **one column at every width, `max-w-2xl`, w
 | Part | Classes |
 |---|---|
 | Field | `min-h-11 w-full rounded-md border border-line-strong bg-sunken pl-3 pr-11 text-base text-fg placeholder:text-fg-muted`, `type="search"`, the browser's own cancel button hidden (ours is a 44 px `X`) |
+
+---
+
+## 14. Article hero (TID-083, designed, not yet built)
+
+Screen detail is in `screens/article-hero.md`. This section lists only what the system gains. **No new colour tokens.**
+
+- **One new non-colour token**, `--hero-img-filter`, beside `--img-filter` in both theme blocks: `none` in light, `brightness(0.8)` in dark. It dims the hero photo, the largest bright area on any screen, more than the 0.9 used for inline images. It is not a `--c-` token, so the contrast script and `lint-tests/design-tokens.test.ts` do not read it.
+- **Radius.** The article card's top corners are `1.75rem` (28 px), the same value as the TID-075 drawer reveal corner. Used as an arbitrary value, not a new `--radius-*` step.
+- **Glass on a photo.** The existing `--c-glass` is reused for the round Back and Open original buttons and for the haze over the status-bar strip. Their contrast on the worst photo in each theme is computed in `screens/article-hero.md` section 10.3.
+- **Focus on a photo.** A control over an arbitrary image gets the global ring plus a 6 px canvas halo (`box-shadow: 0 0 0 6px var(--c-bg)`), so the ring has a known background on both sides. The `outline` stays for forced-colours mode.
+- **Motion.** The photo pinned while the card slides over it (a sticky "curtain") is the only scroll-linked effect in the app; it is CSS only and off under `prefers-reduced-motion`. The header glass, title and button fills fade over 200 ms (`--ease-standard`).

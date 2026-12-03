@@ -205,7 +205,7 @@ Done on **[Manage]**, which lists folders and feeds with health.
 ### 2.6 Read an article (TID-019)
 
 1. **[List]** -> tap a row -> **[Article]** (route `/.../a/:entryId`). The article is marked read on open (if the setting is on) and the list row and counts update immediately (optimistic).
-2. Read. The bottom bar offers Previous, Mark as unread/read, Next. "Open original" is in the header.
+2. Read. The bottom bar offers Previous, Mark as unread/read, Next. "Open original" is in the header. (TID-083, designed 2026-12-03: when the article has a usable image the screen opens with it as a full-width hero under the status bar, Back and Open original floating over it as round glass buttons, and the text in a rounded card overlapping the photo; the glass header fades in once the card reaches it. Without a usable image the screen is the plain layout. Detail in `screens/article-hero.md`.)
 3. -> Next: replaces the article in place (history stays `[list, article]`), scroll resets to top. At the end of the loaded list the Next button loads more; at the very end it is disabled.
 4. -> Back: return to the list at the same scroll position, with the read items now showing as read (or gone, in unread-only mode, only after the list is next refreshed, so rows do not jump away under the thumb).
 
