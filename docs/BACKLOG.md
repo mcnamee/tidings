@@ -60,6 +60,7 @@ Owner: product-manager. Last updated 2026-12-01 (TID-082 added and built: search
 | TID-080 | Search within the current list (All, folder or feed): FTS5 keyword Matches, migration 0014, `POST /api/search`, search UI (owner request 2026-11-30, ADR 0022; folds in TID-041) | R4 | Deployed 2026-11-30 (migration 0014 backfilled 5,067 entries, index matches every held entry; AC13 production cost check after a day of use) | TID-021, TID-078, TID-068 |
 | TID-082 | Search: remove the scope strip and widening, stack the search layer under an open article (owner request 2026-12-01) | R4 | Built (2026-12-01, branch `tid-082-search-scope-strip`, SE) | TID-080 |
 | TID-081 | Related results by meaning in search (embeddings, ADR 0022 §7) | R4 | Ready after TID-080 | TID-080, TID-067 |
+| TID-083 | Article view restyle: full-width hero image under the status bar, card with rounded top over the photo, kicker/date/author structure (owner request 2026-12-03; design in `docs/ux/screens/article-hero.md`) | R4 | In progress (2026-12-03, branch `tid-083-article-hero`, SE) | TID-075, TID-078 |
 | TID-023 | Persisted client cache and installable PWA shell | R3 | Ready | TID-018, 019 |
 | TID-036 | SSRF guard hardening (TID-010 follow-up) | R3 | Done (deployed 2026-11-28) | TID-010 |
 | TID-037 | Design-token drift and contrast check in CI (TID-006 follow-up) | R3 | Done (2026-11-28) | TID-006 |
@@ -1428,6 +1429,36 @@ The owner asked for search on 2026-11-30, scoped to the list they're in: "I migh
 **Out of scope:** any change to the API or to `view: "all"` handling; a way to switch scope from inside search; ADR 0022's wording (it still mentions the SPA's `scope=all`; the PM may want to annotate it).
 
 **Tests:** unit (`lib/search.test.ts`, `SearchLayer.test.tsx`: no strip, no widen controls, stale `scope=all` ignored) and e2e (`e2e/specs/tid-080-search.spec.ts`: the owner scenario without widening, the 375 px regression for AC4 and AC5 in light and dark).
+
+### TID-083: Article view restyle with a full-width hero image
+
+- **Agents:** UX (design, done), SE, QA, UX (review), PM
+- **Depends on:** TID-075 (glass header), TID-078 (topic tags), TID-082 (layering)
+- **Release:** R4
+- **Status:** In progress (2026-12-03, branch `tid-083-article-hero`, SE). Design in `docs/ux/screens/article-hero.md` and `docs/ux/DESIGN_SYSTEM.md` 14; mock-ups in `docs/ux/reviews/tid-083-design/`. No API, worker, data or free-tier change, so no ADR.
+
+**Owner's words (2026-12-03):** "For the news article view screen - can you stylise it a little more, with the article image, full width at the top. This one looks kind of cool."
+
+**Owner decisions (2026-12-03):** keep the iOS status-bar style as it is (no `black-translucent`); use the pinned-photo "curtain" scroll (off under reduced motion); no bookmark button; articles without a hero get the new kicker, date and author structure too; desktop gets the rounded lead image in the column.
+
+**User story:** As the owner, I want an article to open with its picture across the top of the screen and the headline below it, so that reading feels like a news app and not a plain text page.
+
+**Acceptance criteria**
+
+1. **Hero.** Below `lg`, an article whose entry has a usable `imageUrl` shows the photo full width from y 0 at 375 px, `safe-top + clamp(160px, 34dvh, 340px)` tall, with the content card overlapping it by 28 px and rounded 28 px at the top, in light and dark.
+2. **Floating controls.** Back and Open original are 44 x 44 round glass buttons over the photo, readable on a black and a white photo in both themes (icon contrast at least 3:1), keyboard-focusable with a visible focus ring.
+3. **Scroll.** The photo stays pinned and the card slides over it. When the card's top edge reaches the header, the glass header (list name, Back, Open original) fades in; scrolling back up reverses it. With reduced motion the photo scrolls away and the fades are instant.
+4. **Fallbacks.** An entry with no `imageUrl`, an image that fails, an image under 300 px wide (or needing more than 1.33x upscaling), or one a list row already measured as small shows the plain layout: no hero box, no broken-image icon, no layout shift after load (for the first two cases and known small or broken images, decided before paint).
+5. **Structure.** With or without a hero the article shows kicker (feed name), title, date, "By author" (if any), topic tags and body, in that order, with no dangling separator.
+6. **Duplicate image.** When the body's first image is the hero's picture it appears once; a caption stays.
+7. **Behaviour kept.** Slide-in, edge swipe-back (installed app), Back, Previous/Next, the bottom bar, the installed app leaving no history (TID-070), and the TID-082 layering are unchanged. Existing article test IDs are kept.
+8. **Desktop.** At 1280 x 800 the header is the normal glass bar and the photo is a 2:1 rounded lead image in the column, with no overlap or floating buttons.
+9. **Text size.** At 200% text at 375 px there is no horizontal scroll and nothing overlaps the buttons.
+10. **Clean.** No `style=` attributes in the markup, and no new network request.
+
+**Out of scope:** a bookmark button, a topic kicker, an author avatar, `black-translucent` status bar, hero on phone landscape, any API change.
+
+**Tests:** unit (hero decision, collapse rules, `sameImage`, duplicate hiding, `isKnownBroken`) and e2e (`e2e/specs/tid-083-article-hero.spec.ts`: 375 px light and dark and desktop).
 
 ### TID-081: Related results by meaning in search
 
