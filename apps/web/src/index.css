@@ -37,6 +37,7 @@
   --sh-3: 0 16px 40px rgb(29 28 26 / 0.2), 0 4px 10px rgb(29 28 26 / 0.1);
   --img-filter: none;
   --hero-img-filter: none;
+  --reveal-shadow-a: 0.28;
 }
 [data-theme='dark'] {
   color-scheme: dark;
@@ -70,6 +71,7 @@
   --sh-3: 0 16px 40px rgb(0 0 0 / 0.6);
   --img-filter: brightness(0.9);
   --hero-img-filter: brightness(0.8);
+  --reveal-shadow-a: 0.7;
 }
 
 /* Tailwind mapping: DESIGN_SYSTEM.md section 2.3. */

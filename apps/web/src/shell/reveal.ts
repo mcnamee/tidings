@@ -19,6 +19,17 @@ export const SHADE_MAX = 0.7;
 /** Corner radius in px of the page's revealing edge at full openness. */
 export const CARD_RADIUS = 28;
 
+/**
+ * The page's shadow on the uncovered panel at openness `o`, side `d` (1 = page moved right).
+ * It is pushed down and has a negative spread, so none of it shows above the page's top edge
+ * (the status bar strip of the installed app), only beside and below it. The strength is the
+ * `--reveal-shadow-a` theme token, scaled by openness.
+ */
+export const revealShadow = (d: number, o: number): string =>
+  o <= 0
+    ? ''
+    : `${-d * 10}px 24px 28px -8px rgb(0 0 0 / calc(var(--reveal-shadow-a) * ${Math.round(o * 1000) / 1000}))`;
+
 export interface RevealParts {
   page: HTMLElement | null;
   shade: HTMLElement | null;
@@ -42,8 +53,9 @@ export function placeReveal(
   const d = dir(side);
   const r = Math.round(o * CARD_RADIUS * 100) / 100;
   if (page) {
-    page.style.transition = transition(['transform', 'border-radius'], ms);
+    page.style.transition = transition(['transform', 'border-radius', 'box-shadow'], ms);
     page.style.transform = `translateX(${d * o * w}px)`;
+    page.style.boxShadow = revealShadow(d, o);
     page.style.borderRadius = side === 'left' ? `${r}px 0 0 ${r}px` : `0 ${r}px ${r}px 0`;
   }
   if (shade) {

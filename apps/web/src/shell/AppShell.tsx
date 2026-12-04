@@ -184,6 +184,7 @@ export function AppShell() {
         page.style.transition = '';
         page.style.transform = '';
         page.style.borderRadius = '';
+        page.style.boxShadow = '';
       }
       const shade = shadeRef.current;
       if (shade) {
