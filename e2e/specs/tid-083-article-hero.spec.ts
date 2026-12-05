@@ -173,16 +173,23 @@ test.describe('TID-083 phone: the hero', () => {
     await shot(page, testInfo.project.name, 'image');
   });
 
-  test('AC2: Back and Open original are 44px round glass buttons with a visible focus ring', async ({
+  test('AC2: Back and Open original are 44px round glass controls (TID-084: the disc and the pill) with a visible focus ring', async ({
     page,
   }, testInfo) => {
     mobileOnly(testInfo.project.name);
     await openArticle(page, 9831);
     await heroShown(page);
-    for (const loc of [
-      page.getByRole('button', { name: 'Back' }),
-      page.getByRole('link', { name: 'Open original' }),
-    ]) {
+    // Back is a glass disc; Open original is the one item of the header's glass pill, so the
+    // glass (and the blur) is on the pill and the link is a plain round 44px target inside it.
+    const link = page.getByRole('link', { name: 'Open original' });
+    const linkBox = (await link.boundingBox())!;
+    expect(linkBox.width).toBeGreaterThanOrEqual(43.5);
+    expect(linkBox.height).toBeGreaterThanOrEqual(43.5);
+    // Tailwind's rounded-full computes to a huge number (a pill), not 9999px.
+    expect(
+      await link.evaluate((e) => parseFloat(getComputedStyle(e).borderTopLeftRadius)),
+    ).toBeGreaterThanOrEqual(22);
+    for (const loc of [page.getByRole('button', { name: 'Back' }), link.locator('..')]) {
       const b = (await loc.boundingBox())!;
       expect(b.width).toBeGreaterThanOrEqual(43.5);
       expect(b.height).toBeGreaterThanOrEqual(43.5);
@@ -196,15 +203,14 @@ test.describe('TID-083 phone: the hero', () => {
     }
     // Keyboard: Tab sets the keyboard modality, then the control shows the ring and its halo.
     await page.keyboard.press('Tab');
-    for (const loc of [
-      page.getByRole('button', { name: 'Back' }),
-      page.getByRole('link', { name: 'Open original' }),
-    ]) {
+    for (const loc of [page.getByRole('button', { name: 'Back' }), link]) {
       await loc.focus();
       await expect(loc).toBeFocused();
       await expect(loc).toHaveCSS('outline-style', 'solid');
       await expect(loc).toHaveCSS('outline-width', '2px');
-      expect(await loc.evaluate((e) => getComputedStyle(e).boxShadow)).toMatch(/6px/);
+      // TID-084: the ring is drawn inside the control, and the control stays round.
+      await expect(loc).toHaveCSS('outline-offset', '-4px');
+      await expect(loc).toHaveCSS('border-top-left-radius', '9999px');
     }
     await shot(page, testInfo.project.name, 'focus');
   });
@@ -271,14 +277,15 @@ test.describe('TID-083 phone: the hero', () => {
     await scrollTo(page, 120);
     await expect(headerFrame(page)).toHaveAttribute('data-hero', 'expanded');
     expect(await top(page, 'article-hero')).toBe(0);
-    // Past the card's top edge reaching the header: glass, title in; the round fills out.
+    // Past the card's top edge reaching the header: glass layer and title in. The discs and the
+    // pill are glass in both states (TID-084).
     await scrollTo(page, 400);
     await expect(headerFrame(page)).toHaveAttribute('data-hero', 'collapsed');
     await expect(glass).toHaveCSS('opacity', '1');
     await expect(title).toHaveCSS('opacity', '1');
     await expect(page.getByRole('button', { name: 'Back' })).toHaveCSS(
       'background-color',
-      'rgba(0, 0, 0, 0)',
+      /0\.75\)$/,
     );
     await shot(page, testInfo.project.name, 'scrolled');
     await scrollTo(page, 0);
@@ -313,7 +320,7 @@ test.describe('TID-083 phone: the hero', () => {
     await expect(hero(page)).toHaveCount(0);
     await expect(headerFrame(page)).not.toHaveAttribute('data-hero', /.*/);
     await expect(headerFrame(page).locator('.hero-glass')).toHaveCSS('opacity', '1');
-    await expect(page.getByRole('button', { name: 'Back' })).not.toHaveClass(/hero-btn/);
+    await expect(page.getByRole('button', { name: 'Back' })).toHaveClass(/glass-ctl/);
     const plainTop = await titleTop(page);
     const plainBack = (await page.getByRole('button', { name: 'Back' }).boundingBox())!;
     await shot(page, testInfo.project.name, 'no-image');
@@ -567,7 +574,7 @@ test.describe('TID-083 desktop: the lead image', () => {
     await expect(headerFrame(page)).not.toHaveAttribute('data-hero', /.*/);
     await expect(headerFrame(page).locator('.hero-glass')).toHaveCSS('opacity', '1');
     await expect(page.locator('.hero-card')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Back' })).not.toHaveClass(/hero-btn/);
+    await expect(page.getByRole('button', { name: 'Back' })).toHaveClass(/glass-ctl/);
     const header = (await page.getByRole('banner').first().boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
     if (SHOTS) {

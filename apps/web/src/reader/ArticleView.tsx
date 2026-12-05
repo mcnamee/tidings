@@ -332,7 +332,7 @@ function ArticleScreen({
             rel="noopener noreferrer"
             aria-label="Open original"
             {...clickThrough(entry.id)}
-            className={`inline-flex size-11 items-center justify-center text-fg active:bg-sunken ${phone ? 'hero-btn' : 'rounded-md'}`}
+            className="inline-flex size-11 items-center justify-center rounded-full text-fg active:bg-sunken"
           >
             <ExternalLink aria-hidden="true" className="size-6" strokeWidth={1.75} />
           </a>

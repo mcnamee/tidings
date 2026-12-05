@@ -35,6 +35,8 @@
   /* The wash over the page while the menu or filters are revealed: lightens in light, darkens in dark. */
   --c-reveal-shade: rgb(246 245 241 / 0.75);
   --c-glass: rgb(246 245 241 / 0.75);
+  --c-glass-rim: rgb(29 28 26 / 0.14);
+  --sh-glass: 0 4px 16px rgb(29 28 26 / 0.12), 0 1px 3px rgb(29 28 26 / 0.1);
   --sh-2: 0 8px 24px rgb(29 28 26 / 0.14), 0 2px 6px rgb(29 28 26 / 0.08);
   --sh-3: 0 16px 40px rgb(29 28 26 / 0.2), 0 4px 10px rgb(29 28 26 / 0.1);
   --img-filter: none;
@@ -70,6 +72,8 @@
   --c-scrim: rgb(0 0 0 / 0.6);
   --c-reveal-shade: rgb(0 0 0 / 0.6);
   --c-glass: rgb(19 20 23 / 0.75);
+  --c-glass-rim: rgb(255 255 255 / 0.18);
+  --sh-glass: 0 4px 16px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
   --sh-2: 0 8px 24px rgb(0 0 0 / 0.5);
   --sh-3: 0 16px 40px rgb(0 0 0 / 0.6);
   --img-filter: brightness(0.9);
@@ -207,36 +211,6 @@
   [data-hero='expanded'] .hero-glass,
   [data-hero='expanded'] .hero-title {
     opacity: 0;
-  }
-  .hero-btn {
-    transition:
-      transform 200ms var(--ease-standard),
-      background-color 200ms,
-      border-color 200ms;
-    border: 1px solid transparent;
-    border-radius: 9999px;
-  }
-  [data-hero='expanded'] .hero-btn {
-    background-color: var(--c-bg);
-    border-color: var(--c-border);
-  }
-  @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-    [data-hero='expanded'] .hero-btn {
-      background-color: var(--c-glass);
-      -webkit-backdrop-filter: blur(16px) saturate(1.6);
-      backdrop-filter: blur(16px) saturate(1.6);
-    }
-  }
-  [data-hero='expanded'] .hero-back {
-    transform: translateX(0.5rem);
-  }
-  html[data-input='keyboard'] .hero-btn:focus-visible {
-    box-shadow: 0 0 0 6px var(--c-bg);
-  }
-  @media (forced-colors: active) {
-    .hero-btn {
-      border-color: ButtonText;
-    }
   }
   .article-prose {
     font-family: var(--font-sans);
@@ -506,16 +480,22 @@ html.scroll-locked {
   }
 }
 
-/* Translucent bars (TID-075): the header (and the article's) lets the content scroll blurred
-   underneath it. Solid surface where backdrop-filter is not supported. The text on it keeps
-   AA contrast over the busiest image in both themes (docs/ux/DESIGN_SYSTEM.md, glass). */
-.glass-bar {
+/* Glass header and controls (TID-075, restyled in TID-084; docs/ux/DESIGN_SYSTEM.md section 15).
+   Below lg there is no bar: `.glass-header` is a layer behind the header's controls that blurs what
+   scrolls under it and fades out downward (backdrop-filter plus a mask). The layer is solid canvas
+   at the top so it runs on from the status bar strip (theme-color is the canvas) without a seam.
+   From lg it is the TID-075 bar again: in-flow beside the sidebar, with a hairline underneath.
+   Without backdrop-filter, or with reduced transparency, it is an opaque canvas with the hairline. */
+.glass-header {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-color: var(--c-bg);
+  border-bottom: 1px solid var(--c-border);
 }
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  /* Solid canvas at the top edge, so the bar runs on from the status bar strip (theme-color is
-     the canvas) without a seam, easing to the translucent glass at the bottom. */
-  .glass-bar {
+  .glass-header {
     background-color: transparent;
     background-image: linear-gradient(
       to bottom,
@@ -526,6 +506,73 @@ html.scroll-locked {
     -webkit-backdrop-filter: blur(24px) saturate(1.6);
     backdrop-filter: blur(24px) saturate(1.6);
   }
+  @media (max-width: 63.999rem) {
+    .glass-header {
+      inset: 0 0 -1rem 0;
+      border-bottom: 0;
+      background-image: linear-gradient(
+        to bottom,
+        var(--c-bg) 0,
+        var(--c-bg) calc(env(safe-area-inset-top) + 0.5rem),
+        var(--c-glass) calc(100% - 3rem)
+      );
+      -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 3rem), transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 calc(100% - 3rem), transparent 100%);
+    }
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-header {
+    inset: 0;
+    border-bottom: 1px solid var(--c-border);
+    background-color: var(--c-bg);
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
+/* A glass control: the round Menu, Back and Close discs, and the pill that groups the header's
+   actions. A translucent canvas tint, blurred behind, with a light rim and a soft shadow. The pill
+   is the same class on a wider box; its buttons are plain round children (no glass of their own). */
+.glass-ctl {
+  border-radius: 9999px;
+  background-color: var(--c-bg);
+  box-shadow:
+    inset 0 0 0 1px var(--c-glass-rim),
+    var(--sh-glass);
+}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .glass-ctl {
+    background-color: var(--c-glass);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6);
+    backdrop-filter: blur(24px) saturate(1.6);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-ctl {
+    background-color: var(--c-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* Keyboard focus: the global ring, drawn inside the control (so the glass is the background the ring
+   is judged against, and the pill's edge never clips it), and kept round (the global rule squares it). */
+html[data-input='keyboard'] .glass-ctl:focus-visible,
+html[data-input='keyboard'] .glass-ctl :focus-visible {
+  outline-offset: -4px;
+  border-radius: 9999px;
+}
+@media (forced-colors: active) {
+  .glass-ctl {
+    border: 1px solid ButtonText;
+  }
+}
+/* The pill with nothing in it (a screen with no actions) takes no room. */
+.glass-ctl:empty {
+  display: none;
 }
 
 /* No pinch or double-tap zoom, like a native app (lib/noPinchZoom.ts covers iOS). */

@@ -446,13 +446,14 @@ export function SearchLayer({ covered }: { covered: boolean }) {
         }`}
         inert={covered}
       >
-        <header className="glass-bar border-b border-line pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)]">
-          <div className="flex min-h-14 items-center gap-2 py-2 lg:mx-auto lg:max-w-2xl">
+        <header className="relative pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)]">
+          <div aria-hidden="true" className="glass-header" />
+          <div className="relative flex min-h-14 items-center gap-2 py-2 lg:mx-auto lg:max-w-2xl">
             <button
               type="button"
               aria-label="Back"
               onClick={close}
-              className="-ml-2 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-fg active:bg-sunken"
+              className="glass-ctl inline-flex size-11 shrink-0 items-center justify-center text-fg active:bg-sunken"
             >
               <ArrowLeft aria-hidden="true" className="size-6" />
             </button>

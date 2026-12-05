@@ -50,9 +50,9 @@ import { TopicChips, TopicChipsSkeleton } from './TopicChips';
 const COUNT_FORMAT = new Intl.NumberFormat('en-US');
 const formatCount = (n: number) => COUNT_FORMAT.format(n);
 
-/** A 44px icon button in the header's right-hand slot. */
+/** A 44px round icon button in the header's right-hand glass pill (TID-084). */
 const HEADER_ICON =
-  'inline-flex size-[44px] shrink-0 items-center justify-center rounded-md text-fg active:bg-sunken disabled:text-fg-muted';
+  'inline-flex size-[44px] shrink-0 items-center justify-center rounded-full text-fg active:bg-sunken disabled:text-fg-muted';
 
 const BUTTON =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-line-strong bg-surface px-4 text-base font-medium text-fg active:bg-sunken';
@@ -637,7 +637,7 @@ export function ArticleList({
           aria-haspopup="dialog"
           aria-expanded={filtersOpen}
           onClick={() => setFiltersOpen(true)}
-          className={`${HEADER_ICON} relative -mr-2`}
+          className={`${HEADER_ICON} relative`}
         >
           <SlidersHorizontal aria-hidden="true" className="size-6" strokeWidth={1.75} />
           {nonDefault && (
