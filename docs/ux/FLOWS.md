@@ -88,7 +88,7 @@ The mirror of the drawer, on the right. Below 1024 px it is revealed like the dr
 - The header (the shell's, and the article view's own) is not opaque: `--c-glass` (the surface at 75%, both themes) with `backdrop-filter: blur(24px) saturate(1.6)`, so the list scrolls underneath and shows through, blurred. It covers the status-bar safe-area strip in the installed app (the safe-area padding is inside the header box). The faint `border-line` hairline stays (simplest, and right when nothing is under it).
 - Where `backdrop-filter` is not supported the `@supports` fallback is the old solid surface.
 - At rest the list's top padding (`--header-h`) still puts the first row below the header. Header title and icons use the normal text tokens; over the harshest image (black and white checks, both themes) the worst blended background (75% glass over pure black in light, over pure white in dark) is about #bfbfbf in light (9.3:1 against the text token) and #545558 in dark (5.4:1), so AA (4.5:1) holds even before the blur flattens the picture. The bottom bar of the article view stays opaque.
-- Classes only: `glass-bar` in `index.css`.
+- Classes only: `glass-header` and `glass-ctl` in `index.css` (TID-084 replaced `glass-bar`; DESIGN_SYSTEM section 15).
 
 ### 1.6 Back behaviour
 

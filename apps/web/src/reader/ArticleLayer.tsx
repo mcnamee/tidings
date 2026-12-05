@@ -318,17 +318,14 @@ export function ArticleLayer({
           className={`fixed inset-x-0 top-0 z-[31] flex-none touch-pan-y ${left}`}
         >
           <header className="relative pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)]">
-            {/* The glass is its own layer so the hero can fade it without fading the buttons. */}
-            <div
-              aria-hidden="true"
-              className="hero-glass glass-bar absolute inset-0 border-b border-line"
-            />
+            {/* The glass is its own layer so the hero can fade it without fading the controls. */}
+            <div aria-hidden="true" className="hero-glass glass-header" />
             <div className="relative flex min-h-14 items-center gap-2 py-2 lg:mx-auto lg:max-w-2xl">
               <button
                 type="button"
                 aria-label="Back"
                 onClick={goBack}
-                className={`-ml-2 inline-flex size-11 shrink-0 items-center justify-center text-fg active:bg-sunken ${phoneHero ? 'hero-btn hero-back' : 'rounded-md'}`}
+                className="glass-ctl inline-flex size-11 shrink-0 items-center justify-center text-fg active:bg-sunken"
               >
                 <ArrowLeft aria-hidden="true" className="size-6" />
               </button>
@@ -345,7 +342,7 @@ export function ArticleLayer({
                   />
                 )}
               </h1>
-              <div ref={setHeaderActionsEl} className="flex items-center gap-2" />
+              <div ref={setHeaderActionsEl} className="glass-ctl flex items-center" />
             </div>
           </header>
           <OfflineBanner />

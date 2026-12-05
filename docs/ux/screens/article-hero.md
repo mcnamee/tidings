@@ -1,5 +1,7 @@
 # Screen spec: Article view with a hero image (TID-083)
 
+> **Superseded in part by TID-084 (2026-12-05).** The round buttons are now `glass-ctl` in every state (the Back disc, and a glass pill around Open original), the glass layer is `glass-header` (a progressive blur with no border below lg), and the focus ring is drawn inside the control instead of with the 6 px halo. `.hero-btn` and `.hero-back` no longer exist. See `DESIGN_SYSTEM.md` section 15. The rest of this page stands.
+
 Story: TID-083 (owner request 2026-12-03: "For the news article view screen - can you stylise it a little more, with the article image, full width at the top. This one looks kind of cool."). Read with `../DESIGN_SYSTEM.md` (tokens, glass header section 7, images section 4.5), `../FLOWS.md` (2.6 Read an article, TID-055/058/069/070 slide and swipe-back, TID-075 glass header), `../../decisions/0019-preview-images-from-article-pages.md` and `0020-weak-preview-images.md` (image rules), and `topics.md` Part 3 (topic tags).
 
 This changes how the article screen **looks**. It changes no API, no worker code and no data, and adds no requests (the hero uses the entry's existing `imageUrl`, loaded straight from the publisher exactly as list rows do, so there is no free-tier effect).

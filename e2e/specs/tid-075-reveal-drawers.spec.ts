@@ -5,7 +5,7 @@ import { scrollTo, scrollY } from '../support/scroll.ts';
 import { expect, signedInTest as test } from '../support/test.ts';
 
 // TID-075: the navigation drawer and the Filters panel are revealed under the page (the page card
-// slides aside, the panel is fixed beneath), and the header is a blurred translucent bar. Against
+// slides aside, the panel is fixed beneath), and the header is blurred glass. Against
 // the real Worker and a seeded D1. Touch swipes are real touch events sent over CDP; "installed"
 // is faked with navigator.standalone (what iOS sets). The reveal is below lg: mobile projects.
 // From lg the Filters panel stays an overlay (desktop-light checks that).
@@ -266,8 +266,9 @@ test.describe('translucent header', () => {
   }) => {
     await page.goto('/all');
     await expect(firstRow(page)).toBeVisible();
-    const header = page.getByRole('banner').first();
-    const css = await header.evaluate((e) => {
+    // TID-084: the glass is the header's own layer, not the header's background.
+    const glass = page.locator('header .glass-header').first();
+    const css = await glass.evaluate((e) => {
       const s = getComputedStyle(e);
       return { filter: s.backdropFilter, image: s.backgroundImage };
     });

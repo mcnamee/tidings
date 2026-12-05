@@ -564,9 +564,11 @@ describe('TID-083: article hero', () => {
     load(1200, 630);
     expect(hero).toHaveAttribute('data-state', 'shown');
     expect(document.querySelector('.hero-card')).toHaveAttribute('data-hero', 'shown');
-    // The round glass buttons are the header's own Back and Open original.
-    expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('hero-btn');
-    expect(screen.getByRole('link', { name: 'Open original' })).toHaveClass('hero-btn');
+    // TID-084: Back is a glass disc, and Open original sits in the header's glass pill.
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('glass-ctl');
+    expect(screen.getByRole('link', { name: 'Open original' }).parentElement).toHaveClass(
+      'glass-ctl',
+    );
   });
 
   it('collapses without a trace when the image fails, and remembers it', async () => {
@@ -576,7 +578,7 @@ describe('TID-083: article hero', () => {
     expect(screen.queryByTestId('article-hero')).toBeNull();
     expect(header()).toBeNull();
     expect(document.querySelector('.hero-card')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Back' })).not.toHaveClass('hero-btn');
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('glass-ctl');
     // Opened again in this session: decided before paint, no hero box at all.
     cleanup();
     api.set('GET /api/entries/1', { body: entry(1, { imageUrl: url }) });
@@ -613,7 +615,7 @@ describe('TID-083: article hero', () => {
     expect(screen.getByTestId('article-hero')).toHaveClass('rounded-lg', 'aspect-[2/1]');
     expect(header()).toBeNull();
     expect(document.querySelector('.hero-card')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Back' })).not.toHaveClass('hero-btn');
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('glass-ctl');
   });
 
   it('fades the header in when the card reaches it, and back out', async () => {

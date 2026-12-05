@@ -26,8 +26,9 @@ import { PasskeyBanner } from './PasskeyBanner';
 import { useDocumentTitle } from './useDocumentTitle';
 import { useRouteTitle } from './useRouteTitle';
 
-const ICON_BUTTON =
-  'inline-flex size-[44px] shrink-0 items-center justify-center rounded-md text-fg active:bg-sunken';
+/** The round glass disc at the header's left (Menu, Back): TID-084, DESIGN_SYSTEM section 15. */
+const GLASS_DISC =
+  'glass-ctl inline-flex size-[44px] shrink-0 items-center justify-center text-fg active:bg-sunken';
 
 function drawerFlag(state: unknown): boolean {
   return (
@@ -380,16 +381,17 @@ export function AppShell() {
                 {/* `contents`: no box of its own; it only carries inert, so the shade below stays tappable. */}
                 <div className="contents" inert={pageInert}>
                   <div ref={setHeaderEl} className="fixed inset-x-0 top-0 z-20 shrink-0 lg:sticky">
-                    <header className="glass-bar border-b border-line pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)]">
+                    <header className="relative pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)]">
+                      <div aria-hidden="true" className="glass-header" />
                       <div
-                        className={`flex min-h-14 items-center gap-2 py-2 lg:mx-auto ${wide ? 'lg:max-w-[100rem]' : 'lg:max-w-2xl'}`}
+                        className={`relative flex min-h-14 items-center gap-2 py-2 lg:mx-auto ${wide ? 'lg:max-w-[100rem]' : 'lg:max-w-2xl'}`}
                       >
                         {showBack ? (
                           <button
                             type="button"
                             aria-label="Back"
                             onClick={goBack}
-                            className={`${ICON_BUTTON} -ml-2`}
+                            className={GLASS_DISC}
                           >
                             <ArrowLeft aria-hidden="true" className="size-6" />
                           </button>
@@ -411,7 +413,7 @@ export function AppShell() {
                                   'aria-controls': 'nav-drawer',
                                   onClick: openDrawer,
                                 })}
-                            className={`${ICON_BUTTON} -ml-2`}
+                            className={GLASS_DISC}
                           >
                             <Menu aria-hidden="true" className="size-6" />
                           </button>
@@ -462,7 +464,7 @@ export function AppShell() {
                             ))
                           )}
                         </h1>
-                        <div ref={setHeaderActionsEl} className="flex items-center gap-2" />
+                        <div ref={setHeaderActionsEl} className="glass-ctl flex items-center" />
                       </div>
                     </header>
                     <OfflineBanner />

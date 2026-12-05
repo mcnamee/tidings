@@ -187,7 +187,7 @@ With no recent searches the area shows the hint instead:
 | Clear | Inside the field at the right, 44 x 44 hit area, lucide `X` 20 px, `aria-label="Clear search"`; only when the field has text. Clears, keeps focus in the field, and returns to the empty-query state. |
 | Right-hand actions | None. No Filters, no tick (search ignores Unread only; no bulk read). |
 | `h1` | Exactly one `h1`, visually hidden: **Search Formula 1**. Document title `Search Formula 1 - Tidings`; with a query `"hamilton" in Formula 1 - Tidings`. |
-| Glass | The same `glass-bar` header as the shell (FLOWS 1.5b). The offline banner, when shown, is in the same fixed stack. |
+| Glass | The same glass header as the shell (`glass-header` layer, a glass Back disc; TID-084, DESIGN_SYSTEM section 15; FLOWS 1.5b). The offline banner, when shown, is in the same fixed stack. |
 | Focus on open | The field (not the `h1`): the person asked for it. This is the one exception to FLOWS 1.7. |
 | Theme | Both themes use existing tokens only. |
 
