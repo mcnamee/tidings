@@ -95,7 +95,7 @@ These two blocks are the single source of truth. `docs/ux/check-contrast.mjs` re
   --c-reveal-shade: rgb(246 245 241 / 0.75);
   --c-glass: rgb(246 245 241 / 0.75);
   --c-glass-ctl: rgb(246 245 241 / 0.5);
-  --c-glass-wash: rgb(246 245 241 / 0.82);
+  --c-glass-wash: rgb(246 245 241 / 0.45);
   --c-glass-rim: rgb(255 255 255 / 0.7);
   --c-glass-hi: rgb(255 255 255 / 0.75);
   --sh-glass: 0 0 0 0.5px rgb(29 28 26 / 0.08), 0 4px 12px rgb(29 28 26 / 0.06), 0 1px 2px rgb(29 28 26 / 0.05);
@@ -133,7 +133,7 @@ These two blocks are the single source of truth. `docs/ux/check-contrast.mjs` re
   --c-reveal-shade: rgb(0 0 0 / 0.6);
   --c-glass: rgb(19 20 23 / 0.75);
   --c-glass-ctl: rgb(19 20 23 / 0.6);
-  --c-glass-wash: rgb(19 20 23 / 0.82);
+  --c-glass-wash: rgb(19 20 23 / 0.45);
   --c-glass-rim: rgb(255 255 255 / 0.2);
   --c-glass-hi: rgb(255 255 255 / 0.16);
   --sh-glass: 0 0 0 0.5px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.3), 0 1px 2px rgb(0 0 0 / 0.25);
@@ -482,7 +482,7 @@ Motion explains where something came from; it is never decoration. Nothing anima
 Specific behaviours:
 
 - Drawer and Filters panel (TID-075, reveal style, below lg): the page card translates by the panel's width (right for the drawer, left for Filters) over 300 ms with `--ease-ios`, rounding its revealing corners to 28 px, a shade fading to 0.7 and the fixed panel underneath parallaxing from 30% of its width; close is the reverse, same time and ease. From lg the Filters overlay keeps `translateX(100%)` to `0`, 200 ms, with the scrim fading 0 to 1, and its close is the reverse.
-- Glass (TID-075): `--c-glass` is the canvas (`--c-bg`) at 75% alpha, so the header, the status bar strip (theme-color) and the list read as one colour; headers use the `glass-header` layer (restyled in TID-084, section 15; the earlier `glass-bar` class is gone): from lg a gradient from solid canvas at the top edge (so it runs on from the status bar without a seam) to `--c-glass` at the bottom, with `backdrop-filter: blur(24px) saturate(1.6)`, and a solid `--c-bg` where it is unsupported. Revealed page card (owner request, 2026-12-04/05): it casts a shadow onto the panel (`--reveal-shadow-a`, 0.28 light, 0.7 dark), offset down with a negative spread so none of it shows above the page's top edge, and scaled by openness. Its shade is `--c-reveal-shade`, the canvas at 75% in light (the page washes out lighter) and black at 60% in dark (it darkens), at up to 0.7 opacity. Modal sheets keep `--c-scrim`. TID-085 note: the header layer now washes with `--c-glass-wash` (0.82) and controls fill with `--c-glass-ctl`; see section 15.
+- Glass (TID-075): `--c-glass` is the canvas (`--c-bg`) at 75% alpha, so the header, the status bar strip (theme-color) and the list read as one colour; headers use the `glass-header` layer (restyled in TID-084, section 15; the earlier `glass-bar` class is gone): from lg a gradient from solid canvas at the top edge (so it runs on from the status bar without a seam) to `--c-glass` at the bottom, with `backdrop-filter: blur(24px) saturate(1.6)`, and a solid `--c-bg` where it is unsupported. Revealed page card (owner request, 2026-12-04/05): it casts a shadow onto the panel (`--reveal-shadow-a`, 0.28 light, 0.7 dark), offset down with a negative spread so none of it shows above the page's top edge, and scaled by openness. Its shade is `--c-reveal-shade`, the canvas at 75% in light (the page washes out lighter) and black at 60% in dark (it darkens), at up to 0.7 opacity. Modal sheets keep `--c-scrim`. TID-085 note: the header layer now washes with `--c-glass-wash` (0.45) and controls fill with `--c-glass-ctl`; see section 15.
 - Reveal panels (TID-075 follow-up): the drawer and the Filters panel use `bg-canvas`, matching the status bar strip and the page, so an open sidebar reads as one colour.
 - Toast: slides up 12px and fades in over 200 ms; fades out over 150 ms.
 - Skeletons: opacity pulse (`animate-skeleton`), not a travelling shimmer. They are `bg-sunken`.
@@ -796,7 +796,7 @@ TID-085 (owner, after seeing TID-084 on an iPhone: "needs to be glassier", "a la
 | Token | Light | Dark | Use |
 |---|---|---|---|
 | `--c-glass-ctl` | canvas at 0.5 alpha | canvas at 0.6 alpha | The fill of a glass control (disc, title pill, action pill, search field). Dark is higher so the icon keeps 3:1 over a white backdrop (3.5:1). |
-| `--c-glass-wash` | canvas at 0.82 alpha | canvas at 0.82 alpha | The header layer's wash: what scrolls under the header is covered to near canvas. |
+| `--c-glass-wash` | canvas at 0.45 alpha | canvas at 0.45 alpha | The header layer's wash over the blur (halved from 0.82 at the owner's request, 2026-12-05, closer to Claude's lighter frost). |
 | `--c-glass-hi` | `rgb(255 255 255 / 0.75)` | `rgb(255 255 255 / 0.16)` | The inner top highlight of a control (`inset 0 1px 1px`). Not a text colour, so no contrast pair. |
 | `--c-glass-rim` | `rgb(255 255 255 / 0.7)` | `rgb(255 255 255 / 0.2)` | The bright 1 px rim of a control (inset, so it adds no size). No contrast pair. |
 | `--sh-glass` | 0.5 px edge, 12 px blur at 0.06, 2 px at 0.05 | edge, 12 px at 0.3, 2 px at 0.25 | The lift under a control, kept faint (owner, 2026-12-05: the larger shadows merged into a grey band behind the row on iPhone). Not a `--c-` token. The 0.5 px edge keeps a pale control readable on pale canvas. |
@@ -821,7 +821,7 @@ From `lg` the title is plain text on the bar, as TID-084 (no pill: `glass-title`
 ### 15.2 `glass-header`: the frosted backdrop
 
 - A layer inside the `<header>` (`position: absolute; z-index: -1; pointer-events: none; aria-hidden`), never the header's own background. The header and its controls keep catching taps; the layer's fade zone below the header does not, so the list under it stays tappable.
-- Below `lg` it extends **2 rem** below the header and carries `backdrop-filter: blur(28px) saturate(1.5)` (and `-webkit-`). The background is solid `--c-bg` from the top to `safe-area-inset-top + 0.5rem` (so the status-bar strip, `theme-color`, runs on with no seam), then ramps to `--c-glass-wash` (0.82) by `safe-area-inset-top + 1.5rem`, so behind the controls it is at full strength. A `mask-image` (and `-webkit-mask-image`) keeps it opaque until 2 rem from the bottom, then fades over five stops (1, 0.78, 0.4, 0.12, 0), which reads as an eased fade, not a line. No border. `--header-h` is the header's height as before; the first row sits half-faded under the fade zone.
+- Below `lg` it extends **1 rem** below the header and carries `backdrop-filter: blur(28px) saturate(1.5)` (and `-webkit-`). The background is solid `--c-bg` from the top to `safe-area-inset-top + 0.5rem` (so the status-bar strip, `theme-color`, runs on with no seam), then ramps to `--c-glass-wash` (0.45) by `safe-area-inset-top + 1.5rem`, so behind the controls it is at full strength. A `mask-image` (and `-webkit-mask-image`) keeps it opaque until 1 rem from the bottom, then fades over five stops (1, 0.78, 0.4, 0.12, 0), which reads as an eased fade, not a line. No border. `--header-h` is the header's height as before; the first row sits half-faded under the fade zone.
 - From `lg` the layer is the TID-075 bar: it fills the header, has the canvas-to-wash gradient, the blur and a hairline `--c-border` underneath, with no mask. Why: on desktop the header is an in-flow sticky row of the content column, beside a sidebar, over a list that is not full-bleed. A fading veil there would smear the column's top edge and give the sidebar and the column no shared line.
 - The article's `hero-glass` is this layer; the hero fades it with `opacity` (section 14).
 - Fallbacks, in the CSS source order that makes them win: the base rule is an opaque `--c-bg` with the hairline; the blur, wash and mask are inside `@supports (backdrop-filter or -webkit-backdrop-filter)`; `@media (prefers-reduced-transparency: reduce)` puts the opaque rule back (no blur, no mask, hairline). Do not wrap the glass in `prefers-reduced-transparency: no-preference`: browsers that do not know the feature (Safari) would lose the glass.

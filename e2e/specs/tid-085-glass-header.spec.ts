@@ -158,9 +158,9 @@ test.describe('shell header (lists), 375 px', () => {
     // The fade: a mask that runs from opaque to transparent, top to bottom.
     expect(css.mask).toMatch(/linear-gradient\(/);
     expect(css.mask).toMatch(/rgb\(0, 0, 0\).*rgba\(0, 0, 0, 0\)/);
-    // The top is solid canvas (the status-bar strip runs on from it without a seam), then a strong wash.
+    // The top is solid canvas (the status-bar strip runs on from it without a seam), then the wash (halved to 0.45, owner 2026-12-05).
     expect(rgba(css.bgImage.match(/rgba?\([^)]*\)/)![0]).a).toBe(1);
-    expect(css.bgImage).toMatch(/rgba\(\d+, \d+, \d+, 0\.82\)/);
+    expect(css.bgImage).toMatch(/rgba\(\d+, \d+, \d+, 0\.45\)/);
 
     // The layer is behind the controls and does not catch taps (its fade zone sits over the list).
     await expect(layer(page)).toHaveCSS('pointer-events', 'none');
@@ -168,8 +168,8 @@ test.describe('shell header (lists), 375 px', () => {
     // It reaches below the header, which is what makes the fade.
     const lb = (await layer(page).boundingBox())!;
     const hb = (await page.locator('header').first().boundingBox())!;
-    // ... by 2 rem (32 px), the fade zone.
-    expect(Math.round(lb.y + lb.height - (hb.y + hb.height))).toBe(32);
+    // ... by 1 rem (16 px; halved from 2 rem, owner 2026-12-05), the fade zone.
+    expect(Math.round(lb.y + lb.height - (hb.y + hb.height))).toBe(16);
     expect(Math.abs(lb.y - hb.y)).toBeLessThanOrEqual(1);
   });
 

@@ -445,7 +445,7 @@ export function AppShell() {
                               // "All articles Formula 1"; flex-col-reverse puts the kicker beneath as the second line.
                               <>
                                 <span
-                                  className={`block max-w-full truncate text-xs font-normal leading-4 text-fg-muted ${GLASS_TITLE_SECOND}`}
+                                  className={`block max-w-full truncate text-xs font-normal leading-4 text-fg lg:text-fg-muted ${GLASS_TITLE_SECOND}`}
                                 >
                                   All articles
                                 </span>
@@ -481,7 +481,7 @@ export function AppShell() {
                           {unread !== null && !topic && title.heading !== 'All articles' && (
                             <p
                               data-testid="header-unread"
-                              className={`max-w-full truncate text-xs leading-4 text-fg-muted ${GLASS_TITLE_SECOND}`}
+                              className={`max-w-full truncate text-xs leading-4 text-fg lg:text-fg-muted ${GLASS_TITLE_SECOND}`}
                             >
                               {unread.toLocaleString('en')} unread
                             </p>

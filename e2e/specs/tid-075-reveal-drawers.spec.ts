@@ -283,7 +283,7 @@ test.describe('translucent header', () => {
     });
     expect(alphas[0]).toBe(1);
     const last = alphas[alphas.length - 1]!;
-    expect(last).toBeGreaterThan(0.5);
+    expect(last).toBeGreaterThan(0.4);
     expect(last).toBeLessThan(1);
 
     // At rest the first row starts below the header's bottom edge (not hidden under it).
