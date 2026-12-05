@@ -98,7 +98,7 @@ These two blocks are the single source of truth. `docs/ux/check-contrast.mjs` re
   --c-glass-wash: rgb(246 245 241 / 0.82);
   --c-glass-rim: rgb(255 255 255 / 0.7);
   --c-glass-hi: rgb(255 255 255 / 0.75);
-  --sh-glass: 0 0 0 0.5px rgb(29 28 26 / 0.1), 0 10px 28px rgb(29 28 26 / 0.16), 0 2px 6px rgb(29 28 26 / 0.1);
+  --sh-glass: 0 0 0 0.5px rgb(29 28 26 / 0.08), 0 4px 12px rgb(29 28 26 / 0.06), 0 1px 2px rgb(29 28 26 / 0.05);
   --sh-2: 0 8px 24px rgb(29 28 26 / 0.14), 0 2px 6px rgb(29 28 26 / 0.08);
   --sh-3: 0 16px 40px rgb(29 28 26 / 0.2), 0 4px 10px rgb(29 28 26 / 0.1);
   --img-filter: none;
@@ -136,7 +136,7 @@ These two blocks are the single source of truth. `docs/ux/check-contrast.mjs` re
   --c-glass-wash: rgb(19 20 23 / 0.82);
   --c-glass-rim: rgb(255 255 255 / 0.2);
   --c-glass-hi: rgb(255 255 255 / 0.16);
-  --sh-glass: 0 0 0 0.5px rgb(0 0 0 / 0.5), 0 10px 28px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.4);
+  --sh-glass: 0 0 0 0.5px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.3), 0 1px 2px rgb(0 0 0 / 0.25);
   --sh-2: 0 8px 24px rgb(0 0 0 / 0.5);
   --sh-3: 0 16px 40px rgb(0 0 0 / 0.6);
   --img-filter: brightness(0.9);
@@ -799,7 +799,7 @@ TID-085 (owner, after seeing TID-084 on an iPhone: "needs to be glassier", "a la
 | `--c-glass-wash` | canvas at 0.82 alpha | canvas at 0.82 alpha | The header layer's wash: what scrolls under the header is covered to near canvas. |
 | `--c-glass-hi` | `rgb(255 255 255 / 0.75)` | `rgb(255 255 255 / 0.16)` | The inner top highlight of a control (`inset 0 1px 1px`). Not a text colour, so no contrast pair. |
 | `--c-glass-rim` | `rgb(255 255 255 / 0.7)` | `rgb(255 255 255 / 0.2)` | The bright 1 px rim of a control (inset, so it adds no size). No contrast pair. |
-| `--sh-glass` | 0.5 px edge, 28 px blur at 0.16, 6 px at 0.1 | edge, 28 px at 0.55, 6 px at 0.4 | The lift under a control. Not a `--c-` token. The 0.5 px edge keeps a pale control readable on pale canvas. |
+| `--sh-glass` | 0.5 px edge, 12 px blur at 0.06, 2 px at 0.05 | edge, 12 px at 0.3, 2 px at 0.25 | The lift under a control, kept faint (owner, 2026-12-05: the larger shadows merged into a grey band behind the row on iPhone). Not a `--c-` token. The 0.5 px edge keeps a pale control readable on pale canvas. |
 | `--c-glass` | unchanged (canvas at 0.75) | unchanged | Only the hero's status-bar haze now. |
 
 ### 15.1 Layout (below lg)
