@@ -165,10 +165,10 @@ test.describe('TID-083 phone: the hero', () => {
     expect(text.toUpperCase().indexOf('THE LONG READ')).toBeLessThan(text.indexOf('Hero article'));
     expect(text.indexOf('Hero article')).toBeLessThan(text.indexOf('By Ted Milano'));
     // A direct link shows the skeleton first, so the header's title fades out: wait for the end.
-    await expect(headerFrame(page).getByRole('heading', { level: 1 })).toHaveCSS('opacity', '0');
+    await expect(headerFrame(page).locator('.hero-title')).toHaveCSS('opacity', '0');
     await expect(page.getByRole('button', { name: 'Back' })).toHaveCSS(
       'background-color',
-      /0\.75\)$/,
+      /0\.(5|6)\)$/,
     );
     await shot(page, testInfo.project.name, 'image');
   });
@@ -229,7 +229,7 @@ test.describe('TID-083 phone: the hero', () => {
             .getByRole('button', { name: 'Back' })
             .evaluate((e) => getComputedStyle(e).backgroundColor),
         )
-        .toMatch(/0\.75\)$/);
+        .toMatch(/0\.(5|6)\)$/);
       const m = await page.getByRole('button', { name: 'Back' }).evaluate((e) => ({
         bg: getComputedStyle(e).backgroundColor,
         fg: getComputedStyle(e.querySelector('svg')!).color,
@@ -268,7 +268,7 @@ test.describe('TID-083 phone: the hero', () => {
     await openArticle(page, 9831);
     await heroShown(page);
     const glass = headerFrame(page).locator('.hero-glass');
-    const title = headerFrame(page).getByRole('heading', { level: 1 });
+    const title = headerFrame(page).locator('.hero-title');
     await expect(headerFrame(page)).toHaveAttribute('data-hero', 'expanded');
     await expect(glass).toHaveCSS('opacity', '0');
     await expect(title).toHaveCSS('opacity', '0');
@@ -285,7 +285,7 @@ test.describe('TID-083 phone: the hero', () => {
     await expect(title).toHaveCSS('opacity', '1');
     await expect(page.getByRole('button', { name: 'Back' })).toHaveCSS(
       'background-color',
-      /0\.75\)$/,
+      /0\.(5|6)\)$/,
     );
     await shot(page, testInfo.project.name, 'scrolled');
     await scrollTo(page, 0);

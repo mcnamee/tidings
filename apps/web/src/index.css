@@ -35,8 +35,12 @@
   /* The wash over the page while the menu or filters are revealed: lightens in light, darkens in dark. */
   --c-reveal-shade: rgb(246 245 241 / 0.75);
   --c-glass: rgb(246 245 241 / 0.75);
-  --c-glass-rim: rgb(29 28 26 / 0.14);
-  --sh-glass: 0 4px 16px rgb(29 28 26 / 0.12), 0 1px 3px rgb(29 28 26 / 0.1);
+  --c-glass-ctl: rgb(246 245 241 / 0.5);
+  --c-glass-wash: rgb(246 245 241 / 0.82);
+  --c-glass-rim: rgb(255 255 255 / 0.7);
+  --c-glass-hi: rgb(255 255 255 / 0.75);
+  --sh-glass:
+    0 0 0 0.5px rgb(29 28 26 / 0.1), 0 10px 28px rgb(29 28 26 / 0.16), 0 2px 6px rgb(29 28 26 / 0.1);
   --sh-2: 0 8px 24px rgb(29 28 26 / 0.14), 0 2px 6px rgb(29 28 26 / 0.08);
   --sh-3: 0 16px 40px rgb(29 28 26 / 0.2), 0 4px 10px rgb(29 28 26 / 0.1);
   --img-filter: none;
@@ -72,8 +76,12 @@
   --c-scrim: rgb(0 0 0 / 0.6);
   --c-reveal-shade: rgb(0 0 0 / 0.6);
   --c-glass: rgb(19 20 23 / 0.75);
-  --c-glass-rim: rgb(255 255 255 / 0.18);
-  --sh-glass: 0 4px 16px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
+  --c-glass-ctl: rgb(19 20 23 / 0.6);
+  --c-glass-wash: rgb(19 20 23 / 0.82);
+  --c-glass-rim: rgb(255 255 255 / 0.2);
+  --c-glass-hi: rgb(255 255 255 / 0.16);
+  --sh-glass:
+    0 0 0 0.5px rgb(0 0 0 / 0.5), 0 10px 28px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.4);
   --sh-2: 0 8px 24px rgb(0 0 0 / 0.5);
   --sh-3: 0 16px 40px rgb(0 0 0 / 0.6);
   --img-filter: brightness(0.9);
@@ -480,12 +488,13 @@ html.scroll-locked {
   }
 }
 
-/* Glass header and controls (TID-075, restyled in TID-084; docs/ux/DESIGN_SYSTEM.md section 15).
-   Below lg there is no bar: `.glass-header` is a layer behind the header's controls that blurs what
-   scrolls under it and fades out downward (backdrop-filter plus a mask). The layer is solid canvas
-   at the top so it runs on from the status bar strip (theme-color is the canvas) without a seam.
-   From lg it is the TID-075 bar again: in-flow beside the sidebar, with a hairline underneath.
-   Without backdrop-filter, or with reduced transparency, it is an opaque canvas with the hairline. */
+/* Glass header and controls (TID-075, restyled in TID-084 and TID-085; docs/ux/DESIGN_SYSTEM.md section 15).
+   Below lg there is no bar: `.glass-header` is a layer behind the header's controls that frosts what
+   scrolls under it (a strong wash of the canvas plus a heavy blur) and fades out over 2rem below the
+   controls (a mask). The layer is solid canvas at the top so it runs on from the status bar strip
+   (theme-color is the canvas) without a seam. From lg it is the TID-075 bar again: in-flow beside the
+   sidebar, with a hairline underneath. Without backdrop-filter, or with reduced transparency, it is an
+   opaque canvas with the hairline. */
 .glass-header {
   position: absolute;
   inset: 0;
@@ -501,24 +510,39 @@ html.scroll-locked {
       to bottom,
       var(--c-bg) 0%,
       var(--c-bg) 10%,
-      var(--c-glass) 100%
+      var(--c-glass-wash) 100%
     );
-    -webkit-backdrop-filter: blur(24px) saturate(1.6);
-    backdrop-filter: blur(24px) saturate(1.6);
+    -webkit-backdrop-filter: blur(28px) saturate(1.5);
+    backdrop-filter: blur(28px) saturate(1.5);
   }
   @media (max-width: 63.999rem) {
     .glass-header {
-      inset: 0 0 -1rem 0;
+      inset: 0 0 -2rem 0;
       border-bottom: 0;
       background-image: linear-gradient(
         to bottom,
         var(--c-bg) 0,
         var(--c-bg) calc(env(safe-area-inset-top) + 0.5rem),
-        var(--c-glass) calc(100% - 1rem)
+        var(--c-glass-wash) calc(env(safe-area-inset-top) + 1.5rem)
       );
-      /* Full blur through the whole header row (the title sits on it), fading only in the 1rem below. */
-      -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1rem), transparent 100%);
-      mask-image: linear-gradient(to bottom, #000 calc(100% - 1rem), transparent 100%);
+      /* Full blur and wash through the whole header row (the controls sit on it), then a smooth fade
+         over the 2rem below it. */
+      -webkit-mask-image: linear-gradient(
+        to bottom,
+        #000 calc(100% - 2rem),
+        color-mix(in srgb, #000 78%, transparent) calc(100% - 1.5rem),
+        color-mix(in srgb, #000 40%, transparent) calc(100% - 0.9rem),
+        color-mix(in srgb, #000 12%, transparent) calc(100% - 0.4rem),
+        transparent 100%
+      );
+      mask-image: linear-gradient(
+        to bottom,
+        #000 calc(100% - 2rem),
+        color-mix(in srgb, #000 78%, transparent) calc(100% - 1.5rem),
+        color-mix(in srgb, #000 40%, transparent) calc(100% - 0.9rem),
+        color-mix(in srgb, #000 12%, transparent) calc(100% - 0.4rem),
+        transparent 100%
+      );
     }
   }
 }
@@ -535,21 +559,23 @@ html.scroll-locked {
   }
 }
 
-/* A glass control: the round Menu, Back and Close discs, and the pill that groups the header's
-   actions. A translucent canvas tint, blurred behind, with a light rim and a soft shadow. The pill
-   is the same class on a wider box; its buttons are plain round children (no glass of their own). */
+/* A glass control: the round Menu, Back and Close discs, the title pill, the search field and the pill
+   that groups the header's actions. A see-through canvas tint (about half alpha), blurred and
+   saturated behind, a bright 1px rim, an inner top highlight and a large soft lift. The action pill is
+   the same class on a wider box; its buttons are plain round children (no glass of their own). */
 .glass-ctl {
   border-radius: 9999px;
   background-color: var(--c-bg);
   box-shadow:
     inset 0 0 0 1px var(--c-glass-rim),
+    inset 0 1px 1px var(--c-glass-hi),
     var(--sh-glass);
 }
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   .glass-ctl {
-    background-color: var(--c-glass);
-    -webkit-backdrop-filter: blur(24px) saturate(1.6);
-    backdrop-filter: blur(24px) saturate(1.6);
+    background-color: var(--c-glass-ctl);
+    -webkit-backdrop-filter: blur(28px) saturate(1.8);
+    backdrop-filter: blur(28px) saturate(1.8);
   }
 }
 @media (prefers-reduced-transparency: reduce) {
@@ -557,6 +583,17 @@ html.scroll-locked {
     background-color: var(--c-bg);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+}
+/* The title pill (TID-085) is a glass control below lg. From lg the title is plain text on the bar,
+   as in TID-084: the shape goes, the text stays. */
+@media (min-width: 64rem) {
+  .glass-ctl.glass-title {
+    background-color: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-radius: 0;
   }
 }
 /* Keyboard focus: the global ring, drawn inside the control (so the glass is the background the ring

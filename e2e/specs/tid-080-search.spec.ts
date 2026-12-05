@@ -336,7 +336,7 @@ test('the header keeps a usable title at 375 px, at 100% and at 200% text, and n
   await page.goto('/folders/f1');
   const title = page.getByRole('heading', { level: 1, name: 'Formula 1' }).first();
   await expect(title).toBeVisible();
-  const width100 = (await title.boundingBox())!.width;
+  const width100 = (await title.locator('..').boundingBox())!.width;
   const row = (await page.locator('header').first().boundingBox())!;
   expect(width100).toBeGreaterThan(80);
   // Every header control is inside the viewport.
@@ -347,7 +347,7 @@ test('the header keeps a usable title at 375 px, at 100% and at 200% text, and n
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });
-  const width200 = (await title.boundingBox())!.width;
+  const width200 = (await title.locator('..').boundingBox())!.width;
   expect(width200).toBeGreaterThan(30);
   for (const name of ['Mark all as read', 'Search Formula 1', 'Filters']) {
     const b = await page.getByRole('button', { name, exact: true }).boundingBox();

@@ -272,8 +272,8 @@ test.describe('translucent header', () => {
       const s = getComputedStyle(e);
       return { filter: s.backdropFilter, image: s.backgroundImage };
     });
-    expect(css.filter).toContain('blur(24px)');
-    expect(css.filter).toContain('saturate(1.6)');
+    expect(css.filter).toContain('blur(28px)');
+    expect(css.filter).toContain('saturate(1.5)');
     // A gradient from the solid canvas at the top edge (runs on from the status bar) to the
     // translucent glass at the bottom.
     expect(css.image).toContain('linear-gradient');
@@ -312,7 +312,7 @@ test.describe('translucent header', () => {
       .first()
       .locator('.hero-glass')
       .evaluate((e) => getComputedStyle(e).backdropFilter);
-    expect(filter).toContain('blur(24px)');
+    expect(filter).toContain('blur(28px)');
   });
 });
 

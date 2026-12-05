@@ -424,7 +424,9 @@ test('M1: the Topics screen at 375 px and 200% text keeps each name readable and
   expect(grip.x + grip.width).toBeLessThanOrEqual(375 + 1);
 });
 
-test('M2: with a long topic chosen the header names the whole topic at 100% and at 200% text', async ({
+// TID-085: the title is one line with an ellipsis in a glass pill (the whole name stays in the DOM and
+// in the document title), and at 200% text, when the pill is narrow, it may take two lines.
+test('M2: with a long topic chosen the header keeps the whole name, one line at 100% and at most two at 200% text, inside its pill', async ({
   page,
 }) => {
   test.skip(page.viewportSize()!.width > 500, 'phone width only');
@@ -432,16 +434,31 @@ test('M2: with a long topic chosen the header names the whole topic at 100% and 
   await page.goto('/all?topic=climate-environment');
   const topic = page.getByTestId('header-topic');
   await expect(topic).toHaveText('Climate and environment');
-  const clipped = () =>
-    topic.evaluate(
-      (el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1,
-    );
-  expect(await clipped()).toBe(false);
+  const lines = () =>
+    topic.evaluate((el) => {
+      const lh = parseFloat(getComputedStyle(el).lineHeight);
+      return Math.round(el.getBoundingClientRect().height / lh);
+    });
+  const insidePill = async () => {
+    const t = (await topic.boundingBox())!;
+    const p = (await topic
+      .locator('xpath=ancestor::div[contains(@class,"glass-title")]')
+      .boundingBox())!;
+    expect(t.x).toBeGreaterThanOrEqual(p.x);
+    expect(t.x + t.width).toBeLessThanOrEqual(p.x + p.width);
+    const actions = (await page
+      .getByRole('button', { name: 'Filters', exact: true })
+      .boundingBox())!;
+    expect(p.x + p.width).toBeLessThanOrEqual(actions.x);
+  };
+  expect(await lines()).toBe(1);
+  await insidePill();
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });
   const box = (await topic.boundingBox())!;
   expect(box.width).toBeGreaterThan(60);
-  expect(await clipped()).toBe(false);
+  expect(await lines()).toBeLessThanOrEqual(2);
+  await insidePill();
   expect(await noHorizontalScroll(page)).toBe(true);
 });

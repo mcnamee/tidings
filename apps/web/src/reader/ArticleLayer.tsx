@@ -14,6 +14,7 @@ import { ArrowLeft } from 'lucide-react';
 import { DESKTOP_QUERY, useMediaQuery } from '../lib/hooks';
 import { isListOpen, parentListPath } from '../lib/articleNav';
 import { isStandalone, prefersReducedMotion, settleTo, useSwipe } from '../lib/useSwipe';
+import { GLASS_TITLE_PILL, GLASS_TITLE_WRAP } from '../shell/glassTitle';
 import { OfflineBanner } from '../shell/OfflineBanner';
 import { LayerContext, ShellSlotsContext, useChromeInsets } from '../shell/slots';
 import { findRoute } from '../routes/table';
@@ -329,19 +330,26 @@ export function ArticleLayer({
               >
                 <ArrowLeft aria-hidden="true" className="size-6" />
               </button>
-              <h1
-                ref={heading}
-                tabIndex={-1}
-                {...(title.heading === null ? { 'aria-busy': true, 'aria-label': 'Loading' } : {})}
-                className="hero-title min-w-0 flex-1 line-clamp-2 break-words text-lg font-semibold text-fg"
+              {/* TID-085: the list's name in a glass pill; the pill fades out with the hero. */}
+              <div
+                className={`${GLASS_TITLE_PILL} hero-title glass-ctl glass-title flex min-h-11 min-w-0 flex-1 items-center justify-center px-[14px] py-1 text-center lg:justify-start lg:px-0 lg:text-left`}
               >
-                {title.heading ?? (
-                  <span
-                    aria-hidden="true"
-                    className="block h-6 w-32 animate-skeleton rounded-md bg-sunken"
-                  />
-                )}
-              </h1>
+                <h1
+                  ref={heading}
+                  tabIndex={-1}
+                  {...(title.heading === null
+                    ? { 'aria-busy': true, 'aria-label': 'Loading' }
+                    : {})}
+                  className={`max-w-full truncate text-base font-bold leading-tight text-fg lg:text-lg lg:font-semibold ${GLASS_TITLE_WRAP}`}
+                >
+                  {title.heading ?? (
+                    <span
+                      aria-hidden="true"
+                      className="block h-6 w-32 animate-skeleton rounded-md bg-sunken"
+                    />
+                  )}
+                </h1>
+              </div>
               <div ref={setHeaderActionsEl} className="glass-ctl flex items-center" />
             </div>
           </header>

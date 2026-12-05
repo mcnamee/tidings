@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Outlet, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
-import { ArrowLeft, Menu } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { useSyncAppearance } from '../lib/appearance';
 import { DESKTOP_QUERY, useMediaQuery } from '../lib/hooks';
 import { saveLastList } from '../lib/lastList';
@@ -12,6 +12,8 @@ import { useActiveTopic } from '../lib/topics';
 import { isStandalone, prefersReducedMotion, SWIPE_EDGE_PX, useSwipe } from '../lib/useSwipe';
 import { Drawer, drawerWidth, type DrawerControl } from './Drawer';
 import { Lockup } from './Logo';
+import { GLASS_TITLE_PILL, GLASS_TITLE_SECOND, GLASS_TITLE_WRAP } from './glassTitle';
+import { MenuIcon } from './MenuIcon';
 import { FeedNav } from './FeedNav';
 import {
   LayerContext,
@@ -25,6 +27,7 @@ import { OfflineBanner } from './OfflineBanner';
 import { PasskeyBanner } from './PasskeyBanner';
 import { useDocumentTitle } from './useDocumentTitle';
 import { useRouteTitle } from './useRouteTitle';
+import { useRouteUnread } from './useRouteUnread';
 
 /** The round glass disc at the header's left (Menu, Back): TID-084, DESIGN_SYSTEM section 15. */
 const GLASS_DISC =
@@ -57,6 +60,7 @@ export function AppShell() {
   const onAll = location.pathname === '/all' || location.pathname.startsWith('/all/');
   const topic = useActiveTopic(onAll ? 'all' : 'folder', searchParams);
   const title = useRouteTitle(route, location.pathname);
+  const unread = useRouteUnread(route, location.pathname);
   // TID-080: the search layer's title names the scope and the query (docs/ux/screens/search.md).
   const searchScope = topic
     ? topic.name
@@ -415,55 +419,74 @@ export function AppShell() {
                                 })}
                             className={GLASS_DISC}
                           >
-                            <Menu aria-hidden="true" className="size-6" />
+                            <MenuIcon />
                           </button>
                         )}
-                        <h1
-                          ref={heading}
-                          tabIndex={-1}
-                          {...(title.heading === null
-                            ? { 'aria-busy': true, 'aria-label': 'Loading' }
-                            : {})}
-                          className={`min-w-0 flex-1 break-words text-lg font-semibold text-fg ${
-                            topic && title.heading === 'All articles' ? '' : 'line-clamp-2'
-                          }`}
+                        {/* TID-085: the title is a glass pill between the disc and the actions (from lg it is
+                            plain text on the bar). The h1 is the title; the second line (the topic's
+                            context, or the unread count) sits beneath it, centred. One line each. */}
+                        <div
+                          className={`${GLASS_TITLE_PILL} glass-ctl glass-title flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center px-[14px] py-1 text-center lg:items-start lg:px-0 lg:text-left`}
                         >
-                          {topic && title.heading === 'All articles' ? (
-                            // A kicker above the topic's name, both inside the one h1, so it reads
-                            // "All articles Formula 1". A long name takes a second line and the header grows with it.
-                            <>
-                              <span className="block truncate text-xs font-normal leading-tight text-fg-muted">
-                                All articles
-                              </span>
-                              <span
-                                data-testid="header-topic"
-                                className="block line-clamp-2 break-words leading-tight"
-                              >
-                                {topic.name}
-                              </span>
-                            </>
-                          ) : title.heading === 'All articles' ? (
-                            // Owner, 2026-11-21: the home list shows the logo; the heading text stays for
-                            // screen readers.
-                            <>
-                              <span className="sr-only">All articles</span>
-                              <span
-                                aria-hidden="true"
-                                data-testid="header-logo"
-                                className="flex items-center"
-                              >
-                                <Lockup />
-                              </span>
-                            </>
-                          ) : (
-                            (title.heading ?? (
-                              <span
-                                aria-hidden="true"
-                                className="block h-6 w-32 animate-skeleton rounded-md bg-sunken"
-                              />
-                            ))
+                          <h1
+                            ref={heading}
+                            tabIndex={-1}
+                            {...(title.heading === null
+                              ? { 'aria-busy': true, 'aria-label': 'Loading' }
+                              : {})}
+                            className={`max-w-full text-base font-bold text-fg lg:text-lg lg:font-semibold ${
+                              topic && title.heading === 'All articles'
+                                ? 'flex flex-col-reverse items-center lg:items-start'
+                                : `truncate leading-tight ${GLASS_TITLE_WRAP}`
+                            }`}
+                          >
+                            {topic && title.heading === 'All articles' ? (
+                              // The kicker and the topic's name are both inside the one h1, so it reads
+                              // "All articles Formula 1"; flex-col-reverse puts the kicker beneath as the second line.
+                              <>
+                                <span
+                                  className={`block max-w-full truncate text-xs font-normal leading-4 text-fg-muted ${GLASS_TITLE_SECOND}`}
+                                >
+                                  All articles
+                                </span>
+                                <span
+                                  data-testid="header-topic"
+                                  className={`block max-w-full truncate leading-tight ${GLASS_TITLE_WRAP}`}
+                                >
+                                  {topic.name}
+                                </span>
+                              </>
+                            ) : title.heading === 'All articles' ? (
+                              // Owner, 2026-11-21: the home list shows the logo; the heading text stays for
+                              // screen readers.
+                              <>
+                                <span className="sr-only">All articles</span>
+                                <span
+                                  aria-hidden="true"
+                                  data-testid="header-logo"
+                                  className="flex items-center"
+                                >
+                                  <Lockup />
+                                </span>
+                              </>
+                            ) : (
+                              (title.heading ?? (
+                                <span
+                                  aria-hidden="true"
+                                  className="block h-6 w-32 animate-skeleton rounded-md bg-sunken"
+                                />
+                              ))
+                            )}
+                          </h1>
+                          {unread !== null && !topic && title.heading !== 'All articles' && (
+                            <p
+                              data-testid="header-unread"
+                              className={`max-w-full truncate text-xs leading-4 text-fg-muted ${GLASS_TITLE_SECOND}`}
+                            >
+                              {unread.toLocaleString('en')} unread
+                            </p>
                           )}
-                        </h1>
+                        </div>
                         <div ref={setHeaderActionsEl} className="glass-ctl flex items-center" />
                       </div>
                     </header>

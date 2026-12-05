@@ -462,7 +462,7 @@ export function SearchLayer({ covered }: { covered: boolean }) {
               role="search"
               aria-label={fieldLabel}
               onSubmit={onSubmit}
-              className="relative min-w-0 flex-1"
+              className="glass-ctl relative min-h-11 min-w-0 flex-1"
             >
               <input
                 ref={input}
@@ -481,7 +481,7 @@ export function SearchLayer({ covered }: { covered: boolean }) {
                 autoCorrect="off"
                 spellCheck={false}
                 maxLength={SEARCH_MAX_CHARS}
-                className="min-h-11 w-full appearance-none rounded-md border border-line-strong bg-sunken pl-3 pr-11 text-base text-fg placeholder:text-fg-muted [&::-webkit-search-cancel-button]:hidden"
+                className="min-h-11 w-full appearance-none rounded-full border-0 bg-transparent pl-4 pr-11 text-base text-fg placeholder:text-fg-muted [&::-webkit-search-cancel-button]:hidden"
               />
               {text !== '' && (
                 <button
@@ -492,7 +492,7 @@ export function SearchLayer({ covered }: { covered: boolean }) {
                     commit('');
                     input.current?.focus({ preventScroll: true });
                   }}
-                  className="absolute right-0 top-0 inline-flex size-11 items-center justify-center rounded-md text-fg-muted"
+                  className="absolute right-0 top-0 inline-flex size-11 items-center justify-center rounded-full text-fg-muted active:bg-sunken"
                 >
                   <X aria-hidden="true" className="size-5" />
                 </button>

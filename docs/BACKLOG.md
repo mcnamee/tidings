@@ -62,6 +62,7 @@ Owner: product-manager. Last updated 2026-12-01 (TID-082 added and built: search
 | TID-081 | Related results by meaning in search (embeddings, ADR 0022 §7) | R4 | Ready after TID-080 | TID-080, TID-067 |
 | TID-083 | Article view restyle: full-width hero image under the status bar, card with rounded top over the photo, kicker/date/author structure (owner request 2026-12-03; design in `docs/ux/screens/article-hero.md`) | R4 | Built (2026-12-03, branch `tid-083-article-hero`, SE; real-iPhone check pending) | TID-075, TID-078 |
 | TID-084 | Glass header: iOS "liquid glass" restyle, round glass Menu/Back disc, one glass pill for the actions, progressive blur instead of a bar (owner request 2026-12-05; reference `docs/ux/reviews/header-glass/reference.png`) | R4 | Built (2026-12-05, branch `tid-084-glass-header`, SE; real-iPhone check pending) | TID-075, TID-080, TID-083 |
+| TID-085 | Glass header v2: three floating glass shapes (disc, title pill, action pill) like the Claude iOS app, glassier controls, frostier fade, two-line Menu icon (owner request 2026-12-05, after checking TID-084 on iPhone) | R4 | Built (2026-12-05, branch `tid-085-glass-header-v2`, SE; real-iPhone check pending) | TID-084 |
 | TID-023 | Persisted client cache and installable PWA shell | R3 | Ready | TID-018, 019 |
 | TID-036 | SSRF guard hardening (TID-010 follow-up) | R3 | Done (deployed 2026-11-28) | TID-010 |
 | TID-037 | Design-token drift and contrast check in CI (TID-006 follow-up) | R3 | Done (2026-11-28) | TID-006 |
@@ -1488,6 +1489,34 @@ The owner asked for search on 2026-11-30, scoped to the list they're in: "I migh
 **Out of scope:** an animated or refractive "liquid" effect, glass on the bottom bar or the toasts, true multi-layer progressive blur, any API change.
 
 **Tests:** unit (article controls) and e2e (`e2e/specs/tid-084-glass-header.spec.ts`: the discs and pill at 375 px light and dark, blur, no bottom border, contrast, reduced-transparency fallback, desktop bar); `tid-075`, `tid-083` and `tid-006` specs updated for the new markup.
+
+### TID-085: Glass header v2 (Claude-style layout, glassier)
+
+- **Agents:** SE, QA, UX (review), PM
+- **Depends on:** TID-084
+- **Release:** R4
+- **Status:** Built (2026-12-05, branch `tid-085-glass-header-v2`, SE). Needs a real-iPhone check. Design in `docs/ux/DESIGN_SYSTEM.md` 15; screenshots in `docs/ux/reviews/tid-085/`. No API, worker, data or free-tier change, so no ADR.
+
+**Owner's words (2026-12-05), after checking TID-084 on an iPhone:** "It's progress, but I don't think it's there. It needs to be glassier. Try a layout similar to the Claude one attached. Can the menu icon be like Claude's attached?" References: `docs/ux/reviews/header-glass/reference-claude.png` (target), `owner-iphone-v1.png` (TID-084 on the phone).
+
+**User story:** As the owner, I want the header to be three floating glass shapes on a frosted, fading backdrop, like the Claude iOS app, so that it reads as glass and not as a tinted button.
+
+**Acceptance criteria** (mobile first, 375 px, light and dark)
+
+1. **Layout.** One row of three glass shapes below `lg`:
+   - Left: a 44 px round disc with Menu, or Back.
+   - Centre: a glass pill with the screen title, bold and centred, taking the free width. Long titles truncate to one line. Under it an optional smaller second line, centred: the context line the header already had (the topic's "All articles"), else the list's unread count ("8 unread", from the counts the shell already holds, no new request), else nothing and the title is centred vertically. The folder or feed emoji stays with the title.
+   - Right: the glass action pill as in TID-084 (Mark all read, Search, Filters; New folder on Manage; Open original on an article). At 375 px all three actions keep 44 px targets and the title pill stays at least 120 px wide.
+   - Article: Back disc, a pill with the list's name (hidden while the hero is expanded, as TID-083), Open original on the right. Search: Back disc and the search field as the centre pill. Settings and Manage: the same pattern.
+2. **Glassier.** The controls are about half-transparent canvas, with a stronger blur and more saturation, a bright 1 px rim, an inner top highlight and a larger, softer shadow; dark mode has a dark translucent fill and a subtle light rim. Icons keep 3:1 over a black and a white backdrop in both themes. The opaque fallbacks (reduced transparency, no `backdrop-filter`) stay.
+3. **Frostier backdrop.** Content under the header is washed to near-canvas and heavily blurred, at full strength behind the controls, then fades out smoothly over about 2 rem below them. The solid strip under the status bar stays, with no seam. `--header-h` stays the header's measured height.
+4. **Menu icon.** Two horizontal round-capped lines in a custom inline SVG, the lower about 65% of the upper, both starting on the left, the same stroke weight as the lucide icons. The accessible name stays "Open navigation".
+5. **Desktop (lg and up).** Keeps the TID-084 bar; the title is plain text on it, as before.
+6. **Kept.** TID-075 reveal drawers, TID-080/082 search layering, TID-083 hero, swipe-back, 44 px targets, visible keyboard focus, no `style=` attributes, new `--c-*` tokens in `DESIGN_SYSTEM.md`.
+
+**Out of scope:** an animated or refractive effect, glass on the bottom bar or toasts, any API change.
+
+**Tests:** `e2e/specs/tid-085-glass-header.spec.ts` supersedes `tid-084-glass-header.spec.ts` (layout, no overlap at 375 px and 200% text, truncation, menu icon, contrast, fallbacks); `tid-075`, `tid-078`, `tid-080` and `tid-083` specs adjusted where they assumed the old title.
 
 ### TID-081: Related results by meaning in search
 

@@ -388,11 +388,11 @@ test.describe('TID-006 theming extras', () => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto('/all');
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(246, 245, 241)');
-    // TID-075: the header glass runs from the light canvas to the canvas at 75%, blurred behind.
+    // TID-075: the header glass runs from the light canvas to the canvas at 82% (TID-085), blurred behind.
     // TID-084: the glass is the header's own layer.
     await expect(page.locator('header .glass-header')).toHaveCSS(
       'background-image',
-      /linear-gradient\(rgb\(246, 245, 241\).*rgba\(246, 245, 241, 0\.75\)/,
+      /linear-gradient\(rgb\(246, 245, 241\).*rgba\(246, 245, 241, 0\.82\)/,
     );
   });
 });

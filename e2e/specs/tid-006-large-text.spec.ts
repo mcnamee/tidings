@@ -21,7 +21,11 @@ test.describe('TID-006 large text (M1-M3) and toast offset (m2)', () => {
     test.skip(testInfo.project.name.startsWith('desktop'), 'phone width only');
   });
 
-  test('M1: header title wraps to two lines instead of truncating to one', async ({ page }) => {
+  // TID-085 (owner): a header title is one line with an ellipsis in its glass pill (two lines only when
+  // the pill is very narrow). At 200% text it must still never be clipped by the pill or push a control off.
+  test('M1: header title stays inside its pill at 200% text, one line with an ellipsis', async ({
+    page,
+  }) => {
     await page.goto('/manage/import');
     const title = page.getByRole('heading', { level: 1 });
     await expect(title).toBeVisible();
@@ -32,20 +36,14 @@ test.describe('TID-006 large text (M1-M3) and toast offset (m2)', () => {
         h: el.getBoundingClientRect().height,
         lineH: parseFloat(cs.lineHeight),
         text: el.textContent ?? '',
-        clippedX: el.scrollWidth > el.clientWidth,
-        lineClamp: cs.getPropertyValue('-webkit-line-clamp'),
+        overflow: cs.textOverflow,
         header: document.querySelector('header')!.getBoundingClientRect().height,
       };
     });
     expect(m.text).toBe('Import from OPML');
-    // Two lines are allowed: taller than one line, and no more than two.
-    expect(m.h).toBeGreaterThan(m.lineH * 1.5);
+    // At most two lines, and when the text is wider than the pill it is cut with an ellipsis.
     expect(m.h).toBeLessThanOrEqual(m.lineH * 2 + 1);
-    // Nothing is cut sideways, and the title is clamped at two lines (design: wrap to 2, then ellipsis).
-    // Whether a third line is needed depends on the platform's system font (Linux CI fonts are wider
-    // than macOS/iOS), so assert the clamp itself rather than "no vertical overflow".
-    expect(m.clippedX).toBe(false);
-    expect(m.lineClamp).toBe('2');
+    expect(m.overflow).toBe('ellipsis');
     expect(m.header).toBeGreaterThan(56);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
@@ -210,9 +208,9 @@ test.describe('TID-006 desktop header alignment (m1)', () => {
       range.selectNodeContents(h1);
       const column = document.querySelector('#main > div')!.getBoundingClientRect();
       return {
-        // Since TID-062 the sidebar toggle leads the header row; the row starts at the column edge.
-        title: document.querySelector('header button svg')!.getBoundingClientRect().left,
-        text: document.querySelector('header button svg')!.getBoundingClientRect().left,
+        // Since TID-062 the sidebar toggle leads the header row; since TID-084 it is a glass disc on the column edge.
+        title: document.querySelector('header button')!.getBoundingClientRect().left,
+        text: document.querySelector('header button')!.getBoundingClientRect().left,
         column: column.left,
         columnW: column.width,
         headerW: document.querySelector('header')!.getBoundingClientRect().width,
@@ -220,8 +218,8 @@ test.describe('TID-006 desktop header alignment (m1)', () => {
       };
     });
     // Lists use the wide magazine column since TID-062, so only the alignment is checked here.
-    expect(Math.abs(e.title - e.column)).toBeLessThanOrEqual(3); // the icon's own 2px inset
-    expect(Math.abs(e.text - e.column)).toBeLessThanOrEqual(3);
+    expect(Math.abs(e.title - e.column)).toBeLessThanOrEqual(1);
+    expect(Math.abs(e.text - e.column)).toBeLessThanOrEqual(1);
     // The header background still spans the whole main area.
     expect(e.headerW).toBe(e.mainW);
   });

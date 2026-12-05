@@ -94,8 +94,11 @@ These two blocks are the single source of truth. `docs/ux/check-contrast.mjs` re
   --c-scrim: rgb(20 19 17 / 0.45);
   --c-reveal-shade: rgb(246 245 241 / 0.75);
   --c-glass: rgb(246 245 241 / 0.75);
-  --c-glass-rim: rgb(29 28 26 / 0.14);
-  --sh-glass: 0 4px 16px rgb(29 28 26 / 0.12), 0 1px 3px rgb(29 28 26 / 0.1);
+  --c-glass-ctl: rgb(246 245 241 / 0.5);
+  --c-glass-wash: rgb(246 245 241 / 0.82);
+  --c-glass-rim: rgb(255 255 255 / 0.7);
+  --c-glass-hi: rgb(255 255 255 / 0.75);
+  --sh-glass: 0 0 0 0.5px rgb(29 28 26 / 0.1), 0 10px 28px rgb(29 28 26 / 0.16), 0 2px 6px rgb(29 28 26 / 0.1);
   --sh-2: 0 8px 24px rgb(29 28 26 / 0.14), 0 2px 6px rgb(29 28 26 / 0.08);
   --sh-3: 0 16px 40px rgb(29 28 26 / 0.2), 0 4px 10px rgb(29 28 26 / 0.1);
   --img-filter: none;
@@ -129,8 +132,11 @@ These two blocks are the single source of truth. `docs/ux/check-contrast.mjs` re
   --c-scrim: rgb(0 0 0 / 0.6);
   --c-reveal-shade: rgb(0 0 0 / 0.6);
   --c-glass: rgb(19 20 23 / 0.75);
-  --c-glass-rim: rgb(255 255 255 / 0.18);
-  --sh-glass: 0 4px 16px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
+  --c-glass-ctl: rgb(19 20 23 / 0.6);
+  --c-glass-wash: rgb(19 20 23 / 0.82);
+  --c-glass-rim: rgb(255 255 255 / 0.2);
+  --c-glass-hi: rgb(255 255 255 / 0.16);
+  --sh-glass: 0 0 0 0.5px rgb(0 0 0 / 0.5), 0 10px 28px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.4);
   --sh-2: 0 8px 24px rgb(0 0 0 / 0.5);
   --sh-3: 0 16px 40px rgb(0 0 0 / 0.6);
   --img-filter: brightness(0.9);
@@ -476,7 +482,7 @@ Motion explains where something came from; it is never decoration. Nothing anima
 Specific behaviours:
 
 - Drawer and Filters panel (TID-075, reveal style, below lg): the page card translates by the panel's width (right for the drawer, left for Filters) over 300 ms with `--ease-ios`, rounding its revealing corners to 28 px, a shade fading to 0.7 and the fixed panel underneath parallaxing from 30% of its width; close is the reverse, same time and ease. From lg the Filters overlay keeps `translateX(100%)` to `0`, 200 ms, with the scrim fading 0 to 1, and its close is the reverse.
-- Glass (TID-075): `--c-glass` is the canvas (`--c-bg`) at 75% alpha, so the header, the status bar strip (theme-color) and the list read as one colour; headers use the `glass-header` layer (restyled in TID-084, section 15; the earlier `glass-bar` class is gone): from lg a gradient from solid canvas at the top edge (so it runs on from the status bar without a seam) to `--c-glass` at the bottom, with `backdrop-filter: blur(24px) saturate(1.6)`, and a solid `--c-bg` where it is unsupported. Revealed page card (owner request, 2026-12-04/05): it casts a shadow onto the panel (`--reveal-shadow-a`, 0.28 light, 0.7 dark), offset down with a negative spread so none of it shows above the page's top edge, and scaled by openness. Its shade is `--c-reveal-shade`, the canvas at 75% in light (the page washes out lighter) and black at 60% in dark (it darkens), at up to 0.7 opacity. Modal sheets keep `--c-scrim`.
+- Glass (TID-075): `--c-glass` is the canvas (`--c-bg`) at 75% alpha, so the header, the status bar strip (theme-color) and the list read as one colour; headers use the `glass-header` layer (restyled in TID-084, section 15; the earlier `glass-bar` class is gone): from lg a gradient from solid canvas at the top edge (so it runs on from the status bar without a seam) to `--c-glass` at the bottom, with `backdrop-filter: blur(24px) saturate(1.6)`, and a solid `--c-bg` where it is unsupported. Revealed page card (owner request, 2026-12-04/05): it casts a shadow onto the panel (`--reveal-shadow-a`, 0.28 light, 0.7 dark), offset down with a negative spread so none of it shows above the page's top edge, and scaled by openness. Its shade is `--c-reveal-shade`, the canvas at 75% in light (the page washes out lighter) and black at 60% in dark (it darkens), at up to 0.7 opacity. Modal sheets keep `--c-scrim`. TID-085 note: the header layer now washes with `--c-glass-wash` (0.82) and controls fill with `--c-glass-ctl`; see section 15.
 - Reveal panels (TID-075 follow-up): the drawer and the Filters panel use `bg-canvas`, matching the status bar strip and the page, so an open sidebar reads as one colour.
 - Toast: slides up 12px and fades in over 200 ms; fades out over 150 ms.
 - Skeletons: opacity pulse (`animate-skeleton`), not a travelling shimmer. They are `bg-sunken`.
@@ -779,36 +785,63 @@ Screen detail is in `screens/article-hero.md`. This section lists only what the 
 
 ---
 
-## 15. Glass header and controls (TID-084)
+## 15. Glass header and controls (TID-084, reworked in TID-085)
 
 Owner request 2026-12-05: the header should look like an iOS "liquid glass" header (reference: `reviews/header-glass/reference.png`): no bar, a soft blur that fades out downward, round glass controls floating on it. One pattern serves every screen with a header: the shell (lists, settings, manage), the article and search.
 
-**New tokens** (both in section 2.2):
+TID-085 (owner, after seeing TID-084 on an iPhone: "needs to be glassier", "a layout similar to the Claude one", "menu icon like Claude's"; references `reviews/header-glass/reference-claude.png` and `owner-iphone-v1.png`) changes the layout to three floating glass shapes in one row, makes the glass more see-through and the backdrop frostier, and replaces the Menu icon. Screenshots: `reviews/tid-085/`.
+
+**Tokens** (all in section 2.2; the first three are new in TID-085):
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--c-glass-rim` | `rgb(29 28 26 / 0.14)` | `rgb(255 255 255 / 0.18)` | The 1 px rim around a glass control (an inset `box-shadow`, so it adds no size). Not a text colour, so it has no contrast pair. |
-| `--sh-glass` | soft, 0.12 alpha | soft, 0.5 alpha | The drop shadow under a glass control. Not a `--c-` token. |
+| `--c-glass-ctl` | canvas at 0.5 alpha | canvas at 0.6 alpha | The fill of a glass control (disc, title pill, action pill, search field). Dark is higher so the icon keeps 3:1 over a white backdrop (3.5:1). |
+| `--c-glass-wash` | canvas at 0.82 alpha | canvas at 0.82 alpha | The header layer's wash: what scrolls under the header is covered to near canvas. |
+| `--c-glass-hi` | `rgb(255 255 255 / 0.75)` | `rgb(255 255 255 / 0.16)` | The inner top highlight of a control (`inset 0 1px 1px`). Not a text colour, so no contrast pair. |
+| `--c-glass-rim` | `rgb(255 255 255 / 0.7)` | `rgb(255 255 255 / 0.2)` | The bright 1 px rim of a control (inset, so it adds no size). No contrast pair. |
+| `--sh-glass` | 0.5 px edge, 28 px blur at 0.16, 6 px at 0.1 | edge, 28 px at 0.55, 6 px at 0.4 | The lift under a control. Not a `--c-` token. The 0.5 px edge keeps a pale control readable on pale canvas. |
+| `--c-glass` | unchanged (canvas at 0.75) | unchanged | Only the hero's status-bar haze now. |
 
-### 15.1 `glass-header`: the blur layer
+### 15.1 Layout (below lg)
+
+One row, `min-h-14` with 8 px above and below, 8 px between the shapes, on the 16 px gutters (so the frame is 60 px with no safe area, as before):
+
+1. **Disc** (left): 44 x 44, `glass-ctl`. Menu on lists, Back on the sub-pages, the article and search.
+2. **Title pill** (centre): `glass-ctl glass-title`, `min-h-11`, `flex-1 min-w-0`, `px-[14px]` (px, so it does not grow with the text size), the text centred, `text-base font-bold`, one line with an ellipsis (`truncate`). Exception for large text: the pill is a size container (`@container/title`), and when it is narrower than 5.5rem inside its padding (rem grows with the text size, the pill does not: 7.7rem at 100%, 3.8rem at 200%) the title may take two lines (`line-clamp-2`), as TID-006 M1 required of every header title and TID-078 M2 of the topic name. The header then grows with it. It takes the width between the disc and the action pill. At 375 px with three actions that is 151 px (the title pill must stay at least about 120 px; Manage's "New folder" leaves 143 px).
+   - **Second line**, optional, `text-xs text-fg-muted`, centred, one line: (a) the context line the header already had: with a topic chosen on All articles, the topic's name is the title and "All articles" is the second line (both stay inside the one h1, in that DOM order, so the heading still reads "All articles Formula 1"; `flex-col-reverse` puts the kicker beneath); (b) otherwise on a list route, the unread count "8 unread" from `/api/counts` that the shell already keeps (`useRouteUnread`; no request is added; nothing is shown at 0); (c) otherwise nothing and the title is centred vertically. The home list shows the Tidings lockup alone (it would not fit a second line in 44 px). In the narrow case (large text) the second line is visually hidden but still read (`sr-only`), so the title gets the room.
+   - The folder or feed emoji is part of the name and stays with the title.
+   - Two lines are 20 px (title) and 16 px (second line) plus 4 px above and below: 44 px, so the header does not grow.
+   - The h1 is inside the pill; the second line is a sibling `<p>` (not in the heading), except the topic kicker above.
+3. **Action pill** (right): as TID-084 (`HeaderActions` portals into it; plain `size-11` buttons; `:empty` is hidden). With no actions the title pill extends to the right gutter.
+
+Other screens: **article** is Back disc, a title pill with the list's name (`hero-title`: it fades out with the hero, as the title did in TID-083, so an expanded hero shows only the two round buttons over the photo), and Open original in the action pill. **Search** is the Back disc and the search field as the centre pill: the form is the `glass-ctl`, the input inside is transparent with `rounded-full pl-4 pr-11`, and the clear button is a round 44 px target inside it. **Settings and Manage** are the shell pattern; Manage's "New folder" is a text button in the action pill.
+
+From `lg` the title is plain text on the bar, as TID-084 (no pill: `glass-title` removes the glass at 64 rem, the text is left-aligned and `lg:text-lg lg:font-semibold`). The disc, the action pill and the search field keep the glass at every width so the controls match.
+
+### 15.2 `glass-header`: the frosted backdrop
 
 - A layer inside the `<header>` (`position: absolute; z-index: -1; pointer-events: none; aria-hidden`), never the header's own background. The header and its controls keep catching taps; the layer's fade zone below the header does not, so the list under it stays tappable.
-- Below `lg` it extends 1 rem below the header and carries: `backdrop-filter: blur(24px) saturate(1.6)` (and `-webkit-`), a background that is solid `--c-bg` from the top to `safe-area-inset-top + 0.5rem` (so the status-bar strip, `theme-color`, runs on with no seam) then `--c-glass`, and a `mask-image` (and `-webkit-mask-image`) that is opaque until 3 rem from the bottom and transparent at the bottom edge. There is no border. `--header-h` is the header's height as before, so the content's top padding is unchanged and the first row sits half-faded under the fade zone.
-- From `lg` the layer is the TID-075 bar: it fills the header, has the canvas-to-glass gradient, the blur and a hairline `--c-border` underneath, with no mask. Why: on desktop the header is an in-flow sticky row of the content column, beside a sidebar, over a list that is not full-bleed. A fading veil there would smear the column's top edge and give the sidebar and the column no shared line.
+- Below `lg` it extends **2 rem** below the header and carries `backdrop-filter: blur(28px) saturate(1.5)` (and `-webkit-`). The background is solid `--c-bg` from the top to `safe-area-inset-top + 0.5rem` (so the status-bar strip, `theme-color`, runs on with no seam), then ramps to `--c-glass-wash` (0.82) by `safe-area-inset-top + 1.5rem`, so behind the controls it is at full strength. A `mask-image` (and `-webkit-mask-image`) keeps it opaque until 2 rem from the bottom, then fades over five stops (1, 0.78, 0.4, 0.12, 0), which reads as an eased fade, not a line. No border. `--header-h` is the header's height as before; the first row sits half-faded under the fade zone.
+- From `lg` the layer is the TID-075 bar: it fills the header, has the canvas-to-wash gradient, the blur and a hairline `--c-border` underneath, with no mask. Why: on desktop the header is an in-flow sticky row of the content column, beside a sidebar, over a list that is not full-bleed. A fading veil there would smear the column's top edge and give the sidebar and the column no shared line.
 - The article's `hero-glass` is this layer; the hero fades it with `opacity` (section 14).
-- Fallbacks, in the CSS source order that makes them win: the base rule is an opaque `--c-bg` with the hairline; the blur, gradient and mask are inside `@supports (backdrop-filter or -webkit-backdrop-filter)`; `@media (prefers-reduced-transparency: reduce)` puts the opaque rule back (no blur, no mask, hairline). Do not wrap the glass in `prefers-reduced-transparency: no-preference`: browsers that do not know the feature (Safari) would lose the glass.
+- Fallbacks, in the CSS source order that makes them win: the base rule is an opaque `--c-bg` with the hairline; the blur, wash and mask are inside `@supports (backdrop-filter or -webkit-backdrop-filter)`; `@media (prefers-reduced-transparency: reduce)` puts the opaque rule back (no blur, no mask, hairline). Do not wrap the glass in `prefers-reduced-transparency: no-preference`: browsers that do not know the feature (Safari) would lose the glass.
 
-### 15.2 `glass-ctl`: discs and the pill
+### 15.3 `glass-ctl`: the controls
 
-- **Disc.** `glass-ctl` on a 44 x 44 round button (Menu, Back, search Back). It sits on the 16 px gutter (no negative margin; the shape is visible now). The icon is `size-6`, `text-fg`.
-- **Pill.** The shell's header-actions slot (`HeaderActions` portals into it) is itself a `glass-ctl`, a flex row with no gap and no padding. Its buttons are plain `size-11 rounded-full` with `active:bg-sunken`; they carry no glass of their own (a backdrop filter inside another one would blur nothing). It is `:empty { display: none }`, so a screen with no actions has no pill. With one action it is a disc; Manage's "New folder" is a text pill with `px-4`.
-- **Surface.** `background-color: var(--c-glass)`, `backdrop-filter: blur(24px) saturate(1.6)`, `box-shadow: inset 0 0 0 1px var(--c-glass-rim), var(--sh-glass)`, `border-radius: 9999px`. Opaque `--c-bg` under no support or reduced transparency (the rim and shadow stay).
-- **Contrast.** The icon (`--c-text`) on the glass over a worst-case black and white backdrop, computed by compositing `--c-glass` over each: light 8.6:1 over black and 16.0:1 over white; dark 14.0:1 over black and 6.0:1 over white (all at least the 3:1 a graphic needs; `e2e/specs/tid-084-glass-header.spec.ts` recomputes it from the rendered colours). The disabled "Mark all as read" icon uses `--c-text-muted`, which is a disabled control and exempt.
-- **Focus.** The global ring (section 10) is drawn inside the control (`outline-offset: -4px`, keyboard modality only, TID-069) and forced round. Inside, it is judged against the glass (3.9:1 light and 4.2:1 dark at worst, over black and white) and a pill's edge cannot clip it. The 6 px halo of TID-083 is no longer used. Forced colours: the control gets a 1 px `ButtonText` border.
-- **Touch.** Disc 44 x 44. Pill at least 44 high and 44 per action.
+- **Surface.** `background-color: var(--c-glass-ctl)`, `backdrop-filter: blur(28px) saturate(1.8)`, `box-shadow: inset 0 0 0 1px var(--c-glass-rim), inset 0 1px 1px var(--c-glass-hi), var(--sh-glass)`, `border-radius: 9999px`. A control sits on top of the wash layer and blurs it again, which is what frosts it; over a photo (the hero) it is see-through. Opaque `--c-bg` under no support or reduced transparency (the rim, highlight and shadow stay).
+- **Disc.** 44 x 44 round button on the 16 px gutter. The icon is `size-6`, `text-fg`.
+- **Pill.** The shell's header-actions slot is itself a `glass-ctl`, a flex row with no gap and no padding. Its buttons are plain `size-11 rounded-full` with `active:bg-sunken` and no glass of their own (a backdrop filter inside another one would blur nothing). `:empty { display: none }`. With one action it is a disc; Manage's "New folder" is a text pill with `px-4`.
+- **Contrast.** Icons (`--c-text`) on the control over a worst-case black and white backdrop, `--c-glass-ctl` composited over each: light 4.0:1 over black and 16.3:1 over white; dark 14.2:1 over black and 3.5:1 over white (at least the 3:1 a graphic needs; the e2e spec recomputes it from the rendered colours). Text (the title and the second line) always has the wash layer behind the control, so it is judged through both: the wash over a black or white backdrop, then the control over that. Title `--c-text`: 12.8:1 and 15.7:1 light, 13.6:1 and 11.2:1 dark. Second line `--c-text-muted`: 5.4:1 and 6.6:1 light, 7.3:1 and 6.0:1 dark (4.5:1 needed, asserted in the e2e spec). The disabled "Mark all as read" icon uses `--c-text-muted`, which is a disabled control and exempt.
+- **Focus.** The global ring (section 10) is drawn inside the control (`outline-offset: -4px`, keyboard modality only, TID-069) and forced round, so a pill's edge cannot clip it. Forced colours: the control gets a 1 px `ButtonText` border.
+- **Touch.** Disc 44 x 44. Title pill, search field and action pill at least 44 high; 44 per action.
 
-### 15.3 Rules
+### 15.4 The Menu icon
 
-- A new header control is either a disc (left) or an action inside the pill (right). Do not build a third kind.
-- Do not put text under the blur that needs to stay readable behind it: the title is `text-fg` on the layer, and the layer is at its most solid there.
+A custom inline SVG (`shell/MenuIcon.tsx`, no `style` attribute): two horizontal lines in a 24 x 24 box, `stroke: currentColor`, `stroke-width: 1.75` (the weight of the lucide icons in the app), round caps. The top line runs x 4 to 20 at y 8.5; the bottom line x 4 to 14.4 at y 15.5, 65% of the top, both starting on the left like the Claude app's. The button keeps its accessible name "Open navigation" (and "Show sidebar" / "Hide sidebar" from lg).
+
+### 15.5 Rules
+
+- A header control is a disc (left), the title pill (centre) or an action inside the pill (right). Do not build a fourth kind.
+- Text in the title pill is on a wash, never on raw content. Keep the second line to one short phrase.
 - Motion: no new motion. The layer and controls move with the page card (TID-075 reveal) and the article layer (slide, swipe) because they are inside the header frame that moves.
+- Real-device check pending (owner's iPhone): the blur and fade in Safari, the status-bar seam in the installed app, scroll smoothness on image-heavy lists, the glass over the article photo and while the menu slides.

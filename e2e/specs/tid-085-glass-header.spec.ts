@@ -4,15 +4,17 @@ import { clearListData, seedListData } from '../support/list-data.ts';
 import { scrollTo } from '../support/scroll.ts';
 import { expect, signedInTest as test } from '../support/test.ts';
 
-// TID-084: the glass header. No bar: a blur layer that fades out downward, a round glass disc on
+// TID-085 (supersedes TID-084): the glass header. No bar: a blur layer that fades out downward, a round glass disc on
 // the left and one glass pill for the actions on the right, on every screen with a header (the
 // shell, the article, search). Real Worker, seeded D1, images served by route interception.
 // 375 px light and dark (mobile projects); the lg bar and the shared controls on the desktop
-// projects. TID_084_SHOTS=<dir> also writes the review screenshots (mobile projects).
+// projects. TID_085_SHOTS=<dir> also writes the review screenshots (mobile projects).
 
 const NOW = Math.floor(Date.now() / 1000);
 const IMG = 'https://img.e2e.test';
-const SHOTS = process.env.TID_084_SHOTS;
+const SHOTS = process.env.TID_085_SHOTS;
+/** The control fill: the canvas at 50% (light) or 60% (dark) alpha. */
+const GLASS_ALPHA = /0\.(5|6)\)$/;
 
 // A deliberately busy picture (black and white checks): the worst case under a header.
 const BUSY = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
@@ -28,8 +30,8 @@ const LONG =
 test.beforeEach(async ({ page }) => {
   clearListData();
   seedListData({
-    folders: [],
-    subs: [{ id: 's84', feedId: FEED, title: 'Glass Feed' }],
+    folders: [{ id: 'f85', name: '\u{1F3CE}️ F1' }],
+    subs: [{ id: 's84', feedId: FEED, title: 'Glass Feed', folderId: 'f85' }],
     entries: [
       {
         id: 9861,
@@ -150,14 +152,15 @@ test.describe('shell header (lists), 375 px', () => {
     expect(header.border).toBe('0px');
 
     const css = await style(layer(page));
-    expect(css.backdrop).toContain('blur(24px)');
+    expect(css.backdrop).toContain('blur(28px)');
+    expect(css.backdrop).toContain('saturate(1.5)');
     expect(css.borderBottom).toBe('0px');
     // The fade: a mask that runs from opaque to transparent, top to bottom.
     expect(css.mask).toMatch(/linear-gradient\(/);
     expect(css.mask).toMatch(/rgb\(0, 0, 0\).*rgba\(0, 0, 0, 0\)/);
-    // The top is solid canvas (the status-bar strip runs on from it without a seam).
+    // The top is solid canvas (the status-bar strip runs on from it without a seam), then a strong wash.
     expect(rgba(css.bgImage.match(/rgba?\([^)]*\)/)![0]).a).toBe(1);
-    expect(css.bgImage).toMatch(/rgba\(\d+, \d+, \d+, 0\.75\)/);
+    expect(css.bgImage).toMatch(/rgba\(\d+, \d+, \d+, 0\.82\)/);
 
     // The layer is behind the controls and does not catch taps (its fade zone sits over the list).
     await expect(layer(page)).toHaveCSS('pointer-events', 'none');
@@ -165,7 +168,8 @@ test.describe('shell header (lists), 375 px', () => {
     // It reaches below the header, which is what makes the fade.
     const lb = (await layer(page).boundingBox())!;
     const hb = (await page.locator('header').first().boundingBox())!;
-    expect(lb.y + lb.height).toBeGreaterThan(hb.y + hb.height + 8);
+    // ... by 2 rem (32 px), the fade zone.
+    expect(Math.round(lb.y + lb.height - (hb.y + hb.height))).toBe(32);
     expect(Math.abs(lb.y - hb.y)).toBeLessThanOrEqual(1);
   });
 
@@ -197,7 +201,7 @@ test.describe('shell header (lists), 375 px', () => {
     const css = await style(menu(page));
     expect(css.radius).toBe('9999px');
     expect(css.backdrop).toContain('blur');
-    expect(css.bg).toMatch(/0\.75\)$/);
+    expect(css.bg).toMatch(GLASS_ALPHA);
     expect(css.shadow).not.toBe('none');
     expect(css.shadow).toContain('inset'); // the rim
     // On the 16 px gutter (it had a -8 px margin when it was a bare icon).
@@ -211,7 +215,7 @@ test.describe('shell header (lists), 375 px', () => {
     const css = await style(p);
     expect(css.radius).toBe('9999px');
     expect(css.backdrop).toContain('blur');
-    expect(css.bg).toMatch(/0\.75\)$/);
+    expect(css.bg).toMatch(GLASS_ALPHA);
     expect(css.shadow).toContain('inset');
     const box = await size(p);
     expect(box.h).toBeGreaterThanOrEqual(43.5);
@@ -233,7 +237,90 @@ test.describe('shell header (lists), 375 px', () => {
     expect(Math.round(375 - (pb.x + pb.width))).toBe(16);
   });
 
-  test('AC4: the title is plain text on the layer and a long name still clamps to two lines', async ({
+  test('AC1: the title is a glass pill, centred between the Menu disc and the actions pill, and nothing overlaps', async ({
+    page,
+  }) => {
+    await page.goto('/folders/f85');
+    const h1 = page.locator('header h1');
+    await expect(h1).toContainText('F1');
+    const titlePill = h1.locator('..');
+    const css = await style(titlePill);
+    expect(css.radius).toBe('9999px');
+    expect(css.backdrop).toContain('blur(28px)');
+    expect(css.bg).toMatch(GLASS_ALPHA);
+    expect(css.shadow).toContain('inset');
+    await expect(h1).toHaveCSS('font-weight', '700');
+    await expect(h1).toHaveCSS('text-align', 'center');
+    const d = (await menu(page).boundingBox())!;
+    const t = (await titlePill.boundingBox())!;
+    const p = (await pill(page).boundingBox())!;
+    // One row, 8 px between the shapes, the pill takes the free width, at least about 120 px.
+    expect(Math.abs(t.y + t.height / 2 - (d.y + d.height / 2))).toBeLessThanOrEqual(1);
+    expect(Math.round(t.x - (d.x + d.width))).toBe(8);
+    expect(Math.round(p.x - (t.x + t.width))).toBe(8);
+    expect(t.width).toBeGreaterThanOrEqual(120);
+    expect(t.height).toBeGreaterThanOrEqual(43.5);
+    // The text is centred in the pill.
+    const text = await h1.evaluate((e) => {
+      const r = document.createRange();
+      r.selectNodeContents(e);
+      const b = r.getBoundingClientRect();
+      return { mid: b.x + b.width / 2 };
+    });
+    expect(Math.abs(text.mid - (t.x + t.width / 2))).toBeLessThanOrEqual(2);
+    // The emoji stays with the title.
+    await expect(h1).toHaveText('\u{1F3CE}️ F1');
+    await shot(page, test.info().project.name, 'list-f1-title');
+  });
+
+  test('AC1: the second line is the unread count, centred beneath the title (no new request)', async ({
+    page,
+  }) => {
+    const counts: string[] = [];
+    page.on('request', (r) => {
+      if (r.url().includes('/api/counts')) counts.push(r.url());
+    });
+    await page.goto('/folders/f85');
+    const unread = page.getByTestId('header-unread');
+    await expect(unread).toHaveText('22 unread');
+    expect(counts.length).toBeLessThanOrEqual(1); // the shell's own, nothing extra
+    const u = (await unread.boundingBox())!;
+    const h = (await page.locator('header h1').boundingBox())!;
+    expect(u.y).toBeGreaterThanOrEqual(h.y + h.height - 2); // beneath
+    const pillBox = (await unread.locator('..').boundingBox())!;
+    expect(Math.abs(u.x + u.width / 2 - (pillBox.x + pillBox.width / 2))).toBeLessThanOrEqual(2);
+    // It fits inside the pill and the header stays one 60 px row.
+    expect(u.y + u.height).toBeLessThanOrEqual(pillBox.y + pillBox.height);
+    expect((await page.locator('header').first().boundingBox())!.height).toBe(60);
+    // Muted text on the pill over the wash: 4.5:1 at the worst backdrop.
+    const m = await page.evaluate(() => {
+      const el = document.querySelector('[data-testid="header-unread"]')!;
+      const pillEl = el.parentElement!;
+      const layerEl = document.querySelector('header .glass-header')!;
+      const wash = getComputedStyle(layerEl)
+        .backgroundImage.match(/rgba\([^)]*\)/g)!
+        .at(-1)!;
+      return {
+        fg: getComputedStyle(el).color,
+        ctl: getComputedStyle(pillEl).backgroundColor,
+        wash,
+      };
+    });
+    for (const backdrop of [
+      [0, 0, 0],
+      [255, 255, 255],
+    ]) {
+      const over = (top: string, under: number[]) => {
+        const c = rgba(top);
+        return c.c.map((v, i) => v * c.a + under[i]! * (1 - c.a));
+      };
+      const bg = over(m.ctl, over(m.wash, backdrop));
+      const [hi, lo] = [lum(bg), lum(rgba(m.fg).c)].sort((a, b) => b - a);
+      expect((hi! + 0.05) / (lo! + 0.05), JSON.stringify(m)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  test('AC1: a long title truncates to one line inside the pill at 100% (up to two at 200% text) and never runs under the actions', async ({
     page,
   }) => {
     const feedTitle =
@@ -257,15 +344,82 @@ test.describe('shell header (lists), 375 px', () => {
     const h1 = page.locator('header h1');
     await expect(h1).toContainText('A very long feed name');
     await expect(h1).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    const lines = await h1.evaluate((e) => {
-      const lh = parseFloat(getComputedStyle(e).lineHeight);
-      return Math.round(e.getBoundingClientRect().height / lh);
+    for (const scale of ['100%', '200%']) {
+      await page.evaluate((s) => {
+        document.documentElement.style.fontSize = s;
+      }, scale);
+      const m = await h1.evaluate((e) => {
+        const lh = parseFloat(getComputedStyle(e).lineHeight);
+        return {
+          lines: Math.round(e.getBoundingClientRect().height / lh),
+          truncated: e.scrollWidth > e.clientWidth,
+          overflow: getComputedStyle(e).textOverflow,
+        };
+      });
+      if (scale === '200%') await shot(page, test.info().project.name, 'text-200');
+      expect(m.overflow, scale).toBe('ellipsis');
+      if (scale === '100%') {
+        // One line, cut with an ellipsis.
+        expect(m.lines).toBe(1);
+        expect(m.truncated).toBe(true);
+      } else {
+        // 200% text: the pill is narrower than 5.5rem, so up to two lines (TID-006 M1).
+        expect(m.lines).toBeLessThanOrEqual(2);
+      }
+      const d = (await menu(page).boundingBox())!;
+      const t = (await h1.locator('..').boundingBox())!;
+      const p = (await pill(page).boundingBox())!;
+      const text = (await h1.boundingBox())!;
+      expect(t.x, scale).toBeGreaterThanOrEqual(d.x + d.width);
+      expect(t.x + t.width, scale).toBeLessThanOrEqual(p.x);
+      expect(text.x + text.width, scale).toBeLessThanOrEqual(t.x + t.width);
+      expect(t.width, scale).toBeGreaterThanOrEqual(100);
+      // The controls stay 44 px and inside the viewport; nothing scrolls sideways.
+      expect(p.x + p.width, scale).toBeLessThanOrEqual(375);
+      expect((await size(menu(page))).w, scale).toBeGreaterThanOrEqual(43.5);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        ),
+        scale,
+      ).toBe(true);
+    }
+  });
+
+  test('AC4: the Menu icon is the two-line one: round caps, the lower line about 65% of the upper, same stroke as the rest', async ({
+    page,
+  }) => {
+    const svg = menu(page).locator('svg');
+    await expect(svg).toHaveAttribute('data-icon', 'menu-two-line');
+    await expect(menu(page)).toHaveAttribute('aria-label', 'Open navigation');
+    const lines = svg.locator('path');
+    await expect(lines).toHaveCount(2);
+    const m = await svg.evaluate((e) => {
+      const paths = [...e.querySelectorAll('path')];
+      const len = paths.map((p) => p.getTotalLength());
+      return {
+        len,
+        cap: getComputedStyle(e).strokeLinecap,
+        width: getComputedStyle(e).strokeWidth,
+        ys: paths.map((p) => p.getBBox().y),
+        xs: paths.map((p) => p.getBBox().x),
+        box: e.getBoundingClientRect().width,
+      };
     });
-    expect(lines).toBeLessThanOrEqual(2);
-    // And it never runs under the pill.
-    const t = (await h1.boundingBox())!;
-    const pb = (await pill(page).boundingBox())!;
-    expect(t.x + t.width).toBeLessThanOrEqual(pb.x);
+    expect(m.cap).toBe('round');
+    expect(m.width).toBe('1.75px');
+    expect(m.len[1]! / m.len[0]!).toBeGreaterThanOrEqual(0.6);
+    expect(m.len[1]! / m.len[0]!).toBeLessThanOrEqual(0.68);
+    expect(m.xs[0]).toBe(m.xs[1]); // both start on the left
+    expect(m.ys[1]).toBeGreaterThan(m.ys[0]!);
+    expect(m.box).toBe(24);
+    // Same stroke weight as a lucide icon beside it (the actions pill's search icon).
+    const lucide = await page
+      .getByRole('button', { name: 'Search all articles', exact: true })
+      .locator('svg')
+      .evaluate((e) => getComputedStyle(e).strokeWidth);
+    expect(lucide).toBe(m.width);
+    await expect(menu(page).locator('[style]')).toHaveCount(0);
   });
 
   test('AC1: the list scrolls up under the header and the first row clears it at rest', async ({
@@ -388,9 +542,13 @@ test.describe('settings and manage', () => {
     expect(css.radius).toBe('9999px');
     expect(css.backdrop).toContain('blur');
     expect((await size(back)).w).toBeGreaterThanOrEqual(43.5);
-    const pills = page.locator('header div.glass-ctl');
+    const pills = page.locator('header div.glass-ctl:empty');
     await expect(pills).toHaveCount(1);
     await expect(pills).toBeHidden();
+    // The title pill takes the free width up to the right gutter.
+    const t = (await page.locator('header h1').locator('..').boundingBox())!;
+    expect(Math.round(375 - (t.x + t.width))).toBe(16);
+    await expect(page.locator('header h1')).toHaveText('Add a feed');
   });
 });
 
@@ -405,7 +563,7 @@ test.describe('article header', () => {
     const glass = frame.locator('.glass-header');
     await expect(glass).toHaveCSS('opacity', '1');
     const g = await style(glass);
-    expect(g.backdrop).toContain('blur(24px)');
+    expect(g.backdrop).toContain('blur(28px)');
     expect(g.borderBottom).toBe('0px');
     expect(g.mask).toMatch(/linear-gradient/);
     await expect(frame.locator('header')).toHaveCSS('border-bottom-width', '0px');
@@ -423,6 +581,17 @@ test.describe('article header', () => {
       }));
       for (const ratio of contrastsOver(m.bg, m.fg)) expect(ratio).toBeGreaterThanOrEqual(3);
     }
+    // The centre pill names the list, between the Back disc and Open original, with no overlap.
+    const title = frame.locator('.hero-title');
+    await expect(title).toHaveCSS('opacity', '1');
+    await expect(title.locator('h1')).toHaveText('All articles');
+    expect((await style(title)).backdrop).toContain('blur(28px)');
+    const bb = (await back.boundingBox())!;
+    const tb = (await title.boundingBox())!;
+    const pb = (await p.boundingBox())!;
+    expect(Math.round(tb.x - (bb.x + bb.width))).toBe(8);
+    expect(Math.round(pb.x - (tb.x + tb.width))).toBe(8);
+    expect(tb.width).toBeGreaterThanOrEqual(120);
     await shot(page, testInfo.project.name, 'article-no-image');
   });
 
@@ -435,16 +604,18 @@ test.describe('article header', () => {
     const frame = page.locator('[data-testid="article-scrim"] + div');
     await expect(frame).toHaveAttribute('data-hero', 'expanded');
     await expect(frame.locator('.glass-header')).toHaveCSS('opacity', '0');
+    await expect(frame.locator('.hero-title')).toHaveCSS('opacity', '0'); // nothing in the centre
     for (const el of [
       frame.getByRole('button', { name: 'Back' }),
       frame.getByRole('link', { name: 'Open original' }).locator('..'),
     ]) {
       expect((await style(el)).backdrop).toContain('blur');
-      expect((await style(el)).bg).toMatch(/0\.75\)$/);
+      expect((await style(el)).bg).toMatch(GLASS_ALPHA);
     }
     await scrollTo(page, 420);
     await expect(frame).toHaveAttribute('data-hero', 'collapsed');
     await expect(frame.locator('.glass-header')).toHaveCSS('opacity', '1');
+    await expect(frame.locator('.hero-title')).toHaveCSS('opacity', '1');
     await expect(frame.locator('header')).toHaveCSS('border-bottom-width', '0px');
     await shot(page, testInfo.project.name, 'article-collapsed');
   });
@@ -465,7 +636,7 @@ test.describe('search header', () => {
     await expect(page.getByTestId('search-scroll')).toBeVisible();
     const glass = sh.locator('.glass-header');
     const g = await style(glass);
-    expect(g.backdrop).toContain('blur(24px)');
+    expect(g.backdrop).toContain('blur(28px)');
     expect(g.borderBottom).toBe('0px');
     await expect(sh.locator('header')).toHaveCSS('border-bottom-width', '0px');
     const back = sh.getByRole('button', { name: 'Back' });
@@ -474,6 +645,18 @@ test.describe('search header', () => {
     const b = await style(back);
     expect(b.radius).toBe('9999px');
     expect(b.backdrop).toContain('blur');
+    // The field is the centre glass pill, between the Back disc and the right gutter.
+    const field = sh.getByRole('searchbox');
+    const fp = field.locator('..');
+    const f = await style(fp);
+    expect(f.radius).toBe('9999px');
+    expect(f.backdrop).toContain('blur(28px)');
+    expect((await size(fp)).h).toBeGreaterThanOrEqual(43.5);
+    const bb = (await back.boundingBox())!;
+    const fb = (await fp.boundingBox())!;
+    expect(Math.round(fb.x - (bb.x + bb.width))).toBe(8);
+    expect(Math.round(375 - (fb.x + fb.width))).toBe(16);
+    await expect(field).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     // TID-080/082 layering: the header frame stays above the results.
     const z = await page.evaluate(() => ({
       header: Number(
@@ -496,7 +679,7 @@ test.describe('desktop (lg and up)', () => {
     await page.goto('/all');
     await expect(firstRow(page)).toBeVisible();
     const g = await style(layer(page));
-    expect(g.backdrop).toContain('blur(24px)');
+    expect(g.backdrop).toContain('blur(28px)');
     expect(g.borderBottom).toBe('1px');
     expect(g.mask).toBe('none');
     const hb = (await page.locator('header').first().boundingBox())!;

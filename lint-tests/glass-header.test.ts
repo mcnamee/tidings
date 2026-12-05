@@ -40,7 +40,7 @@ function withoutConditionals(src: string): string {
 const rule = (src: string, selector: string) =>
   blockOf(src, new RegExp(`(^|\\n)${selector.replace('.', '\\.')}\\s*\\{`))?.text ?? '';
 
-describe('TID-084 glass header stylesheet', () => {
+describe('TID-084 and TID-085 glass header stylesheet', () => {
   const base = withoutConditionals(CSS);
 
   it('is opaque, with a hairline, where backdrop-filter is not supported', () => {
@@ -69,7 +69,7 @@ describe('TID-084 glass header stylesheet', () => {
 
   it('puts the opaque rules back under reduced transparency, after the glass', () => {
     const at = CSS.indexOf('@media (prefers-reduced-transparency: reduce)');
-    expect(at).toBeGreaterThan(CSS.lastIndexOf('-webkit-backdrop-filter: blur(24px)', at) - 1);
+    expect(at).toBeGreaterThan(CSS.lastIndexOf('-webkit-backdrop-filter: blur(28px)', at) - 1);
     let block = '';
     for (let from = 0; ;) {
       const b = blockOf(CSS, /@media \(prefers-reduced-transparency: reduce\)\s*\{/, from);
