@@ -496,7 +496,7 @@ export function AppShell() {
                   aria-hidden="true"
                   data-testid={side === 'right' ? 'filter-scrim' : 'drawer-scrim'}
                   onClick={() => (side === 'left' ? closeDrawer() : panelTap.current?.())}
-                  className={`absolute inset-0 z-40 bg-scrim opacity-0 ${
+                  className={`absolute inset-0 z-40 bg-reveal-shade opacity-0 ${
                     side === null
                       ? 'hidden'
                       : (side === 'left' ? open : panel === 'open')

@@ -92,6 +92,7 @@ These two blocks are the single source of truth. `docs/ux/check-contrast.mjs` re
   --c-toast-fg: #f4f3ef;
   --c-toast-action: #a9c2ff;
   --c-scrim: rgb(20 19 17 / 0.45);
+  --c-reveal-shade: rgb(246 245 241 / 0.75);
   --c-glass: rgb(246 245 241 / 0.75);
   --sh-2: 0 8px 24px rgb(29 28 26 / 0.14), 0 2px 6px rgb(29 28 26 / 0.08);
   --sh-3: 0 16px 40px rgb(29 28 26 / 0.2), 0 4px 10px rgb(29 28 26 / 0.1);
@@ -124,6 +125,7 @@ These two blocks are the single source of truth. `docs/ux/check-contrast.mjs` re
   --c-toast-fg: #e8e7e3;
   --c-toast-action: #9db8ff;
   --c-scrim: rgb(0 0 0 / 0.6);
+  --c-reveal-shade: rgb(0 0 0 / 0.6);
   --c-glass: rgb(19 20 23 / 0.75);
   --sh-2: 0 8px 24px rgb(0 0 0 / 0.5);
   --sh-3: 0 16px 40px rgb(0 0 0 / 0.6);
@@ -174,6 +176,7 @@ Replace the contents of `apps/web/src/index.css` with the following (keeping the
   --color-toast-fg: var(--c-toast-fg);
   --color-toast-action: var(--c-toast-action);
   --color-scrim: var(--c-scrim);
+  --color-reveal-shade: var(--c-reveal-shade);
   --shadow-raised: var(--sh-2);
   --shadow-overlay: var(--sh-3);
 }
@@ -469,7 +472,7 @@ Motion explains where something came from; it is never decoration. Nothing anima
 Specific behaviours:
 
 - Drawer and Filters panel (TID-075, reveal style, below lg): the page card translates by the panel's width (right for the drawer, left for Filters) over 300 ms with `--ease-ios`, rounding its revealing corners to 28 px, a shade fading to 0.7 and the fixed panel underneath parallaxing from 30% of its width; close is the reverse, same time and ease. From lg the Filters overlay keeps `translateX(100%)` to `0`, 200 ms, with the scrim fading 0 to 1, and its close is the reverse.
-- Glass (TID-075): `--c-glass` is the canvas (`--c-bg`) at 75% alpha, so the header, the status bar strip (theme-color) and the list read as one colour; header bars use the `glass-bar` class, a gradient from solid canvas at the top edge (so it runs on from the status bar without a seam) to `--c-glass` at the bottom, with `backdrop-filter: blur(24px) saturate(1.6)`, and a solid `--c-bg` where it is unsupported. The page card has no shadow when revealed (owner request): the shade and rounded corners separate it from the panel.
+- Glass (TID-075): `--c-glass` is the canvas (`--c-bg`) at 75% alpha, so the header, the status bar strip (theme-color) and the list read as one colour; header bars use the `glass-bar` class, a gradient from solid canvas at the top edge (so it runs on from the status bar without a seam) to `--c-glass` at the bottom, with `backdrop-filter: blur(24px) saturate(1.6)`, and a solid `--c-bg` where it is unsupported. Revealed page card (owner request, 2026-12-04/05): it casts a shadow onto the panel (`--reveal-shadow-a`, 0.28 light, 0.7 dark), offset down with a negative spread so none of it shows above the page's top edge, and scaled by openness. Its shade is `--c-reveal-shade`, the canvas at 75% in light (the page washes out lighter) and black at 60% in dark (it darkens), at up to 0.7 opacity. Modal sheets keep `--c-scrim`.
 - Reveal panels (TID-075 follow-up): the drawer and the Filters panel use `bg-canvas`, matching the status bar strip and the page, so an open sidebar reads as one colour.
 - Toast: slides up 12px and fades in over 200 ms; fades out over 150 ms.
 - Skeletons: opacity pulse (`animate-skeleton`), not a travelling shimmer. They are `bg-sunken`.

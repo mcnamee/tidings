@@ -185,6 +185,20 @@ test.describe('left drawer, revealed', () => {
     await expect(page.getByTestId('list-underlay')).toHaveCSS('transform', 'none');
     expect(await scrollY(page)).toBe(0);
   });
+  test('the page is washed lighter in light mode and darker in dark mode while the menu is open', async ({
+    page,
+  }, testInfo) => {
+    mobileOnly(testInfo.project.name);
+    await page.goto('/all');
+    await expect(firstRow(page)).toBeVisible();
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+    const shade = page.getByTestId('drawer-scrim');
+    await expect(shade).toHaveCSS('opacity', '0.7');
+    const bg = await shade.evaluate((el) => getComputedStyle(el).backgroundColor);
+    const [r = 0, g = 0, b = 0] = (bg.match(/\d+(\.\d+)?/g) ?? []).map(Number);
+    if (testInfo.project.name.endsWith('dark')) expect(r + g + b).toBeLessThan(60);
+    else expect(Math.min(r, g, b)).toBeGreaterThan(200);
+  });
 });
 
 test.describe('right Filters panel, revealed (mirrored)', () => {
