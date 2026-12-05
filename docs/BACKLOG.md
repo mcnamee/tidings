@@ -61,6 +61,7 @@ Owner: product-manager. Last updated 2026-12-01 (TID-082 added and built: search
 | TID-082 | Search: remove the scope strip and widening, stack the search layer under an open article (owner request 2026-12-01) | R4 | Built (2026-12-01, branch `tid-082-search-scope-strip`, SE) | TID-080 |
 | TID-081 | Related results by meaning in search (embeddings, ADR 0022 §7) | R4 | Ready after TID-080 | TID-080, TID-067 |
 | TID-083 | Article view restyle: full-width hero image under the status bar, card with rounded top over the photo, kicker/date/author structure (owner request 2026-12-03; design in `docs/ux/screens/article-hero.md`) | R4 | Built (2026-12-03, branch `tid-083-article-hero`, SE; real-iPhone check pending) | TID-075, TID-078 |
+| TID-084 | Glass header: iOS "liquid glass" restyle, round glass Menu/Back disc, one glass pill for the actions, progressive blur instead of a bar (owner request 2026-12-05; reference `docs/ux/reviews/header-glass/reference.png`) | R4 | Built (2026-12-05, branch `tid-084-glass-header`, SE; real-iPhone check pending) | TID-075, TID-080, TID-083 |
 | TID-023 | Persisted client cache and installable PWA shell | R3 | Ready | TID-018, 019 |
 | TID-036 | SSRF guard hardening (TID-010 follow-up) | R3 | Done (deployed 2026-11-28) | TID-010 |
 | TID-037 | Design-token drift and contrast check in CI (TID-006 follow-up) | R3 | Done (2026-11-28) | TID-006 |
@@ -1459,6 +1460,34 @@ The owner asked for search on 2026-11-30, scoped to the list they're in: "I migh
 **Out of scope:** a bookmark button, a topic kicker, an author avatar, `black-translucent` status bar, hero on phone landscape, any API change.
 
 **Tests:** unit (hero decision, collapse rules, `sameImage`, duplicate hiding, `isKnownBroken`) and e2e (`e2e/specs/tid-083-article-hero.spec.ts`: 375 px light and dark and desktop).
+
+### TID-084: Glass header (iOS "liquid glass" restyle)
+
+- **Agents:** SE, QA, UX (review), PM
+- **Depends on:** TID-075 (glass header and reveal drawers), TID-080/082 (search layering), TID-083 (article hero and its round buttons)
+- **Release:** R4
+- **Status:** Built (2026-12-05, branch `tid-084-glass-header`, SE). Needs a real-iPhone check (status-bar seam, blur fade, glass on a photo). Design in `docs/ux/DESIGN_SYSTEM.md` 15; screenshots in `docs/ux/reviews/tid-084/`. No API, worker, data or free-tier change, so no ADR.
+
+**Owner's words (2026-12-05):** "Could you make the header more like this one - the iOS glass style icons/buttons, blurry background." Reference: `docs/ux/reviews/header-glass/reference.png` (another app, iPhone).
+
+**User story:** As the owner, I want the header to float over the list as glass controls on a soft blur, like an iOS app, so that the app looks native and the page feels taller.
+
+**Acceptance criteria** (mobile first, 375 px, light and dark)
+
+1. **No bar.** Below `lg` the header has no solid background and no bottom border. The list scrolls up under it, and the area under the status bar and header is a blur (`backdrop-filter` with a `mask-image` gradient, `-webkit-` prefixed) that fades out downward. The top of it is solid canvas, so the status-bar strip runs on without a seam. `--header-h` is unchanged, so the content padding is too.
+2. **Disc.** The Menu (lists, settings, manage), Back (settings, manage, article, search) and the search Back are 44 x 44 round glass discs: translucent, a light rim, a soft shadow, a backdrop blur.
+3. **Pill.** The right-hand actions of a screen (Mark all read, Search, Filters; New folder on Manage; Open original on an article) are grouped in one glass pill, at least 44 px high, each action at least 44 px wide, with no glass of its own. A screen with no actions shows no pill.
+4. **Title.** The title is plain text on the blur and stays readable over a busy list. Long names truncate or clamp exactly as before (two lines).
+5. **Article.** In the collapsed state, and with no hero, the article uses the same discs, pill and blur. The hero's expanded state looks as in TID-083 (round glass Back and Open original over the photo, no blur layer, no title).
+6. **Search.** The search header has the same blur and a glass Back disc; the field is unchanged.
+7. **Contrast and focus.** The icon on the glass reads at 3:1 or better over a black and a white background in both themes. Every control shows the keyboard focus ring, round and inside the control.
+8. **Fallbacks.** With no `backdrop-filter` support, or with `prefers-reduced-transparency: reduce`, the header layer and the controls are opaque canvas (the header keeps a hairline) and nothing becomes unreadable.
+9. **Desktop (lg and up).** Keeps the TID-075 bar (in-flow beside the sidebar, blurred, with a hairline underneath) because there the header is a row in the content column, not a floating layer over a full-bleed list; the discs and pill are used at every width so the controls match.
+10. **Kept.** TID-075 reveal drawers (the header moves with the page card), TID-080/082 search layering (z-index order), TID-083 hero, edge swipe-back, the bottom bar, and the 44 px touch targets are unchanged. No `style=` attributes, no new `--c-*` token left out of `DESIGN_SYSTEM.md`.
+
+**Out of scope:** an animated or refractive "liquid" effect, glass on the bottom bar or the toasts, true multi-layer progressive blur, any API change.
+
+**Tests:** unit (article controls) and e2e (`e2e/specs/tid-084-glass-header.spec.ts`: the discs and pill at 375 px light and dark, blur, no bottom border, contrast, reduced-transparency fallback, desktop bar); `tid-075`, `tid-083` and `tid-006` specs updated for the new markup.
 
 ### TID-081: Related results by meaning in search
 
