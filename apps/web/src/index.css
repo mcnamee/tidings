@@ -514,10 +514,11 @@ html.scroll-locked {
         to bottom,
         var(--c-bg) 0,
         var(--c-bg) calc(env(safe-area-inset-top) + 0.5rem),
-        var(--c-glass) calc(100% - 3rem)
+        var(--c-glass) calc(100% - 1rem)
       );
-      -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 3rem), transparent 100%);
-      mask-image: linear-gradient(to bottom, #000 calc(100% - 3rem), transparent 100%);
+      /* Full blur through the whole header row (the title sits on it), fading only in the 1rem below. */
+      -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1rem), transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 calc(100% - 1rem), transparent 100%);
     }
   }
 }
