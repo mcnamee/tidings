@@ -158,8 +158,8 @@ test.describe('shell header (lists), 375 px', () => {
     // The fade: a mask that runs from opaque to transparent, top to bottom.
     expect(css.mask).toMatch(/linear-gradient\(/);
     expect(css.mask).toMatch(/rgb\(0, 0, 0\).*rgba\(0, 0, 0, 0\)/);
-    // The top is solid canvas (the status-bar strip runs on from it without a seam), then the wash (halved to 0.45, owner 2026-12-05).
-    expect(rgba(css.bgImage.match(/rgba?\([^)]*\)/)![0]).a).toBe(1);
+    // No solid strip any more (owner, 2026-12-06: black-translucent status bar, the page runs to the top): the wash throughout.
+    expect(rgba(css.bgImage.match(/rgba?\([^)]*\)/)![0]).a).toBeLessThan(1);
     expect(css.bgImage).toMatch(/rgba\(\d+, \d+, \d+, 0\.45\)/);
 
     // The layer is behind the controls and does not catch taps .

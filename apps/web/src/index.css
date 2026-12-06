@@ -517,19 +517,15 @@ html.scroll-locked {
     backdrop-filter: blur(28px) saturate(1.5);
   }
   @media (max-width: 63.999rem) {
-    /* Only a short fade under the status bar (owner, 2026-12-06): solid canvas through the safe area,
-       then the blurred wash fades out by about the middle of the controls. Nothing behind or below the
+    /* Only a short fade under the status bar (owner, 2026-12-06): the blurred wash, see-through even
+       behind the clock (the installed app uses black-translucent, so the page runs to the top), fading
+       out by about the middle of the controls. Nothing behind or below the
        controls; they carry their own glass. */
     .glass-header {
       inset: 0 0 auto 0;
       height: calc(env(safe-area-inset-top) + 2rem);
       border-bottom: 0;
-      background-image: linear-gradient(
-        to bottom,
-        var(--c-bg) 0,
-        var(--c-bg) env(safe-area-inset-top),
-        var(--c-glass-wash) 100%
-      );
+      background-image: linear-gradient(to bottom, var(--c-glass-wash) 0, var(--c-glass-wash) 100%);
       -webkit-mask-image: linear-gradient(
         to bottom,
         #000 env(safe-area-inset-top),

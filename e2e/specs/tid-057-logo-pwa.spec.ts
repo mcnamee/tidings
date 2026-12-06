@@ -16,8 +16,8 @@ test.describe('TID-057 installable app files', () => {
       start_url: '/',
       scope: '/',
       display: 'standalone',
-      theme_color: '#ffffff',
-      background_color: '#ffffff',
+      theme_color: '#f6f5f1', // --c-bg (TID-078 DEF-113)
+      background_color: '#f6f5f1',
     });
     const sizes = m.icons.map((i: { sizes: string; purpose: string }) => `${i.sizes}/${i.purpose}`);
     expect(sizes).toEqual(
@@ -46,7 +46,7 @@ test.describe('TID-057 installable app files', () => {
     expect(await attr('meta[name=apple-mobile-web-app-capable]', 'content')).toBe('yes');
     expect(await attr('meta[name=mobile-web-app-capable]', 'content')).toBe('yes');
     expect(await attr('meta[name=apple-mobile-web-app-status-bar-style]', 'content')).toBe(
-      'default',
+      'black-translucent',
     );
     expect(await attr('meta[name=apple-mobile-web-app-title]', 'content')).toBe('Tidings');
     expect(await attr('meta[name=viewport]', 'content')).toContain('viewport-fit=cover');
