@@ -543,6 +543,14 @@ html.scroll-locked {
     }
   }
 }
+/* DIAGNOSTIC (owner, 2026-12-06): the top blur layer is switched off on phones to find out whether a
+   haze over the top of the screen on iPhone is ours or drawn by iOS under the translucent status bar.
+   Restore or remove after the owner's check. */
+@media (max-width: 63.999rem) {
+  .glass-header {
+    display: none;
+  }
+}
 /* While the page is slid aside for the menu or filters, drop its status-bar blur: Safari leaves a
    backdrop-filter behind at the untransformed spot, smearing the panel's top (owner, 2026-12-06). */
 .reveal-card .glass-header {
