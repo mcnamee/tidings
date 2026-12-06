@@ -6,9 +6,11 @@ import { App } from './App';
 import './index.css';
 import { installInputModality } from './lib/inputModality';
 import { installNoPinchZoom } from './lib/noPinchZoom';
+import { installViewportGap } from './lib/viewportGap';
 
 installInputModality();
 installNoPinchZoom();
+installViewportGap();
 
 const queryClient = new QueryClient();
 const root = document.getElementById('root');

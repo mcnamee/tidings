@@ -377,13 +377,15 @@ export function AppShell() {
                 aria-hidden={covered || undefined}
                 data-testid="list-underlay"
                 className={`flex min-h-dvh min-w-0 flex-1 flex-col bg-canvas max-lg:pb-[var(--bar-h,0px)] max-lg:pt-[var(--header-h,4rem)] ${
-                  frozen ? 'max-lg:fixed max-lg:inset-0 max-lg:overflow-hidden' : ''
+                  frozen
+                    ? 'max-lg:fixed max-lg:inset-x-0 max-lg:top-0 max-lg:bottom-[calc(-1*var(--vp-gap,0px))] max-lg:overflow-hidden'
+                    : ''
                 } ${side === null ? '' : 'max-lg:z-10 reveal-card'}`}
               >
                 {/* `contents`: no box of its own; it only carries inert, so the shade below stays tappable. */}
                 <div className="contents" inert={pageInert}>
                   <div ref={setHeaderEl} className="fixed inset-x-0 top-0 z-20 shrink-0 lg:sticky">
-                    <header className="relative pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)]">
+                    <header className="relative pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[var(--top-inset)]">
                       <div aria-hidden="true" className="glass-header" />
                       <div
                         className={`relative flex min-h-14 items-center gap-2 py-2 lg:mx-auto ${wide ? 'lg:max-w-[100rem]' : 'lg:max-w-2xl'}`}

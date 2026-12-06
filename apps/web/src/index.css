@@ -147,6 +147,12 @@
   }
 }
 
+/* Header top padding (TID-085). */
+:root {
+  /* The header's top padding (owner, 2026-12-06). With the translucent status bar iOS blurs a band a
+     little deeper than the safe area, so controls sit 25% of the inset lower; 0 where there is none. */
+  --top-inset: calc(env(safe-area-inset-top) * 1.25);
+}
 /* Article typography: section 4.4. */
 :root {
   --article-size: 1.125rem;
@@ -517,32 +523,27 @@ html.scroll-locked {
     backdrop-filter: blur(28px) saturate(1.5);
   }
   @media (max-width: 63.999rem) {
-    /* Only a short fade under the status bar (owner, 2026-12-06): solid canvas through the safe area,
-       then the blurred wash fades out by about the middle of the controls. (black-translucent was
-       tried and reverted: iOS blurs a band under a translucent status bar itself.) Nothing behind or below the
-       controls; they carry their own glass. */
+    /* Only a short fade under the status bar (owner, 2026-12-06): the installed app is black-translucent,
+       so the page runs under the clock; the wash covers the status bar and fades out by about the middle
+       of the controls. iOS also blurs a band under a translucent status bar itself, which is why the
+       header sits a little lower (--top-inset). */
     .glass-header {
       inset: 0 0 auto 0;
-      height: calc(env(safe-area-inset-top) + 2rem);
+      height: calc(var(--top-inset) + 2rem);
       border-bottom: 0;
-      background-image: linear-gradient(
-        to bottom,
-        var(--c-bg) 0,
-        var(--c-bg) env(safe-area-inset-top),
-        var(--c-glass-wash) 100%
-      );
+      background-image: linear-gradient(to bottom, var(--c-glass-wash) 0, var(--c-glass-wash) 100%);
       -webkit-mask-image: linear-gradient(
         to bottom,
-        #000 env(safe-area-inset-top),
-        color-mix(in srgb, #000 70%, transparent) calc(env(safe-area-inset-top) + 0.6rem),
-        color-mix(in srgb, #000 30%, transparent) calc(env(safe-area-inset-top) + 1.2rem),
+        #000 var(--top-inset),
+        color-mix(in srgb, #000 70%, transparent) calc(var(--top-inset) + 0.6rem),
+        color-mix(in srgb, #000 30%, transparent) calc(var(--top-inset) + 1.2rem),
         transparent 100%
       );
       mask-image: linear-gradient(
         to bottom,
-        #000 env(safe-area-inset-top),
-        color-mix(in srgb, #000 70%, transparent) calc(env(safe-area-inset-top) + 0.6rem),
-        color-mix(in srgb, #000 30%, transparent) calc(env(safe-area-inset-top) + 1.2rem),
+        #000 var(--top-inset),
+        color-mix(in srgb, #000 70%, transparent) calc(var(--top-inset) + 0.6rem),
+        color-mix(in srgb, #000 30%, transparent) calc(var(--top-inset) + 1.2rem),
         transparent 100%
       );
     }

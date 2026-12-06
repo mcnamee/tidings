@@ -172,7 +172,7 @@ signedInTest.describe('settings and screen', () => {
   signedInTest('AC7: 375px fits, passes axe, and shows the version small', async ({ page }) => {
     await page.goto('/settings');
     await expect(h1(page, 'Settings')).toBeVisible();
-    await expect(page.getByTestId('app-version')).toContainText('Tidings ');
+    await expect(page.getByTestId('app-version')).toContainText('Build ');
     await noHorizontalScroll(page);
     await expectNoSeriousA11yViolations(page);
     for (const name of ['Light', 'Dark', 'System', 'Small', 'Medium', 'Large']) {

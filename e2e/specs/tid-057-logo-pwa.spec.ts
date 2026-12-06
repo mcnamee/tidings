@@ -46,7 +46,7 @@ test.describe('TID-057 installable app files', () => {
     expect(await attr('meta[name=apple-mobile-web-app-capable]', 'content')).toBe('yes');
     expect(await attr('meta[name=mobile-web-app-capable]', 'content')).toBe('yes');
     expect(await attr('meta[name=apple-mobile-web-app-status-bar-style]', 'content')).toBe(
-      'default',
+      'black-translucent',
     );
     expect(await attr('meta[name=apple-mobile-web-app-title]', 'content')).toBe('Tidings');
     expect(await attr('meta[name=viewport]', 'content')).toContain('viewport-fit=cover');

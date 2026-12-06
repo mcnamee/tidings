@@ -318,7 +318,7 @@ export function ArticleLayer({
           data-hero={phoneHero ? (heroCollapsed ? 'collapsed' : 'expanded') : undefined}
           className={`fixed inset-x-0 top-0 z-[31] flex-none touch-pan-y ${left}`}
         >
-          <header className="relative pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)]">
+          <header className="relative pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[var(--top-inset)]">
             {/* The glass is its own layer so the hero can fade it without fading the controls. */}
             <div aria-hidden="true" className="hero-glass glass-header" />
             <div className="relative flex min-h-14 items-center gap-2 py-2 lg:mx-auto lg:max-w-2xl">

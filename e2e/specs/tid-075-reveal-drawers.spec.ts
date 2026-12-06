@@ -274,13 +274,13 @@ test.describe('translucent header', () => {
     });
     expect(css.filter).toContain('blur(28px)');
     expect(css.filter).toContain('saturate(1.5)');
-    // Solid canvas through the safe area (runs on from the status bar), then the translucent wash.
+    // The translucent wash throughout, even behind the clock (black-translucent, owner 2026-12-06).
     expect(css.image).toContain('linear-gradient');
     const alphas = [...css.image.matchAll(/rgba?\(([^)]*)\)/g)].map((m) => {
       const parts = m[1]!.split(/[\s,/]+/).filter(Boolean);
       return parts.length === 4 ? Number(parts[3]) : 1;
     });
-    expect(alphas[0]).toBe(1);
+    expect(alphas[0]).toBeLessThan(1);
     const last = alphas[alphas.length - 1]!;
     expect(last).toBeGreaterThan(0.4);
     expect(last).toBeLessThan(1);

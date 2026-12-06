@@ -346,9 +346,9 @@ describe('AC6 and small things: data section, name and version', () => {
     expect(screen.getByText('Articles are kept for 30 days after you read them.')).toBeVisible();
   });
 
-  it('shows the app version small', async () => {
+  it('shows the build number small', async () => {
     renderSettings();
-    expect(await screen.findByTestId('app-version')).toHaveTextContent('Tidings 1.2.3');
+    expect(await screen.findByTestId('app-version')).toHaveTextContent(/^Build \S+$/);
   });
 
   it('renames the account', async () => {

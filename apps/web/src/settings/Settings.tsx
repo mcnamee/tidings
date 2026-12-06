@@ -292,8 +292,7 @@ function Version() {
   if (!health.data) return null;
   return (
     <p className="mt-8 text-center text-xs text-fg-muted" data-testid="app-version">
-      Tidings {health.data.version} · build{' '}
-      {typeof __BUILD_SHA__ === 'string' ? __BUILD_SHA__ : 'dev'}
+      Build {typeof __BUILD_SHA__ === 'string' ? __BUILD_SHA__ : 'dev'}
     </p>
   );
 }

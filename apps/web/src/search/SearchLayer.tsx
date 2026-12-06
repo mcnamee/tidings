@@ -446,7 +446,7 @@ export function SearchLayer({ covered }: { covered: boolean }) {
         }`}
         inert={covered}
       >
-        <header className="relative pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)]">
+        <header className="relative pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[var(--top-inset)]">
           <div aria-hidden="true" className="glass-header" />
           <div className="relative flex min-h-14 items-center gap-2 py-2 lg:mx-auto lg:max-w-2xl">
             <button
