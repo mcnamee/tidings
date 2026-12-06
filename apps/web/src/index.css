@@ -525,7 +525,12 @@ html.scroll-locked {
       inset: 0 0 auto 0;
       height: calc(env(safe-area-inset-top) + 2rem);
       border-bottom: 0;
-      background-image: linear-gradient(to bottom, var(--c-glass-wash) 0, var(--c-glass-wash) 100%);
+      background-image: linear-gradient(
+        to bottom,
+        var(--c-bg) 0,
+        var(--c-bg) env(safe-area-inset-top),
+        var(--c-glass-wash) 100%
+      );
       -webkit-mask-image: linear-gradient(
         to bottom,
         #000 env(safe-area-inset-top),
