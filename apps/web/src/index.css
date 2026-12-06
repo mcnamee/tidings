@@ -543,6 +543,15 @@ html.scroll-locked {
     }
   }
 }
+/* While the page is slid aside for the menu or filters, drop its status-bar blur: Safari leaves a
+   backdrop-filter behind at the untransformed spot, smearing the panel's top (owner, 2026-12-06). */
+.reveal-card .glass-header {
+  visibility: hidden;
+}
+.reveal-card .glass-ctl {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 @media (prefers-reduced-transparency: reduce) {
   .glass-header {
     inset: 0;

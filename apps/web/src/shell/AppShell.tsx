@@ -377,9 +377,7 @@ export function AppShell() {
                 aria-hidden={covered || undefined}
                 data-testid="list-underlay"
                 className={`flex min-h-dvh min-w-0 flex-1 flex-col bg-canvas max-lg:pb-[var(--bar-h,0px)] max-lg:pt-[var(--header-h,4rem)] ${
-                  frozen
-                    ? 'max-lg:fixed max-lg:inset-x-0 max-lg:top-0 max-lg:h-dvh max-lg:overflow-hidden'
-                    : ''
+                  frozen ? 'max-lg:fixed max-lg:inset-0 max-lg:overflow-hidden' : ''
                 } ${side === null ? '' : 'max-lg:z-10 reveal-card'}`}
               >
                 {/* `contents`: no box of its own; it only carries inert, so the shade below stays tappable. */}
