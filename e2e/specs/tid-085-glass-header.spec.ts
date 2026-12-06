@@ -162,14 +162,15 @@ test.describe('shell header (lists), 375 px', () => {
     expect(rgba(css.bgImage.match(/rgba?\([^)]*\)/)![0]).a).toBe(1);
     expect(css.bgImage).toMatch(/rgba\(\d+, \d+, \d+, 0\.45\)/);
 
-    // The layer is behind the controls and does not catch taps (its fade zone sits over the list).
+    // The layer is behind the controls and does not catch taps .
     await expect(layer(page)).toHaveCSS('pointer-events', 'none');
     await expect(layer(page)).toHaveCSS('z-index', '-1');
-    // It reaches below the header, which is what makes the fade.
     const lb = (await layer(page).boundingBox())!;
     const hb = (await page.locator('header').first().boundingBox())!;
-    // ... by 1 rem (16 px; halved from 2 rem, owner 2026-12-05), the fade zone.
-    expect(Math.round(lb.y + lb.height - (hb.y + hb.height))).toBe(16);
+    // Owner, 2026-12-06: only a short fade under the status bar. It is 2 rem tall (no safe area in
+    // the test browser) and ends well above the header's bottom: nothing behind or below the controls.
+    expect(Math.round(lb.height)).toBe(32);
+    expect(lb.y + lb.height).toBeLessThan(hb.y + hb.height - 8);
     expect(Math.abs(lb.y - hb.y)).toBeLessThanOrEqual(1);
   });
 

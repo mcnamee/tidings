@@ -517,31 +517,31 @@ html.scroll-locked {
     backdrop-filter: blur(28px) saturate(1.5);
   }
   @media (max-width: 63.999rem) {
+    /* Only a short fade under the status bar (owner, 2026-12-06): solid canvas through the safe area,
+       then the blurred wash fades out by about the middle of the controls. Nothing behind or below the
+       controls; they carry their own glass. */
     .glass-header {
-      inset: 0 0 -1rem 0;
+      inset: 0 0 auto 0;
+      height: calc(env(safe-area-inset-top) + 2rem);
       border-bottom: 0;
       background-image: linear-gradient(
         to bottom,
         var(--c-bg) 0,
-        var(--c-bg) calc(env(safe-area-inset-top) + 0.5rem),
-        var(--c-glass-wash) calc(env(safe-area-inset-top) + 1.5rem)
+        var(--c-bg) env(safe-area-inset-top),
+        var(--c-glass-wash) 100%
       );
-      /* Full blur and wash through the whole header row (the controls sit on it), then a smooth fade
-         over the 1rem below it. */
       -webkit-mask-image: linear-gradient(
         to bottom,
-        #000 calc(100% - 1rem),
-        color-mix(in srgb, #000 78%, transparent) calc(100% - 0.75rem),
-        color-mix(in srgb, #000 40%, transparent) calc(100% - 0.45rem),
-        color-mix(in srgb, #000 12%, transparent) calc(100% - 0.2rem),
+        #000 env(safe-area-inset-top),
+        color-mix(in srgb, #000 70%, transparent) calc(env(safe-area-inset-top) + 0.6rem),
+        color-mix(in srgb, #000 30%, transparent) calc(env(safe-area-inset-top) + 1.2rem),
         transparent 100%
       );
       mask-image: linear-gradient(
         to bottom,
-        #000 calc(100% - 1rem),
-        color-mix(in srgb, #000 78%, transparent) calc(100% - 0.75rem),
-        color-mix(in srgb, #000 40%, transparent) calc(100% - 0.45rem),
-        color-mix(in srgb, #000 12%, transparent) calc(100% - 0.2rem),
+        #000 env(safe-area-inset-top),
+        color-mix(in srgb, #000 70%, transparent) calc(env(safe-area-inset-top) + 0.6rem),
+        color-mix(in srgb, #000 30%, transparent) calc(env(safe-area-inset-top) + 1.2rem),
         transparent 100%
       );
     }
