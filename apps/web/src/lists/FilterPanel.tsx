@@ -318,7 +318,7 @@ export function FilterPanel({
         aria-labelledby={titleId}
         aria-hidden={closing || undefined}
         inert={closing}
-        className="fixed top-0 bottom-[calc(-1*var(--vp-gap,0px))] right-0 z-0 flex w-[min(86vw,20rem)] touch-pan-y flex-col bg-canvas pb-[env(safe-area-inset-bottom)] pr-[env(safe-area-inset-right)] pt-[var(--top-inset)]"
+        className="fixed inset-y-0 right-0 z-0 flex w-[min(86vw,20rem)] touch-pan-y flex-col bg-canvas pb-[env(safe-area-inset-bottom)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]"
       >
         {content}
       </div>,
@@ -330,7 +330,7 @@ export function FilterPanel({
       ref={root}
       aria-hidden={closing || undefined}
       inert={closing}
-      className="fixed inset-x-0 top-0 bottom-[calc(-1*var(--vp-gap,0px))] z-50 touch-pan-y"
+      className="fixed inset-0 z-50 touch-pan-y"
     >
       <div
         ref={scrim}
@@ -344,7 +344,7 @@ export function FilterPanel({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="filter-panel absolute inset-y-0 right-0 flex w-[min(86vw,20rem)] flex-col border-l border-line bg-raised pb-[env(safe-area-inset-bottom)] pr-[env(safe-area-inset-right)] pt-[var(--top-inset)] shadow-raised"
+        className="filter-panel absolute inset-y-0 right-0 flex w-[min(86vw,20rem)] flex-col border-l border-line bg-raised pb-[env(safe-area-inset-bottom)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] shadow-raised"
       >
         {content}
       </div>
