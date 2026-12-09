@@ -151,7 +151,7 @@ export async function runEnrichImages(deps: EnrichDeps): Promise<EnrichSummary> 
   const { rows } = await db.all<Row>(
     sql(
       `SELECT q.entry_id, e.url, e.image_url, e.fetched_at, substr(e.content_html, 1, ?) AS content,
-              EXISTS (SELECT 1 FROM user_entries ue WHERE ue.entry_id = e.id AND ue.is_read = 0) AS unread
+              EXISTS (SELECT 1 FROM user_entries ue WHERE ue.entry_id = e.id AND ue.is_read = 0 AND ue.hidden != 1) AS unread
          FROM image_queue q JOIN entries e ON e.id = q.entry_id
         ORDER BY q.entry_id DESC LIMIT ?`,
       CONTENT_CHARS,

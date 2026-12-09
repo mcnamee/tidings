@@ -1308,7 +1308,7 @@ The owner approved a second AI feature: tag each new article with up to 3 topics
 - **Agents:** UX (design first: `docs/ux/screens/hide-rules.md`), SE, QA, UX (review), PM
 - **Depends on:** TID-077 (topic tags), TID-078 (topics API, chips), TID-074 and TID-075 (Filters panel), TID-080 (search), TID-014 (Manage sheets)
 - **Release:** R4
-- **Status:** Ready. **Un-deferred by the owner 2026-12-09.** Absorbs TID-044 (keyword filter rules), which this story closes. Design: ADR 0023; spec FR-HR-1 to FR-HR-8 (§3.10), §6.1 (migration 0015), §7.10, §8.10, §9. One product preference is open with the owner (Q24: hold articles until they are tagged, the default here, or show them and hide them later). Build the default.
+- **Status:** Ready. **Un-deferred by the owner 2026-12-09.** Absorbs TID-044 (keyword filter rules), which this story closes. Design: ADR 0023; spec FR-HR-1 to FR-HR-8 (§3.10), §6.1 (migration 0015), §7.10, §8.10, §9. Q24 (hold articles until they are tagged, or show them and hide them later): **Owner answered 2026-12-09: wait until tagged.** Build it behind a single switch so "show then hide" stays a one-line change.
 
 **Owner's words (2026-12-09):** "Can you build out a configurable automatic-filter similar to Inoreader? Use cases: in my world news feed and Australian news feeds, I don't care about any sport - so I'd like to automatically hide the tag. In my deals feed, OzBargain has a standard where they put keywords in the title to show that the deal is for a specific Australian state (eg. [QLD]) - so I'd like to be able to auto hide / filter out by keywords in the title or body. Any filter placed on feeds (be it a single feed or a folder of feeds) should automatically be inherited by the 'all articles' feed."
 

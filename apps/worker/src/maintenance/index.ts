@@ -7,6 +7,8 @@
 import { Db, sql, type Meta, type Statement } from '../db';
 import { Meter } from '../refresh/store';
 import { removePurgedAt } from '../search/index-sql';
+import { HIDE_HOLD_RELEASE_S } from '@tidings/shared';
+import { releaseStatement } from '../hide/rules';
 
 export const CHUNK = 500;
 export const MAX_STATEMENTS = 10;
@@ -38,6 +40,8 @@ export interface MaintenanceSummary {
   magicLinksDeleted: number;
   engagementDeleted: number;
   embeddingsDeleted: number;
+  /** TID-079: held articles released this run (not tagged within 90 minutes). */
+  hideReleased: number;
   statements: number;
   rowsRead: number;
   rowsWritten: number;
@@ -76,6 +80,7 @@ export async function runMaintenance(deps: MaintenanceDeps): Promise<Maintenance
     magicLinksDeleted: 0,
     engagementDeleted: 0,
     embeddingsDeleted: 0,
+    hideReleased: 0,
     statements: 0,
     rowsRead: 0,
     rowsWritten: 0,
@@ -199,15 +204,21 @@ export async function runMaintenance(deps: MaintenanceDeps): Promise<Maintenance
     });
   }
 
+  // TID-079 (spec 7.10 path 4): held articles whose entry was fetched over 90 minutes ago and was never
+  // tagged are released, evaluating keyword rules only. One bounded statement, outside the retention budget.
+  await step(async () => {
+    s.hideReleased = (await exec(releaseStatement(now - HIDE_HOLD_RELEASE_S))).changes;
+  });
+
   const released: number[] = []; // entries that just lost a user_entries row
 
-  // 1. Read, unstarred, older than 30 days (partial index ue_read_old).
+  // 1. Read or hidden (TID-079), unstarred, older than 30 days (partial index ue_read_old).
   await step(async () => {
     s.readDeleted = await drain(
       sql(
         `DELETE FROM user_entries WHERE (user_id, entry_id) IN (
            SELECT user_id, entry_id FROM user_entries INDEXED BY ue_read_old
-            WHERE is_read = 1 AND is_starred = 0 AND published_at < ? LIMIT ${CHUNK})
+            WHERE (is_read = 1 OR hidden = 1) AND is_starred = 0 AND published_at < ? LIMIT ${CHUNK})
          RETURNING entry_id`,
         now - READ_RETENTION_S,
       ),
@@ -222,7 +233,7 @@ export async function runMaintenance(deps: MaintenanceDeps): Promise<Maintenance
         `DELETE FROM user_entries WHERE (user_id, entry_id) IN (
            SELECT user_id, entry_id FROM user_entries INDEXED BY ue_unread_all
             WHERE user_id IN (SELECT id FROM users)
-              AND is_read = 0 AND is_starred = 0 AND published_at < ? LIMIT ${CHUNK})
+              AND is_read = 0 AND hidden = 0 AND is_starred = 0 AND published_at < ? LIMIT ${CHUNK})
          RETURNING entry_id`,
         now - UNREAD_RETENTION_S,
       ),

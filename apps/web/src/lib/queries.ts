@@ -31,7 +31,9 @@ export const entriesKey = (
   state: EntryListState,
   sort: EntrySort = 'newest',
   topic: string | null = null,
-) => ['entries', view, id, state, sort, topic] as const;
+  /** TID-079: the hidden list (`?hidden=1`) has its own cache. */
+  hidden = false,
+) => ['entries', view, id, state, sort, topic, hidden] as const;
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -112,16 +114,18 @@ export function useEntries(
   sort: EntrySort = 'newest',
   topic: string | null = null,
   enabled = true,
+  hidden = false,
 ) {
   return useInfiniteQuery({
     enabled,
-    queryKey: entriesKey(view, id, state, sort, topic),
+    queryKey: entriesKey(view, id, state, sort, topic, hidden),
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) => {
       const q = new URLSearchParams({ view, state, limit: String(ENTRIES_PAGE_SIZE) });
       if (sort !== 'newest') q.set('sort', sort);
       if (id !== null) q.set('id', id);
       if (topic !== null) q.set('topic', topic);
+      if (hidden) q.set('hidden', 'only');
       if (pageParam !== null) q.set('cursor', pageParam);
       return apiGet<EntriesResponse>(`/api/entries?${q.toString()}`, { signal });
     },

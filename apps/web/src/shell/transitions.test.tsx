@@ -31,6 +31,8 @@ const entry = (id: number): Entry => ({
   isRead: false,
   isStarred: false,
   topics: [],
+  hidden: false,
+  hiddenBy: null,
   contentHtml: `<p>Body ${id}</p>`,
 });
 const summary = (e: Entry): EntrySummary => {

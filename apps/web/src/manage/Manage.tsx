@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import {
   Clock,
+  EyeOff,
   Folder as FolderIcon,
   FolderPlus,
   Pencil,
@@ -17,6 +18,8 @@ import {
   type Subscription,
 } from '@tidings/shared';
 import { PrimaryButton, TextField } from '../auth/ui';
+import { ScopeFiltersSheet } from '../filters/ScopeFiltersSheet';
+import { plural as countWord, useHideRules } from '../lib/hide';
 import { HeaderActions } from '../shell/slots';
 import { useManageActions } from './actions';
 import { groupByFolder, sortedFolders, useFolders, useSubscriptions } from './data';
@@ -35,6 +38,7 @@ type Modal =
   | { kind: 'feed'; sub: Subscription }
   | { kind: 'renameFeed'; sub: Subscription }
   | { kind: 'move'; sub: Subscription }
+  | { kind: 'filters'; scope: { kind: 'folder' | 'feed'; id: string }; name: string }
   | { kind: 'changeAddress'; sub: Subscription }
   | { kind: 'unsubscribe'; sub: Subscription };
 
@@ -55,6 +59,7 @@ function healthNote(s: Subscription): string | null {
 export function Manage() {
   const folders = useFolders();
   const subs = useSubscriptions();
+  const hideRules = useHideRules();
   const actions = useManageActions();
   const [modal, setModal] = useState<Modal | null>(null);
   const close = () => setModal(null);
@@ -62,6 +67,9 @@ export function Manage() {
   const folderList = sortedFolders(folders.data);
   const groups = groupByFolder(subs.data);
   const folderName = new Map(folderList.map((f) => [f.id, f.name]));
+  // TID-079: how many filters each folder and feed has of its own (inherited ones are not counted here).
+  const filterCount = (kind: 'folder' | 'feed', id: string) =>
+    (hideRules.data ?? []).filter((r) => r.scope.kind === kind && r.scope.id === id).length;
   const feeds = [...groups.values()]
     .flat()
     .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
@@ -159,6 +167,8 @@ export function Manage() {
                   <p className="truncate text-base font-medium text-fg">{f.name}</p>
                   <p className="text-sm text-fg-muted">
                     {plural((groups.get(f.id) ?? []).length, 'feed', 'feeds')}
+                    {filterCount('folder', f.id) > 0 &&
+                      ` \u00b7 ${countWord(filterCount('folder', f.id), 'filter')}`}
                   </p>
                 </div>
                 <button
@@ -168,6 +178,20 @@ export function Manage() {
                   className={ICON_BUTTON}
                 >
                   <Pencil aria-hidden="true" className="size-5" strokeWidth={1.75} />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Filters for ${f.name}, ${
+                    filterCount('folder', f.id) === 0
+                      ? 'none'
+                      : countWord(filterCount('folder', f.id), 'filter')
+                  }`}
+                  onClick={() =>
+                    setModal({ kind: 'filters', scope: { kind: 'folder', id: f.id }, name: f.name })
+                  }
+                  className={ICON_BUTTON}
+                >
+                  <EyeOff aria-hidden="true" className="size-5" strokeWidth={1.75} />
                 </button>
                 <button
                   type="button"
@@ -205,6 +229,8 @@ export function Manage() {
                     <span className="w-full truncate text-base font-medium text-fg">{s.title}</span>
                     <span id={`${s.id}-folder`} className="w-full truncate text-sm text-fg-muted">
                       {s.folderId ? (folderName.get(s.folderId) ?? 'No folder') : 'No folder'}
+                      {filterCount('feed', s.id) > 0 &&
+                        ` \u00b7 ${countWord(filterCount('feed', s.id), 'filter')}`}
                     </span>
                     {note && (
                       <span
@@ -279,6 +305,27 @@ export function Manage() {
             </button>
             <button
               type="button"
+              className={`${SHEET_BUTTON} justify-between`}
+              onClick={() =>
+                setModal({
+                  kind: 'filters',
+                  scope: { kind: 'feed', id: modal.sub.id },
+                  name: modal.sub.title,
+                })
+              }
+            >
+              <span className="flex items-center gap-2">
+                <EyeOff aria-hidden="true" className="size-5" strokeWidth={1.75} />
+                Filters
+              </span>
+              <span className="text-sm text-fg-muted">
+                {filterCount('feed', modal.sub.id) === 0
+                  ? 'None'
+                  : filterCount('feed', modal.sub.id)}
+              </span>
+            </button>
+            <button
+              type="button"
               className={SHEET_BUTTON}
               onClick={() => setModal({ kind: 'changeAddress', sub: modal.sub })}
             >
@@ -299,6 +346,10 @@ export function Manage() {
       )}
 
       {modal?.kind === 'changeAddress' && <ChangeAddressSheet sub={modal.sub} onClose={close} />}
+
+      {modal?.kind === 'filters' && (
+        <ScopeFiltersSheet scope={modal.scope} name={modal.name} onClose={close} />
+      )}
 
       {modal?.kind === 'move' && (
         <Sheet title="Move to folder" onClose={close}>

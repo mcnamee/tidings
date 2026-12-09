@@ -19,7 +19,7 @@ export function parseEntryId(raw: string): number | null {
 export async function getEntry(db: Db, userId: string, entryId: number): Promise<EntryRow | null> {
   return db.first<EntryRow>(
     sql(
-      'SELECT ue.entry_id, ue.feed_id, ue.published_at, ue.is_read, ue.is_starred, ' +
+      'SELECT ue.entry_id, ue.feed_id, ue.published_at, ue.is_read, ue.is_starred, ue.hidden, ' +
         'e.title, e.author, e.url, e.summary, e.image_url, e.topics, e.content_html ' +
         'FROM user_entries ue JOIN entries e ON e.id = ue.entry_id ' +
         'WHERE ue.user_id = ? AND ue.entry_id = ?',
@@ -114,7 +114,7 @@ export async function markAllRead(
   const { rows, meta } = await db.all<{ entry_id: number }>(
     sql(
       'UPDATE user_entries SET is_read = 1, read_at = ? ' +
-        'WHERE user_id = ? AND is_read = 0 AND published_at <= ?' +
+        'WHERE user_id = ? AND is_read = 0 AND hidden = 0 AND published_at <= ?' +
         scope +
         ' RETURNING entry_id',
       ...binds,

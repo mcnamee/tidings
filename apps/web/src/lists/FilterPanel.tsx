@@ -1,8 +1,10 @@
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Loader2, RefreshCw, X } from 'lucide-react';
+import { Link } from 'react-router';
+import { ChevronRight, Loader2, RefreshCw, X } from 'lucide-react';
+import type { HiddenCountResponse } from '@tidings/shared';
 import { DESKTOP_QUERY, useMediaQuery } from '../lib/hooks';
-import { prefersReducedMotion, settleTo, useSwipe } from '../lib/useSwipe';
+import { isStandalone, prefersReducedMotion, settleTo, useSwipe } from '../lib/useSwipe';
 import { placeReveal, revealOpenness, settleReveal } from '../shell/reveal';
 import { RevealContext } from '../shell/slots';
 
@@ -13,21 +15,94 @@ function Switch({
   label,
   checked,
   onChange,
+  disabled = false,
+  hint,
 }: {
   label: string;
   checked: boolean;
   onChange: (next: boolean) => void;
+  /** `aria-disabled` and dimmed to 55%; the hint under it keeps full colour (TID-079). */
+  disabled?: boolean;
+  hint?: string;
 }) {
+  const hintId = useId();
   return (
     <li>
       <label className="flex min-h-12 cursor-pointer items-center gap-3 py-1">
-        <span className="min-w-0 flex-1 text-base text-fg">{label}</span>
+        <span className={`min-w-0 flex-1 text-base text-fg ${disabled ? 'opacity-55' : ''}`}>
+          {label}
+        </span>
         <input
           type="checkbox"
           role="switch"
           checked={checked}
-          onChange={(e) => onChange(e.target.checked)}
-          className="size-[24px] shrink-0 accent-accent"
+          aria-disabled={disabled ? true : undefined}
+          aria-describedby={hint ? hintId : undefined}
+          onChange={(e) => {
+            if (!disabled) onChange(e.target.checked);
+          }}
+          className={`size-[24px] shrink-0 accent-accent ${disabled ? 'opacity-55' : ''}`}
+        />
+      </label>
+      {hint && (
+        <p id={hintId} className="-mt-1 pb-1 text-sm text-fg-muted">
+          {hint}
+        </p>
+      )}
+    </li>
+  );
+}
+
+/** The Show hidden state the panel shows (TID-079 ux C1): the switch, and the view's hidden count. */
+export interface HiddenPanelState {
+  on: boolean;
+  onChange: (next: boolean) => void;
+  count: HiddenCountResponse | undefined;
+  /** No count yet: still asking, failed, or offline with nothing cached. */
+  status: 'loading' | 'error' | 'offline' | 'ready';
+}
+
+export function hiddenCountLine(h: HiddenPanelState): string {
+  if (h.count) {
+    if (h.count.count === 0) return 'Nothing hidden here';
+    const n = h.count.count.toLocaleString('en');
+    return h.count.capped
+      ? `${n}+ articles`
+      : `${n} ${h.count.count === 1 ? 'article' : 'articles'}`;
+  }
+  if (h.status === 'error') return "Couldn't count";
+  if (h.status === 'offline') return 'Not available offline';
+  return 'Counting...';
+}
+
+function ShowHidden({ hidden }: { hidden: HiddenPanelState }) {
+  const id = useId();
+  const line = hiddenCountLine(hidden);
+  // Nothing to show: dimmed, unless it is on (the last filter was just deleted), so it can be turned off.
+  const disabled =
+    !hidden.on && (hidden.count?.count === 0 || (!hidden.count && hidden.status === 'offline'));
+  return (
+    <li>
+      <label className="flex min-h-12 cursor-pointer items-center gap-3 py-1">
+        <span className={`min-w-0 flex-1 ${disabled ? 'opacity-55' : ''}`}>
+          <span id={`${id}-l`} className="block text-base text-fg">
+            Show hidden
+          </span>
+          <span id={`${id}-d`} data-testid="hidden-count" className="block text-sm text-fg-muted">
+            {line}
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          aria-labelledby={`${id}-l`}
+          aria-describedby={`${id}-d`}
+          checked={hidden.on}
+          aria-disabled={disabled ? true : undefined}
+          onChange={(e) => {
+            if (!disabled) hidden.onChange(e.target.checked);
+          }}
+          className={`size-[24px] shrink-0 accent-accent ${disabled ? 'opacity-55' : ''}`}
         />
       </label>
     </li>
@@ -56,6 +131,7 @@ export function FilterPanel({
   onRecommended,
   refreshing,
   onRefresh,
+  hidden,
 }: {
   open: boolean;
   onClose: () => void;
@@ -66,6 +142,8 @@ export function FilterPanel({
   onRecommended: (next: boolean) => void;
   refreshing: boolean;
   onRefresh: () => void;
+  /** TID-079: the Show hidden switch, its count and the Manage filters link; absent where it does not apply. */
+  hidden?: HiddenPanelState;
 }) {
   const reveal = useContext(RevealContext);
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
@@ -288,11 +366,29 @@ export function FilterPanel({
       </div>
       <div className="flex-1 overflow-y-auto px-4 pb-4">
         <ul>
-          <Switch label="Unread only" checked={unreadOnly} onChange={onUnreadOnly} />
-          {recommended !== null && (
+          <Switch
+            label="Unread only"
+            checked={unreadOnly}
+            onChange={onUnreadOnly}
+            disabled={hidden?.on === true}
+            {...(hidden?.on ? { hint: 'Not used while showing hidden articles' } : {})}
+          />
+          {recommended !== null && !hidden?.on && (
             <Switch label="Recommended order" checked={recommended} onChange={onRecommended} />
           )}
+          {hidden && <ShowHidden hidden={hidden} />}
         </ul>
+        {hidden && (
+          <Link
+            to="/settings/filters"
+            replace={isStandalone()}
+            onClick={onClose}
+            className="flex min-h-11 items-center justify-between text-base font-medium text-accent"
+          >
+            Manage filters
+            <ChevronRight aria-hidden="true" className="size-5" strokeWidth={1.75} />
+          </Link>
+        )}
         <button
           type="button"
           onClick={onRefresh}

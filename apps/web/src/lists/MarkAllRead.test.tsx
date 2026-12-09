@@ -31,6 +31,8 @@ function entry(id: number, over: Partial<EntrySummary> = {}): EntrySummary {
     isRead: false,
     isStarred: false,
     topics: [],
+    hidden: false,
+    hiddenBy: null,
     ...over,
   };
 }

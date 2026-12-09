@@ -105,9 +105,12 @@ export function ArticleRoute() {
   const { state: locState } = useLocation();
   const userOpened = isUserOpen(navType, locState);
 
+  // TID-079: opened from the hidden list (`?hidden=1`), Previous and Next walk that list.
+  const hiddenList = search.get('hidden') === '1';
   const asParam = search.get('state');
-  const state: EntryListState =
-    asParam === 'all' || asParam === 'unread'
+  const state: EntryListState = hiddenList
+    ? 'all'
+    : asParam === 'all' || asParam === 'unread'
       ? asParam
       : unreadOnlyDefault(session.data?.user?.settings)
         ? 'unread'
@@ -137,6 +140,7 @@ export function ArticleRoute() {
     effectiveSort(session.data?.user?.settings, state),
     topic,
     !inSearch,
+    hiddenList,
   );
   const items = inSearch
     ? (searched.data?.items ?? [])
@@ -149,7 +153,7 @@ export function ArticleRoute() {
     navigate(
       inSearch
         ? `${base}/a/${to.id}?${search.toString()}`
-        : `${base}/a/${to.id}?state=${state}${topic ? `&topic=${topic}` : ''}`,
+        : `${base}/a/${to.id}?state=${state}${topic ? `&topic=${topic}` : ''}${hiddenList ? '&hidden=1' : ''}`,
       {
         replace: true,
         state: stepState(step),

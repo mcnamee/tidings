@@ -49,7 +49,8 @@ function folderOf(client: QueryClient, subscriptionId: string): string | null {
 }
 
 function inScope(client: QueryClient, scope: MarkAllScope, item: EntrySummary): boolean {
-  if (item.isRead || Date.parse(item.publishedAt) > Date.parse(scope.before)) return false;
+  if (item.isRead || item.hidden || Date.parse(item.publishedAt) > Date.parse(scope.before))
+    return false;
   if (scope.topic) return scope.view === 'all' && item.topics.includes(scope.topic.slug);
   if (scope.view === 'all') return true;
   if (scope.view === 'feed') return item.subscriptionId === scope.id;

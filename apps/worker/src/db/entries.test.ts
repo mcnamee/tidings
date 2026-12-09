@@ -87,7 +87,7 @@ describe('listEntries', () => {
     await listEntries(db, 'u1', { view: 'folder', id: 'f1', unreadOnly: false, limit: 5, cursor });
     expect(calls[0]!.sql).toContain('INDEXED BY ue_feed ');
     expect(calls[0]!.sql).toContain('(published_at, entry_id) < (?, ?)');
-    expect(calls[0]!.binds).toEqual(['u1', 'u1', 'f1', 1000, 9, 6, 'u1']);
+    expect(calls[0]!.binds).toEqual(['u1', 'u1', 'f1', 'u1', 1000, 9, 6, 'u1']);
   });
 
   it('applies the cursor as a row-value comparison', async () => {

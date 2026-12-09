@@ -21,6 +21,7 @@ import {
 } from '../db';
 import { notDuplicateOf } from '../db/dedup';
 import { indexLinkedEntries } from '../search/index-sql';
+import { LINK_REFS, visibilitySql } from '../hide/visibility';
 import { safeFetch, type FetchFn, type SafeFetchResult } from '../fetch';
 import { parseRetryAfter } from './backoff';
 import {
@@ -253,9 +254,10 @@ export async function refreshFeed(job: RefreshJob, deps: RefreshDeps): Promise<R
     const notDup = notDuplicateOf('e', { column: 's.user_id' }, now);
     statements.push(
       sql(
-        `INSERT INTO user_entries (user_id, entry_id, feed_id, published_at, is_read, read_at)
+        `INSERT INTO user_entries (user_id, entry_id, feed_id, published_at, is_read, read_at, hidden)
          SELECT s.user_id, e.id, e.feed_id, e.published_at,
-                e.published_at < ?, CASE WHEN e.published_at < ? THEN ? END
+                e.published_at < ?, CASE WHEN e.published_at < ? THEN ? END,
+                ${visibilitySql(LINK_REFS, 'always')}
            FROM entries e JOIN subscriptions s ON s.feed_id = e.feed_id
           WHERE e.feed_id = ? AND e.guid_hash IN (${placeholders(toLink.length)})
             AND ${notDup.sql}
@@ -273,7 +275,7 @@ export async function refreshFeed(job: RefreshJob, deps: RefreshDeps): Promise<R
         `INSERT OR IGNORE INTO embed_queue (entry_id)
          SELECT e.id FROM entries e
           WHERE e.feed_id = ? AND e.guid_hash IN (${placeholders(toLink.length)})
-            AND EXISTS (SELECT 1 FROM user_entries ue WHERE ue.entry_id = e.id AND ue.is_read = 0)`,
+            AND EXISTS (SELECT 1 FROM user_entries ue WHERE ue.entry_id = e.id AND ue.is_read = 0 AND ue.hidden != 1)`,
         job.feedId,
         ...toLink.map((h) => h.hash),
       ),
@@ -295,7 +297,7 @@ export async function refreshFeed(job: RefreshJob, deps: RefreshDeps): Promise<R
                SELECT e.id FROM entries e
                 WHERE e.feed_id = ? AND e.guid_hash IN (${placeholders(needsImage.length)})
                   AND e.url IS NOT NULL
-                  AND EXISTS (SELECT 1 FROM user_entries ue WHERE ue.entry_id = e.id AND ue.is_read = 0)`,
+                  AND EXISTS (SELECT 1 FROM user_entries ue WHERE ue.entry_id = e.id AND ue.is_read = 0 AND ue.hidden != 1)`,
               job.feedId,
               ...needsImage,
             ),

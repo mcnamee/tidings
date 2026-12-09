@@ -1,6 +1,6 @@
 # 0023. Hide rules: a stored per-user hidden flag, set at link, tag and rule-change time
 
-- Status: **Accepted** (product-manager, 2026-12-09). One product preference is open with the owner (spec §16.1 Q24: hold an article until it is tagged, or show it and hide it later). Work proceeds on the default below.
+- Status: **Accepted** (product-manager, 2026-12-09). Q24 answered by the owner on 2026-12-09 ("wait until tagged"); built in TID-079, see Amendment 1.
 - Date: 2026-12-09
 - Deciders: product-manager (model, storage, caps). Owner: the feature itself (un-deferred TID-079 on 2026-12-09) and Q24.
 - Stories: TID-079 (hide rules; absorbs the M3 placeholder TID-044, "filter rules"). Builds on ADR 0008 (list read budgets), ADR 0012 (isolation), ADR 0017 (cross-feed duplicates), ADR 0021 (topic tags) and ADR 0022 (search).
@@ -226,3 +226,36 @@ With the measured production peaks (§9.9), steady state goes from 12.9% to abou
 - The owner finds the topic hold too slow: run the tag step every 15 minutes while `ue_held` has rows (about +3,000 neurons a day), or reverse Q24.
 - A second user is added (TID-042): the daily cap is already per user; check B's figures against real use.
 - The owner asks for whole-word, regex, author or URL rules, or an "only show" rule: new ADR amendment; the expression is the one place to extend.
+
+## Amendment 1: measured at build (TID-079, 2026-12-09)
+
+Q24 was answered by the owner on 2026-12-09: "wait until tagged". The default in Decision 4 stands and is built behind one switch, `HOLD_UNTIL_TAGGED` in `packages/shared/src/hide.ts`.
+
+Measured on local D1 by `apps/worker/test/hide-cost.test.ts` (it prints the table; bounds are asserted so a regression fails the build). Local D1 reports fewer index rows written than the ADR's per-row estimates, which are kept as the production budget.
+
+| Item | ADR estimate | Measured (local D1) |
+|---|---|---|
+| Link a row, visible / hidden / held (writes) | 6 | 6 / 6 / 6 |
+| Release a held row, to visible / to hidden (writes) | 5 / 3 | 3 / 3 |
+| Apply hide, unread / read (writes per article) | 5 / 2 | 3 / 3 |
+| Apply show, unread / read (writes per article) | 5 / 2 | 3 / 2 |
+| Mark a hidden row read (writes) | 1 | 2 |
+| Unread counts with 1 rule (reads) | no extra | 157, not above the no-rule figure |
+| Folder page, Unread only off (reads) | base + hidden rows | base + 2 per hidden row |
+| Rule save over 1,000 unread and 1,000 read, 10 rules (reads / writes) | 2 x rows x (3 + rules) = 52,000 / 10,000 | 43,009 / 6,000 |
+| Migration 0015, 5,000 `user_entries` rows (writes / reads) | 5,000 to 10,000 | 7,503 / 22,748 |
+
+At the measured rule save a user can save about 2 rules a day before the 100,000-write daily cap matters little, and reads stay under 1% of 5 million per save. The daily write cap (10,000 per user per UTC day) is the control; undo is exempt.
+
+### Deviations from the decision text
+
+- Undo after delete: the create call takes `restore: true` with a ticket held in KV (`hide:undo:<user>`, 600 s), so an undo does not count against the daily cap.
+- `hiddenBy` uses the sentinel `'unknown'` for a hidden row whose rule has since been deleted; held rows carry null.
+- The folder probe is a correlated `NOT EXISTS`, which costs 2 reads per hidden row on a folder page with Unread only off (the ADR assumed 1).
+- `embed_queue` selects `hidden != 1`, so held rows are still embedded and can be tagged.
+- `wouldChange` on PATCH is the articles matching the new rule plus those matching the old one; the preview counts articles, not rows written.
+- The hidden count lives under the counts query key, so a filter-panel refresh refetches it.
+
+### Open risk
+
+There is no read cap on repeated no-op rule saves (each costs about 43,000 reads at the 10-rule, 2,000-row bound). The preview is limited to 6 per session with an 800 ms debounce, but a script could repeat saves. Revisit if hide reads exceed 3% of the daily budget.

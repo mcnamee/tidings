@@ -19,7 +19,9 @@ import {
 } from '../lib/settings';
 import { signOut } from '../lib/signOut';
 import { topicChipsPref, topicName, useTopics } from '../lib/topics';
+import { useHideRules } from '../lib/hide';
 import { SHEET_BUTTON, SHEET_DANGER, Sheet } from '../manage/Sheet';
+import { Choice } from '../ui/Choice';
 import { PasskeysSection } from './PasskeysSection';
 import { RecoveryCodesSection } from './RecoveryCodesSection';
 import { useRenameAccount, useUpdateSettings } from './useUpdateSettings';
@@ -35,48 +37,6 @@ const BUTTON =
 
 const THEME_LABEL: Record<ThemePref, string> = { system: 'System', light: 'Light', dark: 'Dark' };
 const SIZE_LABEL: Record<TextSize, string> = { s: 'Small', m: 'Medium', l: 'Large' };
-
-function Choice<T extends string>({
-  legend,
-  hint,
-  name,
-  value,
-  options,
-  labels,
-  onChange,
-}: {
-  legend: string;
-  hint: string;
-  name: string;
-  value: T;
-  options: readonly T[];
-  labels: Record<T, string>;
-  onChange: (v: T) => void;
-}) {
-  return (
-    <fieldset className="mt-4">
-      <legend className="text-base font-medium text-fg">{legend}</legend>
-      <p className="text-sm text-fg-muted">{hint}</p>
-      <div className="mt-2 grid grid-cols-3 gap-2">
-        {options.map((o) => (
-          <label key={o} className="relative block">
-            <input
-              type="radio"
-              name={name}
-              value={o}
-              checked={value === o}
-              onChange={() => onChange(o)}
-              className="peer absolute inset-0 size-full cursor-pointer opacity-0"
-            />
-            <span className="flex min-h-11 items-center justify-center rounded-md border border-line-strong bg-surface px-2 text-base text-fg peer-checked:border-2 peer-checked:border-accent peer-checked:bg-accent-subtle peer-checked:font-semibold peer-checked:text-accent-subtle-fg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus">
-              {labels[o]}
-            </span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
 
 function Toggle({
   label,
@@ -134,6 +94,37 @@ function TopicsLink({ chips }: { chips: string[] }) {
           <span data-testid="topics-summary" className="block truncate text-sm text-fg-muted">
             {summary}
           </span>
+        </span>
+        <ChevronRight
+          aria-hidden="true"
+          className="size-5 shrink-0 text-fg-muted"
+          strokeWidth={1.75}
+        />
+      </Link>
+    </li>
+  );
+}
+
+/** TID-079: the link to the Filters screen (hide rules), with a one-line summary. */
+function FiltersLink() {
+  const rules = useHideRules();
+  const n = rules.data?.length;
+  const summary =
+    n === undefined ? null : n === 0 ? 'None yet' : `${n} ${n === 1 ? 'filter' : 'filters'}`;
+  return (
+    <li>
+      <Link
+        to="/settings/filters"
+        replace={isStandalone()}
+        className="flex min-h-14 items-center gap-3 py-2 active:bg-sunken"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block text-base text-fg">Filters</span>
+          {summary && (
+            <span data-testid="filters-summary" className="block truncate text-sm text-fg-muted">
+              {summary}
+            </span>
+          )}
         </span>
         <ChevronRight
           aria-hidden="true"
@@ -383,6 +374,7 @@ export function Settings() {
             onChange={(hideReadFeeds) => void update({ hideReadFeeds })}
           />
           <TopicsLink chips={topicChipsPref(s)} />
+          <FiltersLink />
         </ul>
       </section>
 

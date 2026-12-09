@@ -61,6 +61,8 @@ export function AppShell() {
   const topic = useActiveTopic(onAll ? 'all' : 'folder', searchParams);
   const title = useRouteTitle(route, location.pathname);
   const unread = useRouteUnread(route, location.pathname);
+  // TID-079: the hidden list (`?hidden=1`) says so on the header's second line and in the document title.
+  const hiddenList = route.kind === 'list' && searchParams.get('hidden') === '1';
   // TID-080: the search layer's title names the scope and the query (docs/ux/screens/search.md).
   const searchScope = topic
     ? topic.name
@@ -73,9 +75,11 @@ export function AppShell() {
       ? searchQuery
         ? `\u201c${searchQuery}\u201d in ${searchScope}`
         : `Search ${searchScope}`
-      : topic
-        ? `${topic.name} - ${title.documentTitle}`
-        : title.documentTitle,
+      : hiddenList
+        ? `Hidden - ${title.documentTitle}`
+        : topic
+          ? `${topic.name} - ${title.documentTitle}`
+          : title.documentTitle,
   );
 
   const initialKey = useRef(location.key);
@@ -476,14 +480,25 @@ export function AppShell() {
                               ))
                             )}
                           </h1>
-                          {unread !== null && !topic && title.heading !== 'All articles' && (
+                          {hiddenList && (
                             <p
-                              data-testid="header-unread"
+                              data-testid="header-hidden"
                               className={`max-w-full truncate text-xs leading-4 text-fg lg:text-fg-muted ${GLASS_TITLE_SECOND}`}
                             >
-                              {unread.toLocaleString('en')} unread
+                              Hidden articles
                             </p>
                           )}
+                          {unread !== null &&
+                            !hiddenList &&
+                            !topic &&
+                            title.heading !== 'All articles' && (
+                              <p
+                                data-testid="header-unread"
+                                className={`max-w-full truncate text-xs leading-4 text-fg lg:text-fg-muted ${GLASS_TITLE_SECOND}`}
+                              >
+                                {unread.toLocaleString('en')} unread
+                              </p>
+                            )}
                         </div>
                         <div ref={setHeaderActionsEl} className="glass-ctl flex items-center" />
                       </div>

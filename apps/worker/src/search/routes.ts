@@ -23,6 +23,7 @@ import {
   type Clock,
 } from '../db';
 import { summaryOf } from '../entries/routes';
+import { hiddenByFor } from '../hide/lists';
 import { addSearchReads, overCap, searchReadsToday, secondsToMidnightUtc } from './cap';
 import { searchEntries } from './query';
 
@@ -92,11 +93,13 @@ export function createSearchRoutes(deps?: Partial<SearchDeps>): Hono<AppEnv> {
       user.id,
       page.items.map((r) => r.feed_id),
     );
+    // TID-079: hidden and held matches are returned and marked (the search itself reads the same rows).
+    const reasons = await hiddenByFor(db, user.id, page.items, labels);
     const items: EntrySummary[] = [];
     for (const r of page.items) {
       const label = labels.get(r.feed_id);
       if (!label) continue;
-      items.push(summaryOf(r, label));
+      items.push(summaryOf(r, label, reasons));
     }
     console.log(
       JSON.stringify({

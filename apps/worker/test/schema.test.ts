@@ -24,6 +24,7 @@ const SPEC_TABLES = [
   'user_profiles',
   'topic_vectors',
   'entry_search',
+  'hide_rules',
 ];
 const SPEC_INDEXES = [
   'passkeys_user',
@@ -33,6 +34,7 @@ const SPEC_INDEXES = [
   'subscriptions_feed',
   'subscriptions_user_folder',
   'engagement_user_last',
+  'hide_rules_user',
   'entries_headline_key',
   'entries_published',
   'entries_tombstones',
@@ -40,6 +42,8 @@ const SPEC_INDEXES = [
   'ue_all',
   'ue_entry',
   'ue_feed',
+  'ue_held',
+  'ue_hidden',
   'ue_read_old',
   'ue_unread_all',
   'ue_unread_feed',
@@ -66,12 +70,12 @@ describe('TID-004 AC1: schema matches spec 6.1', () => {
     expect(await names('index')).toEqual([...SPEC_INDEXES].sort());
   });
 
-  it('AC1: the unread indexes are partial (WHERE is_read = 0)', async () => {
+  it('AC1: the unread indexes are partial (WHERE is_read = 0 AND hidden = 0, TID-079)', async () => {
     const r = await db.all<{ name: string; sql: string }>(
       sql("SELECT name, sql FROM sqlite_master WHERE name IN ('ue_unread_all', 'ue_unread_feed')"),
     );
     expect(r.rows).toHaveLength(2);
-    for (const row of r.rows) expect(row.sql).toMatch(/WHERE is_read = 0/);
+    for (const row of r.rows) expect(row.sql).toMatch(/WHERE is_read = 0 AND hidden = 0/);
   });
 });
 

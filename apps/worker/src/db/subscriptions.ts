@@ -16,6 +16,14 @@ import { PARKED_AT } from '../refresh/backoff';
 import { Db, sql, type SqlValue, type Statement } from './client';
 import { notDuplicateOf } from './dedup';
 import { indexLinkedEntries } from '../search/index-sql';
+import { LINK_REFS, visibilitySql } from '../hide/visibility';
+import {
+  addWritesStatement,
+  applyStatement,
+  feedScope,
+  rowsWrittenOf,
+  userHasRules,
+} from '../hide/rules';
 import { toIso } from './ids';
 
 /** FR-SU-3. */
@@ -144,17 +152,17 @@ function resetFeedStatement(p: FeedAttach): Statement {
  * ADR 0017), and queue the unread ones for embedding (TID-067). Entries are matched on
  * `entries.feed_id`, so rows the user already has (even re-pointed ones) are never re-queued.
  */
-function linkNewestStatements(p: FeedAttach): Statement[] {
+export function linkNewestStatements(p: FeedAttach): Statement[] {
   const readCutoff = p.now - READ_AFTER_SECONDS;
   const notDup = notDuplicateOf('e', { param: p.userId }, p.now);
   return [
     sql(
-      `INSERT INTO user_entries (user_id, entry_id, feed_id, published_at, is_read, read_at)
+      `INSERT INTO user_entries (user_id, entry_id, feed_id, published_at, is_read, read_at, hidden)
        SELECT ?, e.id, e.feed_id, e.published_at,
-              e.published_at < ?, CASE WHEN e.published_at < ? THEN ? END
-         FROM entries e
-        WHERE e.feed_id = (SELECT feed_id FROM subscriptions WHERE ${MINE})
-          AND e.purged_at IS NULL
+              e.published_at < ?, CASE WHEN e.published_at < ? THEN ? END,
+              ${visibilitySql(LINK_REFS, 'always')}
+         FROM entries e JOIN subscriptions s ON s.id = ? AND s.user_id = ? AND s.feed_id = e.feed_id
+        WHERE e.purged_at IS NULL
           AND ${notDup.sql}
         ORDER BY e.published_at DESC, e.id DESC
         LIMIT ?
@@ -432,9 +440,24 @@ export async function renameFolder(
   return { ok: true, folder: { id: folderId, name } };
 }
 
-/** FR-FO-3: the folder's subscriptions move to "no folder"; nothing is unsubscribed. */
-export async function deleteFolder(db: Db, userId: string, folderId: string): Promise<boolean> {
+/**
+ * FR-FO-3: the folder's subscriptions move to "no folder"; nothing is unsubscribed. TID-079: the folder's
+ * hide rules are deleted with it, and the articles they hid are re-evaluated first, while the feeds are still
+ * identifiable as the folder's (the folder's rules are the only ones whose scope changes). Never refused by
+ * the daily cap; its writes are counted.
+ */
+export async function deleteFolder(
+  db: Db,
+  userId: string,
+  folderId: string,
+  now = 0,
+): Promise<boolean> {
+  const apply = (await userHasRules(db, userId))
+    ? [applyStatement(userId, [{ kind: 'folder', id: folderId }])]
+    : [];
   const results = await db.batch([
+    sql('DELETE FROM hide_rules WHERE user_id = ? AND folder_id = ?', userId, folderId),
+    ...apply,
     sql(
       'UPDATE subscriptions SET folder_id = NULL WHERE user_id = ? AND folder_id = ?',
       userId,
@@ -442,7 +465,10 @@ export async function deleteFolder(db: Db, userId: string, folderId: string): Pr
     ),
     sql('DELETE FROM folders WHERE id = ? AND user_id = ?', folderId, userId),
   ]);
-  return Number(results[1]?.meta.changes ?? 0) > 0;
+  if (apply.length > 0) {
+    await db.batch([addWritesStatement(userId, now, rowsWrittenOf(results))]);
+  }
+  return Number(results[results.length - 1]?.meta.changes ?? 0) > 0;
 }
 
 // ── Subscription edit and unsubscribe (FR-SU-5, FR-SU-6) ───────
@@ -453,6 +479,7 @@ export async function updateSubscription(
   userId: string,
   subscriptionId: string,
   p: { title?: string | null; folderId?: string | null },
+  now = 0,
 ): Promise<boolean> {
   const sets: string[] = [];
   const params: SqlValue[] = [];
@@ -465,14 +492,20 @@ export async function updateSubscription(
     params.push(p.folderId);
   }
   if (sets.length === 0) return (await getSubscription(db, userId, subscriptionId)) !== null;
-  const meta = await db.run(
-    sql(
-      `UPDATE subscriptions SET ${sets.join(', ')} WHERE id = ? AND user_id = ?`,
-      ...params,
-      subscriptionId,
-      userId,
-    ),
+  const update = sql(
+    `UPDATE subscriptions SET ${sets.join(', ')} WHERE id = ? AND user_id = ?`,
+    ...params,
+    subscriptionId,
+    userId,
   );
+  // TID-079: a feed moved between folders is re-evaluated against its new folder's rules (and no longer its
+  // old one's) in the same batch. Never refused by the daily cap; counted.
+  if (p.folderId !== undefined && (await userHasRules(db, userId))) {
+    const results = await db.batch([update, applyStatement(userId, [feedScope(subscriptionId)])]);
+    await db.batch([addWritesStatement(userId, now, rowsWrittenOf(results))]);
+    return Number(results[0]?.meta.changes ?? 0) > 0;
+  }
+  const meta = await db.run(update);
   return Number(meta.changes ?? 0) > 0;
 }
 
@@ -490,6 +523,7 @@ export async function deleteSubscription(
   if (!found) return false;
   await db.batch([
     sql('DELETE FROM user_entries WHERE user_id = ? AND feed_id = ?', userId, found.feedId),
+    sql('DELETE FROM hide_rules WHERE user_id = ? AND subscription_id = ?', userId, subscriptionId),
     sql('DELETE FROM subscriptions WHERE id = ? AND user_id = ?', subscriptionId, userId),
     sql(
       `UPDATE feeds SET next_fetch_at = ?

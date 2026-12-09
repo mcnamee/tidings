@@ -69,6 +69,6 @@ export function seedListData(data: {
 
 export function clearListData(): void {
   runSql(
-    'DELETE FROM entry_search; DELETE FROM user_entries; DELETE FROM entries; DELETE FROM subscriptions; DELETE FROM folders; DELETE FROM feeds;',
+    'DELETE FROM hide_rules; DELETE FROM entry_search; DELETE FROM user_entries; DELETE FROM entries; DELETE FROM subscriptions; DELETE FROM folders; DELETE FROM feeds;',
   );
 }

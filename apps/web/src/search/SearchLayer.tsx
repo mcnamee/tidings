@@ -35,6 +35,7 @@ import { toast } from '../lib/toast';
 import { topicChipsPref, topicFromParams, topicName, useTopics } from '../lib/topics';
 import { isStandalone, prefersReducedMotion, settleTo, useSwipe } from '../lib/useSwipe';
 import { ArticleRow } from '../lists/ArticleRow';
+import { useHiddenReasons } from '../lib/hide';
 import { OfflineBanner } from '../shell/OfflineBanner';
 import { LayerContext, useChromeInsets } from '../shell/slots';
 
@@ -283,6 +284,9 @@ export function SearchLayer({ covered }: { covered: boolean }) {
     },
   });
 
+  // TID-079: a hidden or held result carries the same reason line as the hidden list.
+  const reasonOf = useHiddenReasons(shown?.items ?? []);
+
   // ── Live status ────────────────────────────────────────────
   const [announce, setAnnounce] = useState('');
   const count = shown?.items.length ?? 0;
@@ -420,6 +424,7 @@ export function SearchLayer({ covered }: { covered: boolean }) {
               to={itemTo(entry.id)}
               now={now}
               search={{ words }}
+              reason={reasonOf(entry)}
               onOpen={() => saveRecent(committed)}
             />
           ))}

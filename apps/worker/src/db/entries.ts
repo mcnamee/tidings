@@ -29,6 +29,8 @@ export interface EntrySummaryRow {
   image_url: string | null;
   /** Packed `entries.topics` (TID-077); null when untagged. */
   topics: number | null;
+  /** TID-079: 0 visible, 1 hidden by a rule, 2 held until tagged. Only non-zero in hidden=only lists, search and single reads. */
+  hidden: number;
 }
 
 export interface EntryPage {
@@ -53,8 +55,8 @@ export function topicIdFor(view: EntryView, slug: string): number {
   return id;
 }
 
-const SELECT =
-  'SELECT ue.entry_id, ue.feed_id, ue.published_at, ue.is_read, ue.is_starred, ' +
+export const SELECT =
+  'SELECT ue.entry_id, ue.feed_id, ue.published_at, ue.is_read, ue.is_starred, ue.hidden, ' +
   'e.title, e.author, e.url, e.summary, e.image_url, e.topics ';
 
 // Static index names only (never user input). Partial indexes need `is_read = 0` in the WHERE.
@@ -97,10 +99,21 @@ export async function listEntries(
       'SELECT feed_id, published_at, entry_id FROM user_entries INDEXED BY ' +
       keyIndex +
       ' WHERE user_id = ?';
-    if (unreadOnly) keys += ' AND is_read = 0';
+    // TID-079: the unread index leaves hidden rows out (its condition must be repeated). The all-articles
+    // key step is covering, so it excludes the folder's hidden keys with one read of `ue_hidden` per page.
+    if (unreadOnly) keys += ' AND is_read = 0 AND hidden = 0';
     keys +=
       ' AND feed_id IN (SELECT feed_id FROM subscriptions WHERE user_id = ? AND folder_id = ?)';
     binds.push(userId, String(params.id));
+    if (!unreadOnly) {
+      // A correlated probe of `ue_hidden` by the full key: it reads nothing for a visible key and one row
+      // for each hidden key of the folder (a NOT IN over the folder's hidden set costs one read per key).
+      keys +=
+        ' AND NOT EXISTS (SELECT 1 FROM user_entries h INDEXED BY ue_hidden WHERE h.user_id = ? ' +
+        'AND h.feed_id = user_entries.feed_id AND h.published_at = user_entries.published_at ' +
+        'AND h.entry_id = user_entries.entry_id AND h.hidden != 0)';
+      binds.push(userId);
+    }
     if (params.cursor) {
       const c = decodeCursor(params.cursor);
       keys += ' AND (published_at, entry_id) < (?, ?)';
@@ -122,7 +135,7 @@ export async function listEntries(
       (index ? 'INDEXED BY ' + index + ' ' : '') +
       'JOIN entries e ON e.id = ue.entry_id WHERE ue.user_id = ?';
 
-    if (unreadOnly) text += ' AND ue.is_read = 0';
+    text += unreadOnly ? ' AND ue.is_read = 0 AND ue.hidden = 0' : ' AND ue.hidden = 0';
     if (view === 'feed') {
       text += ' AND ue.feed_id = ?';
       binds.push(Number(params.id));
@@ -170,7 +183,7 @@ async function listTopicEntries(
     'FROM user_entries INDEXED BY ' +
     index +
     ' WHERE user_id = ?' +
-    (unreadOnly ? ' AND is_read = 0' : '');
+    (unreadOnly ? ' AND is_read = 0 AND hidden = 0' : ' AND hidden = 0');
   if (params.cursor) {
     const c = decodeCursor(params.cursor);
     scan += ' AND (published_at, entry_id) < (?, ?)';
@@ -181,7 +194,7 @@ async function listTopicEntries(
   const { rows, meta } = await db.all<EntrySummaryRow>(
     sql(
       SELECT +
-        'FROM (SELECT entry_id, feed_id, published_at, is_read, is_starred ' +
+        'FROM (SELECT entry_id, feed_id, published_at, is_read, is_starred, hidden ' +
         scan +
         ') ue JOIN entries e ON e.id = ue.entry_id WHERE ' +
         TOPIC_MATCH('e.topics') +

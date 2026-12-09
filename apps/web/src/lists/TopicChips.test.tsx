@@ -32,6 +32,8 @@ function entry(id: number, over: Partial<EntrySummary> = {}): EntrySummary {
     isRead: false,
     isStarred: false,
     topics: [],
+    hidden: false,
+    hiddenBy: null,
     ...over,
   };
 }
@@ -270,12 +272,14 @@ describe('AC2 and AC3: filtering and URL state', () => {
     expect(url()).toBe('/all?topic=ai&state=all');
 
     // Cache entries are separate per topic: the All list never shows the topic's rows.
-    expect(client.getQueryData(['entries', 'all', null, 'unread', 'newest', 'ai'])).toBeUndefined();
     expect(
-      client.getQueryData(['entries', 'all', null, 'unread', 'recommended', 'ai']),
+      client.getQueryData(['entries', 'all', null, 'unread', 'newest', 'ai', false]),
+    ).toBeUndefined();
+    expect(
+      client.getQueryData(['entries', 'all', null, 'unread', 'recommended', 'ai', false]),
     ).toBeDefined();
     expect(
-      client.getQueryData(['entries', 'all', null, 'unread', 'recommended', null]),
+      client.getQueryData(['entries', 'all', null, 'unread', 'recommended', null, false]),
     ).toBeUndefined();
   });
 
@@ -374,7 +378,7 @@ describe('AC5: mark all as read with a topic', () => {
     renderApp('/all?topic=ai', CHIPS);
     await screen.findByText('Title 5');
     // A cached All list holds an ai row and an other row: only the ai row changes.
-    client.setQueryData(['entries', 'all', null, 'unread', 'newest', null], {
+    client.setQueryData(['entries', 'all', null, 'unread', 'newest', null, false], {
       pages: [
         {
           items: [entry(5, { topics: ['ai'] }), entry(1)],
@@ -401,6 +405,7 @@ describe('AC5: mark all as read with a topic', () => {
       'unread',
       'newest',
       null,
+      false,
     ]);
     // Refetch may already have replaced it; what matters is that the unrelated row was never marked read first.
     if (all) expect(all.pages[0]?.items.find((i) => i.id === '1')?.isRead).toBe(false);

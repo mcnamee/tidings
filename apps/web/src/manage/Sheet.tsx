@@ -12,10 +12,13 @@ export function Sheet({
   title,
   onClose,
   children,
+  footer,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** TID-079: a fixed foot (the filter editor's preview and buttons); the body scrolls above it. */
+  footer?: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -66,12 +69,32 @@ export function Sheet({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="relative max-h-[85dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-lg bg-raised p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-fg shadow-overlay sm:rounded-lg"
+        className={`relative max-h-[85dvh] w-full max-w-md overscroll-contain rounded-t-lg bg-raised text-fg shadow-overlay sm:rounded-lg ${
+          footer
+            ? 'flex flex-col'
+            : 'overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]'
+        }`}
       >
-        <h2 id={titleId} className="text-lg font-semibold text-fg">
-          {title}
-        </h2>
-        {children}
+        {footer ? (
+          <>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+              <h2 id={titleId} className="text-lg font-semibold text-fg">
+                {title}
+              </h2>
+              {children}
+            </div>
+            <div className="flex-none border-t border-line bg-raised px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+              {footer}
+            </div>
+          </>
+        ) : (
+          <>
+            <h2 id={titleId} className="text-lg font-semibold text-fg">
+              {title}
+            </h2>
+            {children}
+          </>
+        )}
       </div>
     </div>
   );

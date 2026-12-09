@@ -30,6 +30,8 @@ function entry(id: number, over: Partial<EntrySummary> = {}): EntrySummary {
     isRead: false,
     isStarred: false,
     topics: [],
+    hidden: false,
+    hiddenBy: null,
     ...over,
   };
 }
@@ -696,7 +698,7 @@ describe('AC13: a row read in unread-only mode stays until the list is left and 
     // What the article screen's optimistic update does (TID-019): mark the cached row read.
     act(() => {
       client.setQueryData<{ pages: Array<{ items: EntrySummary[] }>; pageParams: unknown[] }>(
-        ['entries', 'all', null, 'unread', 'newest', null],
+        ['entries', 'all', null, 'unread', 'newest', null, false],
         (d) =>
           d && {
             ...d,

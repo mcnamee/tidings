@@ -372,6 +372,10 @@ export interface EntrySummary {
   isStarred: boolean;
   /** TID-077: topic slugs, most relevant first, at most 3. `[]` when untagged or no topic fits. */
   topics: string[];
+  /** TID-079: true in hidden=only lists, in search results and on `GET /api/entries/:id` for a hidden or held article. */
+  hidden: boolean;
+  /** TID-079: ID of the oldest matching rule; null when visible, or held awaiting topics. */
+  hiddenBy: string | null;
 }
 
 /** `GET /api/entries/:id`. `contentHtml` is raw feed HTML: the client must sanitise it (spec 10.5). */
@@ -503,3 +507,5 @@ export {
   isFeedErrorCode,
   type FeedErrorCode,
 } from './feed-errors';
+
+export * from './hide';

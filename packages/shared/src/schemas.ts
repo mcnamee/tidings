@@ -13,6 +13,9 @@ import {
   THEMES,
   TOPIC_CHIPS_MAX,
   isTopicSlug,
+  HIDE_KEYWORD_MAX,
+  HIDE_KEYWORD_MIN,
+  hasControlChars,
 } from './index';
 import { cleanName, tidyText } from './text';
 
@@ -134,6 +137,8 @@ export const entriesQuerySchema = z
     limit: z.coerce.number().int().min(1).max(100).default(50),
     cursor: z.string().min(1).max(200).optional(),
     topic: topicSlugSchema.optional(),
+    /** TID-079: `only` lists the view's hidden and held articles. */
+    hidden: z.literal('only').optional(),
   })
   .refine((q) => q.view === 'all' || q.id !== undefined, {
     message: 'id is required unless view=all',
@@ -142,7 +147,61 @@ export const entriesQuerySchema = z
   .refine((q) => q.topic === undefined || q.view === 'all', {
     message: 'topic is only allowed with view=all',
     path: ['topic'],
+  })
+  .refine((q) => q.hidden === undefined || (q.sort === undefined && q.topic === undefined), {
+    message: 'hidden=only cannot be combined with sort or topic',
+    path: ['hidden'],
   });
+
+/** `GET /api/counts/hidden` query (spec 8.10): the view and its folder or subscription ID. */
+export const hiddenCountQuerySchema = z
+  .object({
+    view: z.enum(['all', 'folder', 'feed']),
+    id: z.string().min(1).max(64).optional(),
+  })
+  .refine((q) => q.view === 'all' || q.id !== undefined, {
+    message: 'id is required unless view=all',
+    path: ['id'],
+  });
+
+const hideScopeSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('all') }),
+  z.strictObject({ kind: z.literal('folder'), id: z.string().min(1).max(64) }),
+  z.strictObject({ kind: z.literal('feed'), id: z.string().min(1).max(64) }),
+]);
+
+const hideMatchSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('topic'), topic: topicSlugSchema }),
+  z.strictObject({
+    kind: z.literal('keyword'),
+    // Trimmed, then 2 to 100 characters (code points) and no control characters (spec 8.10).
+    text: z
+      .string()
+      .max(HIDE_KEYWORD_MAX * 8)
+      .transform((t) => t.trim())
+      .refine((t) => [...t].length >= HIDE_KEYWORD_MIN && [...t].length <= HIDE_KEYWORD_MAX, {
+        message: `text must be ${HIDE_KEYWORD_MIN} to ${HIDE_KEYWORD_MAX} characters`,
+      })
+      .refine((t) => !hasControlChars(t), { message: 'text must not contain control characters' }),
+    in: z.enum(['title', 'title_summary']),
+  }),
+]);
+
+/** `POST /api/hide-rules` and `POST /api/hide-rules/preview` (spec 8.10, strict). */
+export const hideRuleRequestSchema = z.strictObject({
+  scope: hideScopeSchema,
+  match: hideMatchSchema,
+});
+
+/** `POST /api/hide-rules`: the preview's body plus `restore`, which Undo sets (exempt from the daily cap, FR-HR-8). */
+export const hideRuleCreateSchema = hideRuleRequestSchema.extend({
+  restore: z.boolean().optional(),
+});
+
+/** `PATCH /api/hide-rules/:id`: at least one of the two. */
+export const hideRulePatchSchema = z
+  .strictObject({ scope: hideScopeSchema.optional(), match: hideMatchSchema.optional() })
+  .refine((v) => v.scope !== undefined || v.match !== undefined, { message: 'Nothing to change' });
 
 /**
  * `POST /api/search` body (spec 8.9, strict). `q` is NFKC-normalised, trimmed and whitespace-collapsed

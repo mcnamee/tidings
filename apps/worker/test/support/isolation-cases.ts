@@ -57,6 +57,32 @@ export const ISOLATION_CASES: Readonly<Record<string, IsolationCase>> = {
     file: 'search.test.ts',
     test: 'B posting A’s folder or subscription ID gets 404 not_found',
   },
+  // TID-079 AC12: rule IDs, scope IDs and the id of the hidden count and hidden list (hidden=only shares
+  // `GET /api/entries query:id` above; its own case is in the same file as these).
+  'POST /api/hide-rules body:scope.id': {
+    file: 'hide-isolation.test.ts',
+    test: 'B creating a rule with A’s folder or subscription ID gets 404 not_found, and nothing is created',
+  },
+  'POST /api/hide-rules/preview body:scope.id': {
+    file: 'hide-isolation.test.ts',
+    test: 'B previewing a rule with A’s folder or subscription ID gets 404 not_found',
+  },
+  'PATCH /api/hide-rules/:id path:id': {
+    file: 'hide-isolation.test.ts',
+    test: 'B changing A’s rule gets 404 not_found, and A’s rule and articles are unchanged',
+  },
+  'PATCH /api/hide-rules/:id body:scope.id': {
+    file: 'hide-isolation.test.ts',
+    test: 'B moving their own rule to A’s folder or subscription gets 404 not_found, and nothing changes',
+  },
+  'DELETE /api/hide-rules/:id path:id': {
+    file: 'hide-isolation.test.ts',
+    test: 'B deleting A’s rule gets 404 not_found, and A’s rule and hidden articles are unchanged',
+  },
+  'GET /api/counts/hidden query:id': {
+    file: 'hide-isolation.test.ts',
+    test: 'B asking for the hidden count of A’s folder or subscription gets 404 not_found',
+  },
   'POST /api/subscriptions body:folderId': {
     file: 'subscribe.test.ts',
     test: 'B posting A’s folderId gets 404 not_found, and nothing is created or changed',

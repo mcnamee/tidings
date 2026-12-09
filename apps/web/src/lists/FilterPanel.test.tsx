@@ -27,6 +27,8 @@ const entry = (id: number, over: Partial<EntrySummary> = {}): EntrySummary => ({
   isRead: false,
   isStarred: false,
   topics: [],
+  hidden: false,
+  hiddenBy: null,
   ...over,
 });
 const page = (items: EntrySummary[]) => ({
@@ -316,7 +318,13 @@ describe('the settings apply immediately', () => {
         .slice(before)
         .map((c) => `${c.method} ${c.path}`)
         .sort(),
-    ).toEqual(['GET /api/counts', 'GET /api/entries?view=all&state=unread&limit=50']);
+    ).toEqual([
+      'GET /api/counts',
+      // TID-079: the hidden count sits under the counts key, so the refresh asks again (and on open).
+      'GET /api/counts/hidden?view=all',
+      'GET /api/counts/hidden?view=all',
+      'GET /api/entries?view=all&state=unread&limit=50',
+    ]);
     expect(api.calls.some((c) => c.method === 'POST')).toBe(false);
     expect(dialog()).toBeInTheDocument();
   });

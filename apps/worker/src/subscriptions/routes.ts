@@ -303,10 +303,16 @@ export function createSubscriptionRoutes(deps?: Partial<SubscriptionDeps>): Hono
     if (body.folderId != null && !(await folderBelongsToUser(db, userId, body.folderId))) {
       return fail(c, 404, 'not_found', 'Not found');
     }
-    const found = await updateSubscription(db, userId, id, {
-      ...(body.title === undefined ? {} : { title: body.title }),
-      ...(body.folderId === undefined ? {} : { folderId: body.folderId }),
-    });
+    const found = await updateSubscription(
+      db,
+      userId,
+      id,
+      {
+        ...(body.title === undefined ? {} : { title: body.title }),
+        ...(body.folderId === undefined ? {} : { folderId: body.folderId }),
+      },
+      nowSeconds(clock),
+    );
     const row = found ? await getSubscription(db, userId, id) : null;
     if (!row) return fail(c, 404, 'not_found', 'Not found');
     return c.json<Subscription>(row.subscription);
@@ -459,6 +465,7 @@ export function createFolderRoutes(deps?: { clock?: Clock }): Hono<AppEnv> {
       new Db(c.env.DB),
       c.get('session').user.id,
       c.req.param('id'),
+      nowSeconds(clock),
     );
     return deleted ? c.body(null, 204) : fail(c, 404, 'not_found', 'Not found');
   });

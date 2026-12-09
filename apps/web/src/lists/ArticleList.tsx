@@ -10,7 +10,15 @@ import {
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowUp, Check, CheckCheck, Loader2, Search, SlidersHorizontal } from 'lucide-react';
+import {
+  ArrowUp,
+  Check,
+  CheckCheck,
+  EyeOff,
+  Loader2,
+  Search,
+  SlidersHorizontal,
+} from 'lucide-react';
 import {
   MARK_ALL_CONFIRM_OVER,
   TOPIC_SCAN_LIMIT,
@@ -30,6 +38,8 @@ import {
   useEntries,
   useSubscriptions,
 } from '../lib/queries';
+import { useOffline } from '../lib/connectivity';
+import { useHiddenCount, useHiddenReasons } from '../lib/hide';
 import { isSearchPath, searchPath } from '../lib/search';
 import { openState } from '../lib/articleNav';
 import { markAllRead } from '../lib/markAllRead';
@@ -44,7 +54,7 @@ import { SHEET_BUTTON, Sheet } from '../manage/Sheet';
 import { HeaderActions, RevealContext, ShellSlotsContext } from '../shell/slots';
 import { ArticleRow, LIST_GRID } from './ArticleRow';
 import { CaughtUpArt } from './CaughtUpArt';
-import { FilterPanel } from './FilterPanel';
+import { FilterPanel, type HiddenPanelState } from './FilterPanel';
 import { TopicChips, TopicChipsSkeleton } from './TopicChips';
 
 const COUNT_FORMAT = new Intl.NumberFormat('en-US');
@@ -207,6 +217,33 @@ function Empty({
   );
 }
 
+/** TID-079 ux C2: the first thing in the hidden list. A labelled section, not a heading (article titles are the headings). */
+function HiddenCard({ onBack }: { onBack: () => void }) {
+  return (
+    <section
+      aria-label="Hidden articles"
+      data-testid="hidden-card"
+      className="mb-3 mt-3 rounded-md border border-line bg-surface p-3"
+    >
+      <p className="flex items-center gap-2 text-base font-semibold text-fg">
+        <EyeOff aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
+        Hidden articles
+      </p>
+      <p className="mt-1 text-sm text-fg-muted">
+        Your filters keep these out of your lists and unread counts. Articles marked Waiting for
+        topics are held until Tidings has tagged them, usually within an hour.
+      </p>
+      <button
+        type="button"
+        onClick={onBack}
+        className="mt-3 flex min-h-11 w-full items-center justify-center rounded-md border border-line-strong bg-surface px-4 text-base font-medium text-fg active:bg-sunken"
+      >
+        Back to normal list
+      </button>
+    </section>
+  );
+}
+
 /**
  * The three list views (`/all`, `/folders/:id`, `/feeds/:id`): FR-RD-1 to FR-RD-6, FR-RD-11 and
  * FR-RD-12. The unread/all filter lives in the URL (`?state=`), so Back from an article keeps it.
@@ -228,23 +265,27 @@ export function ArticleList({
   const session = useSession();
   const [params, setParams] = useSearchParams();
 
+  // TID-079: `?hidden=1` is the hidden list: this view's hidden and held articles, newest first, read and unread.
+  const hiddenMode = params.get('hidden') === '1';
   const asParam = params.get('state');
-  const state: EntryListState =
+  // The value Unread only keeps while the hidden list ignores it (ux C1).
+  const listState: EntryListState =
     asParam === 'all' || asParam === 'unread'
       ? asParam
       : unreadOnlyDefault(session.data?.user?.settings)
         ? 'unread'
         : 'all';
+  const state: EntryListState = hiddenMode ? 'all' : listState;
   // TID-067: the order is a setting kept across devices; Recommended applies to unread lists only.
   const sort = effectiveSort(session.data?.user?.settings, state);
   const updateSettings = useUpdateSettings();
   // TID-078: the topic chips (a setting) and the chosen one (`?topic=`, All articles only).
   const chips = topicChipsPref(session.data?.user?.settings);
-  const topicSlug = topicFromParams(params, view, chips);
+  const topicSlug = hiddenMode ? null : topicFromParams(params, view, chips);
   const topics = useTopics();
   const topic =
     topicSlug === null ? null : { slug: topicSlug, name: topicName(topicSlug, topics.data) };
-  const key = entriesKey(view, id, state, sort, topicSlug);
+  const key = entriesKey(view, id, state, sort, topicSlug, hiddenMode);
 
   // TID-075: while a drawer is revealed under the page it is a frozen card; it neither pulls nor marks rows read.
   const { revealed = false } = useContext(ShellSlotsContext);
@@ -269,7 +310,8 @@ export function ArticleList({
     }
   }, [filtersOpen, pageInert]);
   // A dot on the button while the list is not in the state the person starts lists in.
-  const nonDefault = state !== (unreadOnlyDefault(session.data?.user?.settings) ? 'unread' : 'all');
+  const nonDefault =
+    hiddenMode || state !== (unreadOnlyDefault(session.data?.user?.settings) ? 'unread' : 'all');
 
   // An article opens as a layer above this list, which stays mounted: Back finds the loaded
   // pages, the rows read meanwhile (shown as read, FR-RD-4) and the scroll position as they were.
@@ -287,9 +329,11 @@ export function ArticleList({
     if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
   }, []);
 
-  const entries = useEntries(view, id, state, 'always', sort, topicSlug);
+  const entries = useEntries(view, id, state, 'always', sort, topicSlug, true, hiddenMode);
   const subscriptions = useSubscriptions();
   const items = entries.data?.pages.flatMap((p) => p.items) ?? [];
+  const reasonOf = useHiddenReasons(items);
+  const offline = useOffline();
 
   async function refresh() {
     // FR-RD-11: cached server data only. These are the list and the counts, never a feed fetch.
@@ -336,7 +380,7 @@ export function ArticleList({
   // its unread count from `GET /api/counts/topics` (the one the chip row uses), not the rows loaded so far.
   // That count is exact only while the whole unread backlog fits the scan (TOPIC_SCAN_LIMIT); beyond it
   // it is a floor, and the sheet says "N+" like a count that is at least that many.
-  const showRow = view === 'all' && chips.length > 0;
+  const showRow = view === 'all' && chips.length > 0 && !hiddenMode;
   const topicCounts = useTopicCounts(showRow && (state === 'unread' || topic !== null));
   // The tick waits for the topic's number (a moment), so it never offers the loaded-rows figure, which is smaller.
   const topicWaiting =
@@ -359,7 +403,7 @@ export function ArticleList({
     client,
     listRef,
     items,
-    !covered && !revealed && markReadOnScroll(session.data?.user?.settings),
+    !covered && !revealed && !hiddenMode && markReadOnScroll(session.data?.user?.settings),
   );
 
   const sentinel = useRef<HTMLDivElement>(null);
@@ -403,6 +447,20 @@ export function ArticleList({
     setParams(p, { replace: true });
     window.scrollTo({ top: 0, behavior: 'auto' });
     setAnnounce(next === null ? 'Showing all articles' : `Showing ${topicName(next, topics.data)}`);
+  }
+  // TID-079: Show hidden sets or removes `?hidden=1` with replace (like Unread only). Turning it on drops `?topic=`.
+  function setHiddenMode(on: boolean) {
+    const p = new URLSearchParams(params);
+    if (on) {
+      p.set('hidden', '1');
+      p.delete('topic');
+    } else {
+      p.delete('hidden');
+    }
+    setParams(p, { replace: true });
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    const where = view === 'all' ? 'All articles' : (listName ?? 'this list');
+    setAnnounce(on ? `Showing hidden articles in ${where}.` : `Showing ${where}.`);
   }
   // An unknown, retired or no-longer-chosen topic, or any topic on a folder or feed, is "All": the
   // parameter is dropped without an error (not while an article covers the list).
@@ -487,6 +545,22 @@ export function ArticleList({
     wasSearching.current = searching;
   }, [searching]);
 
+  const hiddenCount = useHiddenCount(view, id, filtersOpen);
+  const hiddenPanel: HiddenPanelState = {
+    on: hiddenMode,
+    onChange: setHiddenMode,
+    count: hiddenCount.data,
+    status: hiddenCount.data
+      ? 'ready'
+      : hiddenCount.isError
+        ? offline
+          ? 'offline'
+          : 'error'
+        : offline
+          ? 'offline'
+          : 'loading',
+  };
+
   const notFound =
     entries.error instanceof ApiRequestError && entries.error.status === 404 && !entries.data;
   const subscription = view === 'feed' ? subscriptions.data?.find((s) => s.id === id) : undefined;
@@ -512,6 +586,20 @@ export function ArticleList({
         </Link>
       </State>
     );
+  } else if (
+    hiddenMode &&
+    entries.isPending &&
+    !entries.isError &&
+    entries.fetchStatus === 'paused'
+  ) {
+    body = (
+      <State title="Hidden articles aren't saved on this device">
+        <p>Reconnect to see them.</p>
+        <button type="button" onClick={() => setHiddenMode(false)} className={BUTTON}>
+          Back to normal list
+        </button>
+      </State>
+    );
   } else if (entries.isPending && !entries.isError && topic && entries.fetchStatus === 'paused') {
     // Offline and this topic was never loaded here (UX 1.4a): say so instead of a skeleton that never ends.
     body = (
@@ -530,6 +618,21 @@ export function ArticleList({
         <button type="button" onClick={() => void entries.refetch()} className={BUTTON}>
           Try again
         </button>
+      </State>
+    );
+  } else if (isEmpty && hiddenMode) {
+    body = (
+      <State title="Nothing hidden here">
+        <p>
+          Articles your filters hide in{' '}
+          {view === 'all' ? 'All articles' : (listName ?? 'this list')} will show here.
+        </p>
+        <button type="button" onClick={() => setHiddenMode(false)} className={BUTTON}>
+          Back to normal list
+        </button>
+        <Link to="/settings/filters" replace={isStandalone()} className={BUTTON}>
+          Manage filters
+        </Link>
       </State>
     );
   } else if (isEmpty) {
@@ -555,9 +658,10 @@ export function ArticleList({
             <ArticleRow
               key={entry.id}
               entry={entry}
-              to={`${base}/a/${entry.id}?state=${state}${topicSlug ? `&topic=${topicSlug}` : ''}`}
+              to={`${base}/a/${entry.id}?state=${state}${topicSlug ? `&topic=${topicSlug}` : ''}${hiddenMode ? '&hidden=1' : ''}`}
               now={now}
               prev={items[i - 1]}
+              reason={reasonOf(entry)}
             />
           ))}
         </ul>
@@ -568,7 +672,7 @@ export function ArticleList({
             data-testid="list-end"
             className="flex min-h-[calc(100dvh-var(--header-h,0px)-var(--bar-h,0px)+2rem)] flex-col items-center justify-center gap-3 text-sm text-fg-muted"
           >
-            {items.every((i) => i.isRead) && (
+            {!hiddenMode && items.every((i) => i.isRead) && (
               <>
                 <Check aria-hidden="true" className="size-5" strokeWidth={1.75} />
                 <p>You&apos;re all caught up</p>
@@ -607,7 +711,7 @@ export function ArticleList({
   return (
     <div>
       <HeaderActions>
-        {!isEmpty && (
+        {!isEmpty && !hiddenMode && (
           <button
             type="button"
             aria-label="Mark all as read"
@@ -652,10 +756,11 @@ export function ArticleList({
       <FilterPanel
         open={filtersOpen}
         onClose={closeFilters}
-        unreadOnly={state === 'unread'}
+        unreadOnly={listState === 'unread'}
         onUnreadOnly={(on) => setState(on ? 'unread' : 'all')}
         recommended={state === 'unread' ? sort === 'recommended' : null}
         onRecommended={(on) => void updateSettings({ listSort: on ? 'recommended' : 'newest' })}
+        hidden={hiddenPanel}
         refreshing={pull === 'refreshing' || panelRefreshing}
         onRefresh={() => {
           setPanelRefreshing(true);
@@ -707,6 +812,7 @@ export function ArticleList({
           </p>
         )}
         {chipRow}
+        {hiddenMode && !notFound && <HiddenCard onBack={() => setHiddenMode(false)} />}
         {body}
       </div>
     </div>

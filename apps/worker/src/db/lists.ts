@@ -10,6 +10,8 @@ import { Db, sql, type Meta } from './client';
 export interface FeedLabel {
   subscriptionId: string;
   title: string;
+  /** The subscription's folder (TID-079: a folder rule's scope, for `hiddenBy`). */
+  folderId: string | null;
 }
 
 function hostOf(url: string): string {
@@ -49,12 +51,13 @@ export async function labelsForFeeds(
   const { rows } = await db.all<{
     id: string;
     feed_id: number;
+    folder_id: string | null;
     title_override: string | null;
     title: string | null;
     url: string;
   }>(
     sql(
-      'SELECT s.id, s.feed_id, s.title_override, f.title, f.url FROM subscriptions s ' +
+      'SELECT s.id, s.feed_id, s.folder_id, s.title_override, f.title, f.url FROM subscriptions s ' +
         'JOIN feeds f ON f.id = s.feed_id WHERE s.user_id = ? AND s.feed_id IN (' +
         marks +
         ')',
@@ -65,6 +68,7 @@ export async function labelsForFeeds(
   for (const r of rows) {
     out.set(r.feed_id, {
       subscriptionId: r.id,
+      folderId: r.folder_id,
       title: r.title_override ?? (r.title || hostOf(r.url)),
     });
   }
@@ -88,7 +92,7 @@ export async function unreadCounts(db: Db, userId: string): Promise<CountsResult
     db.all<{ feed_id: number; n: number }>(
       sql(
         'SELECT feed_id, COUNT(*) AS n FROM user_entries INDEXED BY ue_unread_feed ' +
-          'WHERE user_id = ? AND is_read = 0 GROUP BY feed_id',
+          'WHERE user_id = ? AND is_read = 0 AND hidden = 0 GROUP BY feed_id',
         userId,
       ),
     ),
@@ -123,7 +127,7 @@ export async function unreadTopicCounts(db: Db, userId: string): Promise<TopicCo
   const { rows, meta } = await db.all<{ topics: number }>(
     sql(
       'SELECT e.topics FROM (SELECT entry_id FROM user_entries INDEXED BY ue_unread_all ' +
-        'WHERE user_id = ? AND is_read = 0 ORDER BY published_at DESC, entry_id DESC LIMIT ' +
+        'WHERE user_id = ? AND is_read = 0 AND hidden = 0 ORDER BY published_at DESC, entry_id DESC LIMIT ' +
         TOPIC_SCAN_LIMIT +
         ') ue JOIN entries e ON e.id = ue.entry_id WHERE e.topics IS NOT NULL',
       userId,

@@ -69,6 +69,13 @@ export const ROUTE_TABLE: readonly RouteRow[] = [
   session('POST', '/api/entries/mark-all-read', 'body:id'),
   // 8.9 Search
   session('POST', '/api/search', 'body:id'),
+  // 8.10 Hide rules (TID-079)
+  session('GET', '/api/hide-rules'),
+  session('POST', '/api/hide-rules', 'body:scope.id'),
+  session('POST', '/api/hide-rules/preview', 'body:scope.id'),
+  session('PATCH', '/api/hide-rules/:id', 'path:id', 'body:scope.id'),
+  session('DELETE', '/api/hide-rules/:id', 'path:id'),
+  session('GET', '/api/counts/hidden', 'query:id'),
   session('GET', '/api/counts'),
   session('GET', '/api/counts/topics'),
   // 8.5 Topics (TID-077)

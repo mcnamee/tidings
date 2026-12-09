@@ -50,9 +50,9 @@ export function searchStatement(userId: string, p: SearchParams) {
   }
   binds.push(SEARCH_MAX_RESULTS + 1);
   return sql(
-    `SELECT x.entry_id, x.feed_id, x.published_at, x.is_read, x.is_starred,
+    `SELECT x.entry_id, x.feed_id, x.published_at, x.is_read, x.is_starred, x.hidden,
             e.title, e.author, e.url, e.summary, e.image_url, e.topics
-       FROM (SELECT k.entry_id, k.score, ue.feed_id, ue.published_at, ue.is_read, ue.is_starred
+       FROM (SELECT k.entry_id, k.score, ue.feed_id, ue.published_at, ue.is_read, ue.is_starred, ue.hidden
                FROM (SELECT rowid AS entry_id, bm25(entry_search, 3.0, 1.0) AS score
                        FROM entry_search WHERE entry_search MATCH ?) k
                CROSS JOIN user_entries ue INDEXED BY sqlite_autoindex_user_entries_1

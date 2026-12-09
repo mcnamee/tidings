@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { Clock, EyeOff } from 'lucide-react';
 import type { EntrySummary } from '@tidings/shared';
 import { openState } from '../lib/articleNav';
 import { isStandalone } from '../lib/useSwipe';
@@ -57,6 +58,7 @@ export function ArticleRow({
   prev,
   search,
   onOpen,
+  reason,
 }: {
   entry: EntrySummary;
   to: string;
@@ -66,6 +68,8 @@ export function ArticleRow({
   search?: { words: readonly string[] };
   /** Called when the link is followed (search adds the query to Recent). */
   onOpen?: () => void;
+  /** TID-079: why a hidden or held article is in this list (the hidden list and search); a third line under the meta. */
+  reason?: { kind: 'hidden' | 'held'; text: string } | null;
 }) {
   const [broken, setBroken] = useState(false);
   const [small, setSmall] = useState(() => isKnownSmall(entry.imageUrl));
@@ -171,6 +175,19 @@ export function ArticleRow({
               <span className="sr-only">{relativeTimeLong(entry.publishedAt, now)}</span>
             </time>
           </p>
+          {reason && (
+            <p
+              data-testid="hidden-reason"
+              className="mt-1 flex items-start gap-1.5 text-sm leading-snug text-fg-muted"
+            >
+              {reason.kind === 'held' ? (
+                <Clock aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+              ) : (
+                <EyeOff aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+              )}
+              <span className="line-clamp-2 break-words">{reason.text}</span>
+            </p>
+          )}
         </div>
       </Link>
     </li>

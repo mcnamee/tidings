@@ -12,7 +12,8 @@ import { toast } from './toast';
 
 export const READ_STATE_ERROR = "Couldn't update that article. Try again.";
 
-export type Target = Pick<EntrySummary, 'id' | 'subscriptionId'>;
+/** `hidden`: a hidden or held article is in no unread count, so its read state never moves one (TID-079). */
+export type Target = Pick<EntrySummary, 'id' | 'subscriptionId'> & { hidden?: boolean };
 
 function adjustCounts(
   counts: Counts,
@@ -56,6 +57,7 @@ export function applyRead(client: QueryClient, target: Target, isRead: boolean):
       };
     },
   );
+  if (target.hidden) return;
   const folderId =
     client
       .getQueryData<Subscription[]>(SUBSCRIPTIONS_KEY)

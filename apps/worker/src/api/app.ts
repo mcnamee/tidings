@@ -16,6 +16,7 @@ import {
 } from '../subscriptions/routes';
 import { createImportRoutes } from '../subscriptions/import';
 import { createSearchRoutes } from '../search/routes';
+import { createHideRuleRoutes } from '../hide/routes';
 import { fail } from './respond';
 import { apiGuard, securityHeaders, type ApiRateLimiter, type AppEnv } from './security';
 
@@ -70,6 +71,7 @@ export function createApp(deps?: Partial<AppDeps>): Hono<AppEnv> {
   );
   app.route('/entries', createEntryRoutes({ clock: deps?.clock }));
   app.route('/search', createSearchRoutes({ clock: deps?.clock }));
+  app.route('/hide-rules', createHideRuleRoutes({ clock: deps?.clock }));
   app.route('/counts', createCountsRoutes());
   app.route('/topics', createTopicRoutes());
 

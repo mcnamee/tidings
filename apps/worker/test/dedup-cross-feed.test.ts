@@ -386,7 +386,7 @@ describe('AC6: bounded, indexed lookup and measured cost', () => {
       /USING (COVERING )?INDEX entries_headline_key \(headline_key=\? AND published_at>\? AND published_at<\?\)/,
     );
     expect(plan).toMatch(
-      /SEARCH ue USING (COVERING )?INDEX ue_entry \(entry_id=\? AND user_id=\?\)/,
+      /SEARCH ue USING (COVERING INDEX ue_entry \(entry_id=\? AND user_id=\?\)|PRIMARY KEY \(user_id=\? AND entry_id=\?\))/,
     );
     expect(plan).not.toMatch(/SCAN (ue|d|user_entries)/);
   });

@@ -14,6 +14,7 @@
 import { TOPICS, TOPICS_VERSION } from '@tidings/shared';
 import type { AiBinding } from '../../env';
 import { Db, sql, type Meta, type Statement } from '../db';
+import { tagEvaluateStatement } from '../hide/rules';
 import {
   addUsageStatements,
   readDailyUsage,
@@ -433,6 +434,9 @@ export async function runTagPending(deps: TagDeps): Promise<TagSummary> {
               }`,
             JSON.stringify(updates),
           ),
+          // TID-079 (spec 7.10 path 2): the same batch re-evaluates every user's row of these entries, so
+          // held articles are released and an upgraded fallback tag is applied.
+          tagEvaluateStatement(updates.map((u) => u[0])),
         );
       }
       if (called && charge > 0) {

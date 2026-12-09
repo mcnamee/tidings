@@ -6,6 +6,7 @@ import { Hono, type Context } from 'hono';
 import type {
   ApiError,
   Counts,
+  HiddenCountResponse,
   TopicCounts,
   EngagementResponse,
   EntriesResponse,
@@ -19,6 +20,7 @@ import type {
 import {
   engagementRequestSchema,
   entriesQuerySchema,
+  hiddenCountQuerySchema,
   markAllReadRequestSchema,
   patchEntryRequestSchema,
   readStateRequestSchema,
@@ -54,12 +56,21 @@ import {
   type FeedLabel,
 } from '../db';
 import { topicSlugs } from '../recommend/topics';
+import { hiddenByFor, hiddenCount, HIDDEN_BY_UNKNOWN, listHiddenEntries } from '../hide/lists';
 
 export interface EntryDeps {
   clock: Clock;
 }
 
-export function summaryOf(r: EntrySummaryRow, label: FeedLabel): EntrySummary {
+/**
+ * `hiddenBy` is the matching rule's ID for a row hidden by a rule (from {@link hiddenByFor}), null for a
+ * visible row and for a held one (waiting for topics).
+ */
+export function summaryOf(
+  r: EntrySummaryRow,
+  label: FeedLabel,
+  hiddenBy?: ReadonlyMap<number, string | null>,
+): EntrySummary {
   return {
     id: String(r.entry_id),
     subscriptionId: label.subscriptionId,
@@ -73,6 +84,8 @@ export function summaryOf(r: EntrySummaryRow, label: FeedLabel): EntrySummary {
     isRead: r.is_read === 1,
     isStarred: r.is_starred === 1,
     topics: topicSlugs(r.topics),
+    hidden: r.hidden !== 0,
+    hiddenBy: r.hidden === 1 ? (hiddenBy?.get(r.entry_id) ?? HIDDEN_BY_UNKNOWN) : null,
   };
 }
 
@@ -114,6 +127,29 @@ export function createEntryRoutes(deps?: Partial<EntryDeps>): Hono<AppEnv> {
     }
 
     const asOf = toIso(nowSeconds(clock));
+
+    // TID-079: the view's hidden and held articles, newest first, read and unread (spec 8.10).
+    if (q.hidden === 'only') {
+      const page = await listHiddenEntries(db, user.id, {
+        view: q.view,
+        ...(id === undefined ? {} : { id }),
+        limit: q.limit,
+        cursor: q.cursor ?? null,
+      });
+      const labels = await labelsForFeeds(
+        db,
+        user.id,
+        page.items.map((r) => r.feed_id),
+      );
+      const reasons = await hiddenByFor(db, user.id, page.items, labels);
+      const items: EntrySummary[] = [];
+      for (const r of page.items) {
+        const label = labels.get(r.feed_id);
+        if (label) items.push(summaryOf(r, label, reasons));
+      }
+      return c.json<EntriesResponse>({ items, nextCursor: page.nextCursor, asOf, sort: 'newest' });
+    }
+
     // TID-067: `recommended` applies to unread lists with a ready profile, else newest first.
     let sort: EntrySort = 'newest';
     let sortNote: SortNote | undefined;
@@ -173,15 +209,17 @@ export function createEntryRoutes(deps?: Partial<EntryDeps>): Hono<AppEnv> {
     const db = new Db(c.env.DB);
     const id = parseEntryId(raw);
     const row = id === null ? null : await getEntry(db, user.id, id);
-    const label = row ? (await labelsForFeeds(db, user.id, [row.feed_id])).get(row.feed_id) : null;
-    return row && label ? { row, label } : null;
+    const labels = row ? await labelsForFeeds(db, user.id, [row.feed_id]) : null;
+    const label = row ? labels?.get(row.feed_id) : null;
+    const reasons = row && labels ? await hiddenByFor(db, user.id, [row], labels) : undefined;
+    return row && label ? { row, label, reasons } : null;
   }
 
   app.get('/:id', async (c) => {
     const found = await loadEntry(c, c.req.param('id'));
     if (!found) return fail(c, 404, 'not_found', 'Not found');
     return c.json<Entry>({
-      ...summaryOf(found.row, found.label),
+      ...summaryOf(found.row, found.label, found.reasons),
       contentHtml: found.row.content_html,
     });
   });
@@ -198,7 +236,7 @@ export function createEntryRoutes(deps?: Partial<EntryDeps>): Hono<AppEnv> {
     await setRead(db, user.id, id, body.isRead, nowSeconds(clock));
     const found = await loadEntry(c, c.req.param('id'));
     if (!found) return fail(c, 404, 'not_found', 'Not found');
-    return c.json<EntrySummary>(summaryOf(found.row, found.label));
+    return c.json<EntrySummary>(summaryOf(found.row, found.label, found.reasons));
   });
 
   // ADR 0018: at most one row written per signal, and nothing for a repeat. An entry that is not the
@@ -279,6 +317,31 @@ export function createCountsRoutes(): Hono<AppEnv> {
   app.get('/topics', async (c) => {
     const { counts } = await unreadTopicCounts(new Db(c.env.DB), c.get('session').user.id);
     return c.json<TopicCounts>(counts);
+  });
+  // TID-079 (spec 8.10): the view's hidden and held count for the Show hidden switch, scanning at most
+  // HIDDEN_COUNT_LIMIT rows of `ue_hidden`. The folder or subscription is resolved with the caller's user_id.
+  app.get('/hidden', async (c) => {
+    const { user } = c.get('session');
+    const db = new Db(c.env.DB);
+    const parsed = hiddenCountQuerySchema.safeParse(c.req.query());
+    if (!parsed.success) {
+      return fail(c, 400, 'validation_failed', 'Invalid request', parsed.error.issues);
+    }
+    const q = parsed.data;
+    let id: string | number | undefined;
+    if (q.view === 'folder') {
+      if (!(await folderBelongsToUser(db, user.id, q.id ?? ''))) {
+        return fail(c, 404, 'not_found', 'Not found');
+      }
+      id = q.id;
+    } else if (q.view === 'feed') {
+      const feedId = await feedIdForSubscription(db, user.id, q.id ?? '');
+      if (feedId === null) return fail(c, 404, 'not_found', 'Not found');
+      id = feedId;
+    }
+    return c.json<HiddenCountResponse>(
+      await hiddenCount(db, user.id, { view: q.view, ...(id === undefined ? {} : { id }) }),
+    );
   });
   return app;
 }

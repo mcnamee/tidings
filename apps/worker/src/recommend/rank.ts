@@ -64,7 +64,7 @@ export interface RecommendedParams extends Omit<ListEntriesParams, 'unreadOnly'>
 }
 
 const SELECT_ROW =
-  'SELECT ue.entry_id, ue.feed_id, ue.published_at, ue.is_read, ue.is_starred, ' +
+  'SELECT ue.entry_id, ue.feed_id, ue.published_at, ue.is_read, ue.is_starred, ue.hidden, ' +
   'e.title, e.author, e.url, e.summary, e.image_url, e.topics ';
 
 /** The user's stored profile, or null when none has been built. One row read. */
@@ -118,7 +118,7 @@ export async function listRecommended(
     const binds: SqlValue[] = [userId];
     let scan =
       'SELECT entry_id, published_at FROM user_entries INDEXED BY ue_unread_all ' +
-      'WHERE user_id = ? AND is_read = 0';
+      'WHERE user_id = ? AND is_read = 0 AND hidden = 0';
     if (cursor) {
       scan += ' AND (published_at, entry_id) >= (?, ?)';
       binds.push(cursor.bp, cursor.bi);
@@ -175,7 +175,7 @@ export async function listRecommended(
     let text =
       'SELECT ue.entry_id AS id, ue.published_at AS p, ee.vec AS v FROM user_entries ue INDEXED BY ' +
       index +
-      ' LEFT JOIN entry_embeddings ee ON ee.entry_id = ue.entry_id WHERE ue.user_id = ? AND ue.is_read = 0';
+      ' LEFT JOIN entry_embeddings ee ON ee.entry_id = ue.entry_id WHERE ue.user_id = ? AND ue.is_read = 0 AND ue.hidden = 0';
     if (view === 'feed') {
       text += ' AND ue.feed_id = ?';
       binds.push(Number(params.id));
