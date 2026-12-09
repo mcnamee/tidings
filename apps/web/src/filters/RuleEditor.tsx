@@ -2,9 +2,11 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type React
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, CircleAlert, Info, TriangleAlert } from 'lucide-react';
 import {
+  HIDE_DAILY_SAVES,
   HIDE_KEYWORD_MAX,
   HIDE_KEYWORD_MIN,
   hasControlChars,
+  type HideCapDetails,
   type HideMatch,
   type HidePreviewResponse,
   type HideRule,
@@ -305,7 +307,13 @@ export function RuleEditor({
     });
     let next: BannerContent | null;
     if (err instanceof ApiRequestError) {
-      if (
+      if (err.status === 429 && (err.details as HideCapDetails | undefined)?.limit === 'saves') {
+        setCapped(true);
+        next = error(
+          `You've changed filters ${HIDE_DAILY_SAVES} times today, which is the most Tidings can update in one day. Try again ${retryTimeText(err.retryAfterSeconds)}.`,
+          'Too many changes today.',
+        );
+      } else if (
         err.status === 429 &&
         typeof (err.details as { wouldChange?: unknown } | undefined)?.wouldChange === 'number'
       ) {

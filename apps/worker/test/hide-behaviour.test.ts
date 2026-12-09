@@ -80,19 +80,11 @@ describe('AC3: use case 1, sport in the news folders (a topic rule on folders)',
 
 describe('AC4: use case 2, OzBargain state tags (a keyword rule on a feed)', () => {
   it('hides "[QLD]" in the title in Deals only, and every other feed keeps its [QLD] articles', async () => {
-    await addRule(U1, keywordRule(scope.feed('oz'), '[QLD]'));
     const qld = await addEntry({ feed: 'oz', title: 'Free Pizza [QLD]' });
     const nsw = await addEntry({ feed: 'oz', title: 'Free Pizza [NSW]' });
     const other = await addEntry({ feed: 'other', title: 'Other deal [QLD]' });
-    // Link path is covered in hide-visibility; here the list-side result after an apply.
-    await call(
-      U1,
-      'PATCH',
-      `/api/hide-rules/${(await all<{ id: string }>('SELECT id FROM hide_rules'))[0]!.id}`,
-      {
-        match: { kind: 'keyword', text: '[QLD]', in: 'title' },
-      },
-    );
+    // Link path is covered in hide-visibility; here the list-side result after an apply (a rule create).
+    await addRule(U1, keywordRule(scope.feed('oz'), '[QLD]'));
     expect(await hiddenOf(qld)).toBe(1);
     expect(await hiddenOf(nsw)).toBe(0);
     expect(await hiddenOf(other)).toBe(0);
@@ -157,26 +149,10 @@ describe('AC6: folders cover feeds added later and feeds that move', () => {
   });
 
   it('deleting a folder deletes its rules and shows what they hid, and unsubscribing deletes the feed’s rules', async () => {
-    await addRule(U1, keywordRule(scope.folder('f-world'), 'Sport'));
-    await addRule(U1, keywordRule(scope.feed('oz'), '[QLD]'));
     const a = await addEntry({ feed: 'world', title: 'Sport' });
     const b = await addEntry({ feed: 'oz', title: 'x [QLD]' });
-    await call(
-      U1,
-      'PATCH',
-      `/api/hide-rules/${(await all<{ id: string }>('SELECT id FROM hide_rules ORDER BY created_at'))[0]!.id}`,
-      {
-        match: { kind: 'keyword', text: 'Sport', in: 'title' },
-      },
-    );
-    await call(
-      U1,
-      'PATCH',
-      `/api/hide-rules/${(await all<{ id: string }>('SELECT id FROM hide_rules ORDER BY created_at'))[1]!.id}`,
-      {
-        match: { kind: 'keyword', text: '[QLD]', in: 'title' },
-      },
-    );
+    await addRule(U1, keywordRule(scope.folder('f-world'), 'Sport'));
+    await addRule(U1, keywordRule(scope.feed('oz'), '[QLD]'));
     expect(await hiddenOf(a)).toBe(1);
     expect(await hiddenOf(b)).toBe(1);
     expect((await call(U1, 'DELETE', '/api/folders/f-world')).res.status).toBeLessThan(300);
@@ -279,12 +255,9 @@ describe('AC8: late tags, held until tagged (the Q24 default)', () => {
 
 describe('AC9 and AC10: the hidden list and search', () => {
   it('the hidden list gives hiddenBy for each hidden row, newest first, with a count', async () => {
-    const { rule } = await addRule(U1, keywordRule(scope.feed('oz'), '[QLD]'));
     const a = await addEntry({ feed: 'oz', title: 'a [QLD]', age: 100 });
     const b = await addEntry({ feed: 'oz', title: 'b [QLD]', age: 50 });
-    await call(U1, 'PATCH', `/api/hide-rules/${rule.id}`, {
-      match: { kind: 'keyword', text: '[QLD]', in: 'title' },
-    });
+    const { rule } = await addRule(U1, keywordRule(scope.feed('oz'), '[QLD]'));
     const list = await call<EntriesResponse>(
       U1,
       'GET',

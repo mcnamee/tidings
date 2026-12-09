@@ -9,6 +9,7 @@
 import {
   HIDE_APPLY_READ,
   HIDE_APPLY_UNREAD,
+  HIDE_DAILY_SAVES,
   HIDE_DAILY_WRITES,
   HIDE_RULE_LIMIT,
   TOPICS,
@@ -322,26 +323,51 @@ export const estimateWrites = (p: { matches: number; unread: number }): number =
 
 const dayStart = (now: number): number => now - (now % DAY);
 const writesKey = (userId: string) => `hide:writes:${userId}`;
+const savesKey = (userId: string) => `hide:saves:${userId}`;
 const undoKey = (userId: string) => `hide:undo:${userId}`;
 /** A restore (Undo) is exempt from the cap only this long after a delete. */
 export const UNDO_WINDOW_S = 600;
 
-export async function writesToday(db: Db, userId: string, now: number): Promise<number> {
-  const row = await db.first<{ count: number; window_start: number }>(
-    sql('SELECT count, window_start FROM rate_limits WHERE key = ?', writesKey(userId)),
+/** Today's rows written and re-evaluating saves, from the two `rate_limits` rows in one read. */
+export async function usageToday(
+  db: Db,
+  userId: string,
+  now: number,
+): Promise<{ writes: number; saves: number }> {
+  const { rows } = await db.all<{ key: string; count: number; window_start: number }>(
+    sql(
+      'SELECT key, count, window_start FROM rate_limits WHERE key IN (?, ?)',
+      writesKey(userId),
+      savesKey(userId),
+    ),
   );
-  return row && row.window_start === dayStart(now) ? row.count : 0;
+  const today = (key: string): number => {
+    const row = rows.find((r) => r.key === key);
+    return row && row.window_start === dayStart(now) ? row.count : 0;
+  };
+  return { writes: today(writesKey(userId)), saves: today(savesKey(userId)) };
 }
+
+/** Counts one re-evaluating save (create, an edit that changes the match, delete) today. */
+export function addSaveStatement(userId: string, now: number): Statement {
+  return addCountStatement(savesKey(userId), now, 1);
+}
+
+export const savesLeft = (used: number): number => Math.max(0, HIDE_DAILY_SAVES - used);
 
 /** Adds rows written to today's counter (resets it on a new UTC day). */
 export function addWritesStatement(userId: string, now: number, rows: number): Statement {
+  return addCountStatement(writesKey(userId), now, rows);
+}
+
+function addCountStatement(key: string, now: number, rows: number): Statement {
   return sql(
     `INSERT INTO rate_limits (key, window_start, count) VALUES (?1, ?2, ?3)
      ON CONFLICT (key) DO UPDATE SET
        count = CASE WHEN rate_limits.window_start = excluded.window_start
                     THEN rate_limits.count + excluded.count ELSE excluded.count END,
        window_start = excluded.window_start`,
-    writesKey(userId),
+    key,
     dayStart(now),
     Math.max(0, Math.ceil(rows)),
   );

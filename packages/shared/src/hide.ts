@@ -50,9 +50,14 @@ export interface HidePreviewResponse {
   unread: number;
 }
 
-/** `429 rate_limited` on a save past the daily cap: how many articles it would have changed. */
+/**
+ * `429 rate_limited` on a save past a daily cap. `limit` is 'writes' (the save would write too many rows;
+ * `wouldChange` is how many articles it would change; also the meaning when `limit` is absent) or 'saves'
+ * (30 re-evaluating saves already made today; `wouldChange` is 0).
+ */
 export interface HideCapDetails {
   wouldChange: number;
+  limit?: 'writes' | 'saves';
 }
 
 /** `GET /api/counts/hidden`. `capped` when the scan stopped at {@link HIDDEN_COUNT_LIMIT}. */
@@ -66,6 +71,12 @@ export const HIDE_KEYWORD_MIN = 2;
 export const HIDE_KEYWORD_MAX = 100;
 /** Per user per UTC day: D1 rows written by rule creates and edits (10% of the free 100,000). */
 export const HIDE_DAILY_WRITES = 10_000;
+/**
+ * Per user per UTC day: rule saves that re-evaluate articles (create, an edit that changes what the rule
+ * matches, and delete). Each costs up to about 43,000 D1 reads, so this bounds the reads to about 1.3 million
+ * (26%) a day. Undo (`restore: true`) is exempt and not counted.
+ */
+export const HIDE_DAILY_SAVES = 30;
 /** Rows looked at when a rule changes: unread rows, then the newest read rows, in the affected feeds. */
 export const HIDE_APPLY_UNREAD = 5_000;
 export const HIDE_APPLY_READ = 1_000;

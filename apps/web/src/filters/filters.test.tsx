@@ -416,6 +416,17 @@ describe('the filter editor', () => {
         headers: { 'Retry-After': '3600' },
         body: { error: { code: 'rate_limited', message: 'x', details: { wouldChange: 4200 } } },
       },
+      {
+        status: 429,
+        headers: { 'Retry-After': '3600' },
+        body: {
+          error: {
+            code: 'rate_limited',
+            message: 'x',
+            details: { wouldChange: 0, limit: 'saves' },
+          },
+        },
+      },
     ];
     let n = 0;
     api.set('POST /api/hide-rules', () => answers[n++]!);
@@ -441,6 +452,13 @@ describe('the filter editor', () => {
     );
     await user.click(ed.getByRole('radio', { name: 'Title or summary' }));
     expect(ed.getByRole('button', { name: 'Save filter' })).not.toHaveAttribute('aria-disabled');
+    // The 30-saves-a-day cap has its own words and blocks Save the same way.
+    await user.click(ed.getByRole('button', { name: 'Save filter' }));
+    expect(await ed.findByText(/changed filters 30 times today/)).toBeInTheDocument();
+    expect(ed.getByRole('button', { name: 'Save filter' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(screen.getByRole('dialog', { name: 'Add filter' })).toBeInTheDocument();
   });
 

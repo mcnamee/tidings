@@ -33,6 +33,7 @@ import {
   type Clock,
 } from '../db';
 import {
+  addSaveStatement,
   addWritesStatement,
   applyStatement,
   changedOf,
@@ -43,6 +44,7 @@ import {
   loadRules,
   previewRule,
   rowsWrittenOf,
+  savesLeft,
   ruleToApi,
   sameRule,
   secondsToMidnightUtc,
@@ -51,7 +53,7 @@ import {
   updateRuleStatement,
   valuesOf,
   valuesOfRow,
-  writesToday,
+  usageToday,
 } from './rules';
 
 export function createHideRuleRoutes(deps?: { clock?: Clock }): Hono<AppEnv> {
@@ -65,10 +67,16 @@ export function createHideRuleRoutes(deps?: { clock?: Clock }): Hono<AppEnv> {
     return true;
   }
 
-  function capRefusal(c: Context<AppEnv>, now: number, wouldChange: number): Response {
+  function capRefusal(
+    c: Context<AppEnv>,
+    now: number,
+    wouldChange: number,
+    limit: 'writes' | 'saves' = 'writes',
+  ): Response {
     c.header('Retry-After', String(secondsToMidnightUtc(now)));
     return fail(c, 429, 'rate_limited', 'Too many filter changes today', {
       wouldChange,
+      limit,
     } satisfies HideCapDetails);
   }
 
@@ -115,8 +123,11 @@ export function createHideRuleRoutes(deps?: { clock?: Clock }): Hono<AppEnv> {
     // The daily cap (FR-HR-8): estimate first, refuse before writing anything. Undo is exempt.
     const exempt = body.restore === true && (await spendUndoTicket(db, user.id, now));
     if (!exempt) {
+      // At most HIDE_DAILY_SAVES re-evaluating saves a day: checked before the preview's reads.
+      const used = await usageToday(db, user.id, now);
+      if (savesLeft(used.saves) === 0) return capRefusal(c, now, 0, 'saves');
       const preview = await previewRule(db, user.id, body.scope, body.match);
-      if ((await writesToday(db, user.id, now)) + estimateWrites(preview) > HIDE_DAILY_WRITES) {
+      if (used.writes + estimateWrites(preview) > HIDE_DAILY_WRITES) {
         return capRefusal(c, now, preview.matches);
       }
     }
@@ -134,7 +145,10 @@ export function createHideRuleRoutes(deps?: { clock?: Clock }): Hono<AppEnv> {
         `You have ${HIDE_RULE_LIMIT} filters, which is the limit.`,
       );
     }
-    await db.batch([addWritesStatement(user.id, now, rowsWrittenOf(results))]);
+    await db.batch([
+      addWritesStatement(user.id, now, rowsWrittenOf(results)),
+      ...(exempt ? [] : [addSaveStatement(user.id, now)]),
+    ]);
     const rule = await loadRule(db, user.id, id);
     const api = rule ? ruleToApi(rule) : null;
     if (!api) throw new Error('rule missing after create');
@@ -160,10 +174,25 @@ export function createHideRuleRoutes(deps?: { clock?: Clock }): Hono<AppEnv> {
     const match: HideMatch = body.match ?? oldApi.match;
     if (!(await scopeExists(db, user.id, scope))) return fail(c, 404, 'not_found', 'Not found');
     const values = valuesOf(scope, match);
+
+    // A save that leaves what the rule matches as it was (the same scope, kind, topic or keyword and field;
+    // only the keyword's letter case can differ) re-evaluates nothing: it stores the values, counts nothing
+    // against the caps and reports no change.
+    if (sameRule(valuesOfRow(old), values)) {
+      await db.run(updateRuleStatement(user.id, id, values));
+      const same = await loadRule(db, user.id, id);
+      const sameApi = same ? ruleToApi(same) : null;
+      if (!sameApi) return fail(c, 404, 'not_found', 'Not found');
+      return c.json<HideRuleResponse>({ rule: sameApi, changed: { hidden: 0, shown: 0 } });
+    }
+
     const rules = await loadRules(db, user.id);
     if (rules.some((r) => r.id !== id && sameRule(valuesOfRow(r), values))) {
       return fail(c, 409, 'conflict', 'You already have this filter');
     }
+
+    const used = await usageToday(db, user.id, now);
+    if (savesLeft(used.saves) === 0) return capRefusal(c, now, 0, 'saves');
 
     // The estimate is the new rule's matches plus the old rule's (rows it hid come back): conservative.
     const [now_, was] = await Promise.all([
@@ -171,10 +200,7 @@ export function createHideRuleRoutes(deps?: { clock?: Clock }): Hono<AppEnv> {
       previewRule(db, user.id, oldApi.scope, oldApi.match),
     ]);
     const wouldChange = now_.matches + was.matches;
-    if (
-      (await writesToday(db, user.id, now)) + estimateWrites(now_) + estimateWrites(was) >
-      HIDE_DAILY_WRITES
-    ) {
+    if (used.writes + estimateWrites(now_) + estimateWrites(was) > HIDE_DAILY_WRITES) {
       return capRefusal(c, now, wouldChange);
     }
 
@@ -182,7 +208,10 @@ export function createHideRuleRoutes(deps?: { clock?: Clock }): Hono<AppEnv> {
       updateRuleStatement(user.id, id, values),
       applyStatement(user.id, [oldApi.scope, scope]),
     ]);
-    await db.batch([addWritesStatement(user.id, now, rowsWrittenOf(results))]);
+    await db.batch([
+      addWritesStatement(user.id, now, rowsWrittenOf(results)),
+      addSaveStatement(user.id, now),
+    ]);
     const rule = await loadRule(db, user.id, id);
     const api = rule ? ruleToApi(rule) : null;
     if (!api) return fail(c, 404, 'not_found', 'Not found');
@@ -192,20 +221,27 @@ export function createHideRuleRoutes(deps?: { clock?: Clock }): Hono<AppEnv> {
     });
   });
 
-  // Never refused by the daily cap (a user must always be able to undo a filter); it is counted.
+  // Never refused by the daily write cap (its rows are counted), but it is a re-evaluating save: refused
+  // once the day's HIDE_DAILY_SAVES are used.
   app.delete('/:id', async (c) => {
     const { user } = c.get('session');
     const db = new Db(c.env.DB);
     const now = nowSeconds(clock);
     const old = await loadRule(db, user.id, c.req.param('id'));
     if (!old) return fail(c, 404, 'not_found', 'Not found');
+    if (savesLeft((await usageToday(db, user.id, now)).saves) === 0) {
+      return capRefusal(c, now, 0, 'saves');
+    }
     const oldApi = ruleToApi(old);
     const results = await db.batch([
       deleteRuleStatement(user.id, old.id),
       applyStatement(user.id, [oldApi?.scope ?? { kind: 'all' }]),
       undoTicketStatement(user.id, now),
     ]);
-    await db.batch([addWritesStatement(user.id, now, rowsWrittenOf(results))]);
+    await db.batch([
+      addWritesStatement(user.id, now, rowsWrittenOf(results)),
+      addSaveStatement(user.id, now),
+    ]);
     return c.json<HideDeleteResponse>({
       changed: changedOf((results[1]?.results ?? []) as { hidden: number }[]),
     });

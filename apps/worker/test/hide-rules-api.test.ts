@@ -277,7 +277,7 @@ describe('FR-HR-8 / AC14.6: the daily cap', () => {
     const r = await create(keywordRule(scope.feed('oz'), '[QLD]'));
     expect(r.res.status).toBe(429);
     expect(code(r.json)).toBe('rate_limited');
-    expect((r.json as ApiError).error.details).toEqual({ wouldChange: 20 });
+    expect((r.json as ApiError).error.details).toEqual({ wouldChange: 20, limit: 'writes' });
     expect(r.res.headers.get('Retry-After')).toBe(String(86_400 - (NOW % 86_400)));
     expect(await all('SELECT id FROM hide_rules')).toEqual([]);
     expect(await all('SELECT entry_id FROM user_entries WHERE hidden != 0')).toEqual([]);
@@ -372,6 +372,116 @@ describe('FR-HR-8 / AC14.6: the daily cap', () => {
     // Measured on local D1: 3 writes per hidden unread row plus the rule row and its index (ADR 0023 estimates 5).
     expect(n).toBeGreaterThanOrEqual(5 * 3);
     expect(n).toBeLessThanOrEqual(5 * 5 + 4);
+  });
+});
+
+describe('Read-cost bounds: a no-op save re-evaluates nothing, and re-evaluating saves are capped at 30 a day', () => {
+  const savesKey = `hide:saves:${U1}`;
+  const savesCount = async () =>
+    (await all<{ count: number }>('SELECT count FROM rate_limits WHERE key = ?', savesKey))[0]
+      ?.count ?? 0;
+  const setSaves = (n: number) =>
+    run(
+      'INSERT OR REPLACE INTO rate_limits (key, window_start, count) VALUES (?, ?, ?)',
+      savesKey,
+      NOW - (NOW % 86_400),
+      n,
+    );
+
+  it('a PATCH that does not change what the rule matches returns changed 0, does no apply and counts nothing', async () => {
+    for (let i = 0; i < 6; i++) await addEntry({ feed: 'oz', title: `Deal ${i} [QLD]` });
+    const made = await create(keywordRule(scope.feed('oz'), '[QLD]'));
+    expect(made.json.changed.hidden).toBe(6);
+    const writesBefore = (
+      await all('SELECT * FROM rate_limits WHERE key = ?', `hide:writes:${U1}`)
+    )[0];
+    const savesBefore = await savesCount();
+
+    // The same scope and match (the keyword in another letter case: the stored text updates, nothing is re-evaluated).
+    const same = await call<HideRuleResponse>(U1, 'PATCH', `/api/hide-rules/${made.json.rule.id}`, {
+      scope: scope.feed('oz'),
+      match: { kind: 'keyword', text: '[qld]', in: 'title' },
+    });
+    expect(same.res.status).toBe(200);
+    expect(same.json.changed).toEqual({ hidden: 0, shown: 0 });
+    expect(same.json.rule.id).toBe(made.json.rule.id);
+    expect((await all('SELECT * FROM rate_limits WHERE key = ?', `hide:writes:${U1}`))[0]).toEqual(
+      writesBefore,
+    );
+    expect(await savesCount()).toBe(savesBefore);
+
+    // Even at the cap a no-op save is allowed; a real edit is not.
+    await setSaves(30);
+    expect(
+      (
+        await call(U1, 'PATCH', `/api/hide-rules/${made.json.rule.id}`, {
+          scope: scope.feed('oz'),
+        })
+      ).res.status,
+    ).toBe(200);
+    expect(
+      (
+        await call(U1, 'PATCH', `/api/hide-rules/${made.json.rule.id}`, {
+          match: { kind: 'keyword', text: 'Deal', in: 'title' },
+        })
+      ).res.status,
+    ).toBe(429);
+  });
+
+  it('counts each create, changing edit and delete, and refuses the 31st with the same 429 shape', async () => {
+    await addEntry({ feed: 'oz', title: 'Deal [QLD]' });
+    const made = await create(keywordRule(scope.feed('oz'), '[QLD]'));
+    expect(await savesCount()).toBe(1);
+    const edit = await call(U1, 'PATCH', `/api/hide-rules/${made.json.rule.id}`, {
+      match: { kind: 'keyword', text: 'Deal', in: 'title' },
+    });
+    expect(edit.res.status).toBe(200);
+    expect(await savesCount()).toBe(2);
+    expect((await call(U1, 'DELETE', `/api/hide-rules/${made.json.rule.id}`)).res.status).toBe(200);
+    expect(await savesCount()).toBe(3);
+
+    await setSaves(30);
+    const refused = await create(keywordRule(scope.feed('oz'), '[NSW]'));
+    expect(refused.res.status).toBe(429);
+    expect(code(refused.json)).toBe('rate_limited');
+    expect((refused.json as ApiError).error.details).toEqual({ wouldChange: 0, limit: 'saves' });
+    expect(refused.res.headers.get('Retry-After')).toBe(String(86_400 - (NOW % 86_400)));
+    expect(await all('SELECT id FROM hide_rules')).toEqual([]);
+
+    const again = await create(keywordRule(scope.feed('oz'), '[QLD]'));
+    expect(again.res.status).toBe(429);
+    await setSaves(29);
+    const last = await create(keywordRule(scope.feed('oz'), '[QLD]'));
+    expect(last.res.status).toBe(201);
+    expect(await savesCount()).toBe(30);
+    // Delete is counted and refused at the cap too; the rule stays.
+    const del = await call(U1, 'DELETE', `/api/hide-rules/${last.json.rule.id}`);
+    expect(del.res.status).toBe(429);
+    expect((del.json as unknown as ApiError).error.details).toEqual({
+      wouldChange: 0,
+      limit: 'saves',
+    });
+    expect((await all('SELECT id FROM hide_rules')).length).toBe(1);
+  });
+
+  it('Undo (restore: true after a delete) is exempt and not counted; the counter is per user and resets on a new UTC day', async () => {
+    await addEntry({ feed: 'oz', title: 'Deal [QLD]' });
+    const made = await create(keywordRule(scope.feed('oz'), '[QLD]'));
+    await call(U1, 'DELETE', `/api/hide-rules/${made.json.rule.id}`);
+    expect(await savesCount()).toBe(2);
+    await setSaves(30);
+    const restored = await create({ ...keywordRule(scope.feed('oz'), '[QLD]'), restore: true });
+    expect(restored.res.status).toBe(201);
+    expect(await savesCount()).toBe(30);
+
+    // Another user is not affected by U1's count.
+    expect((await create(keywordRule(scope.feed('oz'), '[QLD]'), U2)).res.status).not.toBe(429);
+
+    // Yesterday's count does not carry over.
+    await run('UPDATE rate_limits SET window_start = window_start - 86400 WHERE key = ?', savesKey);
+    const next = await create(keywordRule(scope.feed('oz'), '[NSW]'));
+    expect(next.res.status).toBe(201);
+    expect(await savesCount()).toBe(1);
   });
 });
 

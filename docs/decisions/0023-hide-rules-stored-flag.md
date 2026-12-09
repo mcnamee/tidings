@@ -256,6 +256,14 @@ At the measured rule save a user can save about 2 rules a day before the 100,000
 - `wouldChange` on PATCH is the articles matching the new rule plus those matching the old one; the preview counts articles, not rows written.
 - The hidden count lives under the counts query key, so a filter-panel refresh refetches it.
 
+### Amendment 1b: read-cost bounds (2026-12-09, requested before merge)
+
+Closes the risk below. Both bounds are in `apps/worker/src/hide/routes.ts` and tested in `hide-rules-api.test.ts`.
+
+1. A PATCH that leaves the rule's scope, kind, topic or keyword (ignoring letter case) and field unchanged runs no apply and no preview, returns `changed { hidden: 0, shown: 0 }`, and counts against neither cap. Only the stored values are updated (one row).
+2. `HIDE_DAILY_SAVES` = 30 re-evaluating saves (create, a changing edit, delete) per user per UTC day. It is stored in `rate_limits` key `hide:saves:<user>`, incremented in the same batch that adds the rows written, and read with the writes counter in one query, so there are no extra KV writes and no extra round trip. The 31st is refused before any scan with the writes cap's `429 rate_limited` shape (`details { wouldChange: 0, limit: 'saves' }`). Undo is exempt. A delete is also refused at the cap, as the coordinator specified; this means a user who has used 30 saves cannot delete a filter until 00:00 UTC.
+3. At the measured 43,009 reads a save, 30 saves bound filter reads to about 1.3 million a day (26% of 5 million) per user, and 2.6 million with a second user. This replaces the open risk below, which is now bounded.
+
 ### Open risk
 
-There is no read cap on repeated no-op rule saves (each costs about 43,000 reads at the 10-rule, 2,000-row bound). The preview is limited to 6 per session with an 800 ms debounce, but a script could repeat saves. Revisit if hide reads exceed 3% of the daily budget.
+(Closed by Amendment 1b.) There was no read cap on repeated no-op rule saves (each costs about 43,000 reads at the 10-rule, 2,000-row bound). The preview is limited to 6 per session with an 800 ms debounce, but a script could repeat saves. Revisit if hide reads exceed 3% of the daily budget.
