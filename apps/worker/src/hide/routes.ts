@@ -221,17 +221,14 @@ export function createHideRuleRoutes(deps?: { clock?: Clock }): Hono<AppEnv> {
     });
   });
 
-  // Never refused by the daily write cap (its rows are counted), but it is a re-evaluating save: refused
-  // once the day's HIDE_DAILY_SAVES are used.
+  // Never refused by either daily cap (a user must always be able to remove a filter); its rows and the save
+  // are counted, so a delete after 30 saves still goes through and the next create or edit is refused.
   app.delete('/:id', async (c) => {
     const { user } = c.get('session');
     const db = new Db(c.env.DB);
     const now = nowSeconds(clock);
     const old = await loadRule(db, user.id, c.req.param('id'));
     if (!old) return fail(c, 404, 'not_found', 'Not found');
-    if (savesLeft((await usageToday(db, user.id, now)).saves) === 0) {
-      return capRefusal(c, now, 0, 'saves');
-    }
     const oldApi = ruleToApi(old);
     const results = await db.batch([
       deleteRuleStatement(user.id, old.id),

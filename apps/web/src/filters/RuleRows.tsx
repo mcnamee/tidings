@@ -42,12 +42,6 @@ export function useDeleteRule(offline: boolean) {
         return;
       }
       client.setQueryData(HIDE_RULES_KEY, before);
-      if (err instanceof ApiRequestError && err.status === 429) {
-        toast.error(
-          `Too many filter changes today. Try again ${retryTimeText(err.retryAfterSeconds)}.`,
-        );
-        return;
-      }
       toast.error("Couldn't delete the filter. Try again.");
     }
   };

@@ -73,8 +73,8 @@ export const HIDE_KEYWORD_MAX = 100;
 export const HIDE_DAILY_WRITES = 10_000;
 /**
  * Per user per UTC day: rule saves that re-evaluate articles (create, an edit that changes what the rule
- * matches, and delete). Each costs up to about 43,000 D1 reads, so this bounds the reads to about 1.3 million
- * (26%) a day. Undo (`restore: true`) is exempt and not counted.
+ * matches). Each costs up to about 43,000 D1 reads, so this bounds the reads to about 1.3 million (26%) a
+ * day. Undo (`restore: true`) is exempt and not counted; a delete is counted but never refused.
  */
 export const HIDE_DAILY_SAVES = 30;
 /** Rows looked at when a rule changes: unread rows, then the newest read rows, in the affected feeds. */

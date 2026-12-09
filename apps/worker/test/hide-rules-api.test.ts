@@ -454,14 +454,11 @@ describe('Read-cost bounds: a no-op save re-evaluates nothing, and re-evaluating
     const last = await create(keywordRule(scope.feed('oz'), '[QLD]'));
     expect(last.res.status).toBe(201);
     expect(await savesCount()).toBe(30);
-    // Delete is counted and refused at the cap too; the rule stays.
+    // A delete is counted but never refused, even at the cap.
     const del = await call(U1, 'DELETE', `/api/hide-rules/${last.json.rule.id}`);
-    expect(del.res.status).toBe(429);
-    expect((del.json as unknown as ApiError).error.details).toEqual({
-      wouldChange: 0,
-      limit: 'saves',
-    });
-    expect((await all('SELECT id FROM hide_rules')).length).toBe(1);
+    expect(del.res.status).toBe(200);
+    expect(await savesCount()).toBe(31);
+    expect(await all('SELECT id FROM hide_rules')).toEqual([]);
   });
 
   it('Undo (restore: true after a delete) is exempt and not counted; the counter is per user and resets on a new UTC day', async () => {
