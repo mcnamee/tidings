@@ -4,7 +4,7 @@
 |---|---|
 | Status | Draft v1.4: decision round 4 applied (TID-008 and TID-012 accepted; ADR 0012 and ADR 0013) |
 | Owner | product-manager |
-| Last updated | 2026-11-26 (topic tagging, ADR 0021) |
+| Last updated | 2026-12-09 (hide rules, TID-079, ADR 0023; Cloudflare limits re-checked). Earlier: 2026-11-26 (topic tagging, ADR 0021) |
 | Cloudflare limits checked | **2026-11-16** against developers.cloudflare.com (see §9.1 for sources); spike measurements TID-002/TID-003 on 2026-11-16 |
 
 This document is the single source of truth for what we build. Stories live in `docs/BACKLOG.md`. Decisions live in `docs/decisions/`. If code and this spec disagree, the spec wins until the PM changes it.
@@ -57,13 +57,13 @@ The user pays for Inoreader to read a few hundred RSS/Atom feeds, mostly on a ph
 | **R2** (about 1 week after MVP) | Safe to cancel Inoreader | Sign in with a recovery code; OPML export; feed health and "Refresh now"; settings (theme, reading, passkeys, recovery codes, sign out); retention cleanup; post-launch budget and CPU check against real use (TID-047); mark read or unread from a list row (TID-048, FR-RD-8); folder view read cost (TID-049, DEF-050); report OPML folders that weren't created (TID-050). |
 | **R3** (about 2 weeks after MVP) | Polish and hardening | Persisted client cache and installable PWA shell; SSRF guard hardening; design-token and contrast check in CI; E2E harness stability; mark all as read skips backdated late arrivals (TID-051); deep-link heading focus (TID-052); recommended sort, stage 1 engagement signals (TID-066) and stage 2 ranking (TID-067, ADR 0018). |
 | **M2 Comfort** | Inoreader parity for daily use | Star / "Saved" view; mark-read-on-scroll; swipe to next/previous article; oldest-first sort; "mark older than X as read"; adaptive refresh interval (honour `ttl`, `sy:updatePeriod`, back off quiet feeds); feed favicons; desktop keyboard shortcuts; active sessions list; reorder folders. |
-| **R4** (owner request 2026-11-30) | Search | Search within the current list (All, a folder or a feed; a chosen topic chip narrows it): keyword Matches over titles and summaries with SQLite FTS5 (TID-080), then Related results by meaning from the stored embeddings (TID-081). ADR 0022. |
-| **M3 Later** | Nice to have | Offline reading of article bodies; invite-only multi-user; multiple folders per feed (tags); filter rules; update-in-place for edited articles. |
+| **R4** (owner request 2026-11-30) | Search | Search within the current list (All, a folder or a feed; a chosen topic chip narrows it): keyword Matches over titles and summaries with SQLite FTS5 (TID-080), then Related results by meaning from the stored embeddings (TID-081). ADR 0022. **Hide rules** (owner un-deferred 2026-12-09): hide articles by topic or keyword per feed, folder or everywhere, inherited by All articles and every count, with Show hidden (TID-079, ADR 0023, §3.10). |
+| **M3 Later** | Nice to have | Offline reading of article bodies; invite-only multi-user; multiple folders per feed (tags); update-in-place for edited articles. (Filter rules, TID-044, moved into TID-079 in R4.) |
 | **Won't do** | | Native apps, Inoreader API sync, social, readability extraction, AI features other than the recommended sort and topic tagging below, image proxying (see open question Q9). |
 
 **Recommended sort (owner request 2026-11-19, ADR 0018).** The owner reversed "Won't do: AI features" for one feature, in two stages, both R3. **Stage 1, TID-066:** record engagement signals (opening an article 1 point, going through to the original website 2 points; marking read by scrolling or "Mark all as read" none) in the `engagement` table (§6.1), through `POST /api/entries/:id/engagement` (§8.5). It ranks nothing yet. **Stage 2, TID-067 (built):** embed new entries with Workers AI (`@cf/baai/bge-small-en-v1.5`, §7.7), build an interest profile from the signals, and add a "Recommended" sort next to newest-first (§8.5, §8.6, FR-RD-3). Without the AI binding, or under 20 signals, the list stays newest first and says so.
 
-**Topic tagging (owner approval 2026-11-26, ADR 0021), R3.** **TID-077:** tag every new article with up to 3 topics from a fixed system list of 28 (§7.9), most relevant first. Tagging uses Workers AI `@cf/meta/llama-3.3-70b-instruct-fp8-fast` in batches, under a daily neuron cap. Past the cap, or when the call fails, the article gets the closest topic by its TID-067 embedding. **TID-078:** a horizontally scrolling row of topic chips on All articles filters the list by topic, and a Topics setting chooses which chips show and in what order. **TID-079 (Later, not scheduled):** rules that hide articles by topic or keyword per feed or folder.
+**Topic tagging (owner approval 2026-11-26, ADR 0021), R3.** **TID-077:** tag every new article with up to 3 topics from a fixed system list of 28 (§7.9), most relevant first. Tagging uses Workers AI `@cf/meta/llama-3.3-70b-instruct-fp8-fast` in batches, under a daily neuron cap. Past the cap, or when the call fails, the article gets the closest topic by its TID-067 embedding. **TID-078:** a horizontally scrolling row of topic chips on All articles filters the list by topic, and a Topics setting chooses which chips show and in what order. **TID-079 (R4, un-deferred by the owner 2026-12-09, ADR 0023):** rules that hide articles by topic or keyword per feed, folder or everywhere (§3.10).
 
 The MVP, R2 and R3 together were previously "M1"; they were split on 2026-11-17 so the owner can use the product early (ADR 0014). The MVP is deliberately tight. Starring is M2 even though the `is_starred` column exists from the first migration, so adding it later is UI and API work only.
 
@@ -160,6 +160,19 @@ Full design in §7.
 - **FR-PW-1** Web app manifest (name "Tidings", icons, `display: standalone`) so the app installs to the home screen on iOS and Android. The manifest can hold only one `theme_color`/`background_color`, so it uses the light values; the in-app `<meta name="theme-color">` follows the resolved theme. A dark-mode launch splash on Android may show light briefly: accepted known limitation (2026-11-16). Icons and wordmark are designed in TID-023.
 - **FR-PW-2** A service worker precaches the app shell (HTML, JS, CSS, icons) so the app opens with no network.
 - **FR-PW-3** The TanStack Query cache (lists, counts, folders, subscriptions, the last 50 opened articles) is persisted to IndexedDB and restored on launch, then revalidated in the background. When offline, the app shows cached data with an "Offline" indicator (shown on the browser `offline` event **or** on an API request that fails with no response; cleared on `online` or the next successful response) and queues nothing (mutations fail with a toast; offline mutation queue is M3).
+
+### 3.10 Hide rules (HR) (TID-079, ADR 0023)
+
+The owner's request (2026-12-09): hide sport from the World news and Australian news folders, hide OzBargain deals tagged for other states (for example `[QLD]`) by keyword, and have every feed or folder filter apply to All articles too.
+
+- **FR-HR-1 Rules.** A rule is a match and a scope. The match is either a **topic** (one of the system topics, §7.9) or a **keyword**. A keyword is 2 to 100 characters, matched as a literal substring (so `[QLD]` matches with its brackets), case-insensitive for A to Z, in the **title** or in the **title or summary** (the summary is the article's first 300 characters of plain text, §6.5). The scope is one feed (a subscription), a folder (every feed in it, including feeds added later) or **all feeds**. A user can have up to 100 rules. Rules belong to one user and never affect another user.
+- **FR-HR-2 Hiding.** An article that a rule in its feed's scope matches is hidden for that user everywhere it would appear: the feed, its folder, All articles, topic chips, Recommended order, every unread count and badge, per-topic counts and mark all as read. Hiding never changes read state.
+- **FR-HR-3 Retroactive.** Creating, editing or deleting a rule, moving a feed between folders and deleting a folder re-evaluate the articles the user already has in the affected feeds: every hidden, held and unread one, and the newest 1,000 read ones (ADR 0023 §5). Deleting a rule brings back everything it hid.
+- **FR-HR-4 Late topic tags.** A new article in the scope of a topic rule is held (not shown anywhere but the hidden list) until it is tagged, normally within 60 minutes (§7.9), then hidden or shown. If it isn't tagged within 90 minutes, the next hourly maintenance run releases it, applying keyword rules only, so nothing is held for more than about 2.5 hours. Keyword rules apply as soon as the article arrives. (Open question Q24: the owner may prefer show-then-hide.)
+- **FR-HR-5 Show hidden.** The Filters panel of every list has a "Show hidden" switch with the view's hidden count (capped at "1,000+"). It switches the list to that view's hidden and held articles, newest first, each saying why. Search still finds hidden articles and marks them "Hidden".
+- **FR-HR-6 Managing rules.** Rules are managed per feed (the feed's options sheet in Manage) and per folder (the folder's row in Manage), and all together in Settings → Filters (`/settings/filters`). Adding or editing shows how many articles the rule would hide now. Deleting has Undo.
+- **FR-HR-7 Retention.** A hidden article is removed 30 days after publication, like a read one, whether or not it was read.
+- **FR-HR-8 Daily limit.** Creating or editing rules may write at most 10,000 D1 rows per user per UTC day (`HIDE_DAILY_WRITES`). A save that would pass it is refused with a message; deleting a rule, moving a feed and deleting a folder are never refused.
 
 ---
 
@@ -530,11 +543,39 @@ CREATE VIRTUAL TABLE entry_search USING fts5(   -- keyword index of title + summ
   content = '', contentless_delete = 1,         -- text not stored twice; delete by rowid
   tokenize = 'unicode61 remove_diacritics 2'    -- case and accent folding; no prefix index, no stemming
 );                                              -- holds exactly the entries with content that some user holds
+
+-- ── Hide rules (0015, TID-079, ADR 0023) ─────────────────────
+ALTER TABLE user_entries ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;  -- 0 visible, 1 hidden by a rule,
+                                                -- 2 held: in a topic rule's scope, not tagged yet (§7.10)
+-- Rebuilt so hidden rows leave the unread indexes (counts and unread lists exclude them at no extra read),
+-- and so retention treats a hidden row like a read one:
+CREATE INDEX ue_unread_all  ON user_entries(user_id, published_at DESC, entry_id DESC)          WHERE is_read = 0 AND hidden = 0;
+CREATE INDEX ue_unread_feed ON user_entries(user_id, feed_id, published_at DESC, entry_id DESC) WHERE is_read = 0 AND hidden = 0;
+CREATE INDEX ue_read_old    ON user_entries(published_at) WHERE (is_read = 1 OR hidden = 1) AND is_starred = 0;
+CREATE INDEX ue_hidden      ON user_entries(user_id, feed_id, published_at DESC, entry_id DESC) WHERE hidden != 0;  -- Show hidden, folder exclusion, apply
+CREATE INDEX ue_held        ON user_entries(entry_id) WHERE hidden = 2;   -- tag-time and timeout release
+
+CREATE TABLE hide_rules (
+  id              TEXT PRIMARY KEY,
+  user_id         TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subscription_id TEXT REFERENCES subscriptions(id) ON DELETE CASCADE,  -- feed scope
+  folder_id       TEXT REFERENCES folders(id) ON DELETE CASCADE,        -- folder scope; both NULL = all feeds
+  kind            TEXT NOT NULL CHECK (kind IN ('topic','keyword')),
+  topic_id        INTEGER,                      -- kind = 'topic' (stable ID, §7.9)
+  pattern         TEXT,                         -- kind = 'keyword', as typed (trimmed), for display
+  pattern_lc      TEXT,                         -- pattern with A-Z lower-cased (SQLite lower() folds A-Z only)
+  field           TEXT CHECK (field IN ('title','title_summary')),
+  created_at      INTEGER NOT NULL,
+  CHECK (subscription_id IS NULL OR folder_id IS NULL),
+  CHECK ((kind = 'topic' AND topic_id IS NOT NULL AND pattern IS NULL)
+      OR (kind = 'keyword' AND topic_id IS NULL AND pattern IS NOT NULL AND pattern_lc IS NOT NULL AND field IS NOT NULL))
+);
+CREATE INDEX hide_rules_user ON hide_rules(user_id);
 ```
 
 Points are derived, never stored: `opened_at` set = 1, `clicked_at` set = 2, so an article opened and then clicked through is 3. Each kind counts once per entry, however often it is repeated.
 
-Every index costs one extra row written per insert (and per update that touches its columns). The four `user_entries` indexes are the minimum for the four list queries (All/Feed × all/unread); partial indexes mean marking read *removes* rows from the unread indexes rather than rewriting them. Starred indexes are added in M2.
+Every index costs one extra row written per insert (and per update that touches its columns). The four `user_entries` indexes are the minimum for the four list queries (All/Feed × all/unread); partial indexes mean marking read *removes* rows from the unread indexes rather than rewriting them. Starred indexes are added in M2. Since migration 0015 (TID-079) the unread indexes also leave out hidden rows, so every query that names `ue_unread_all` or `ue_unread_feed` in `INDEXED BY` must say `is_read = 0 AND hidden = 0`, and one that names `ue_read_old` must say `(is_read = 1 OR hidden = 1) AND is_starred = 0` (SQLite refuses the query otherwise).
 
 ### 6.2 Settings document (`users.settings_json`)
 
@@ -595,6 +636,7 @@ Lower-case scheme and host; drop default ports (`:80` for http, `:443` for https
 - Hostile-input bounds: at most 64 nested XML elements (`MAX_DEPTH`). Past that the parser stops and returns the items closed so far, or `parse_error` if there are none. U+0000 is removed and lone surrogates are replaced with U+FFFD in every stored string (ADR 0009).
 - Atom is recognised only with the unprefixed namespace (`<feed xmlns="http://www.w3.org/2005/Atom">`). A prefixed root is `parse_error` (accepted for MVP).
 - Per-user limits: 1,000 subscriptions, 200 folders.
+- **Migration `0015_hide_rules.sql` (TID-079, ADR 0023):** adds `user_entries.hidden` (`ADD COLUMN` with a constant default writes nothing), drops and recreates `ue_unread_all`, `ue_unread_feed` and `ue_read_old` with the conditions in §6.1, creates `ue_hidden`, `ue_held` and `hide_rules`. No row changes. Rebuilding the three indexes costs about one row written per `user_entries` row they cover (about 5,000 to 10,000 once today; measured at build, §9.4). Deploy early in the UTC day and not on an import day.
 - **Migration `0014_search.sql` (TID-080, ADR 0022):** creates `entry_search` (§6.1) and, in one statement, indexes every entry with `purged_at IS NULL` that at least one `user_entries` row references (title and summary, `COALESCE` to `''`). That is one FTS transaction, about 1 row written per entry (4,000 today, at most about 16,500 at the 30-day ceiling, once; Q21). No other table changes. `wrangler d1 export` does not work on a database with a virtual table (D1 limit); backups use Time Travel.
 - **Migration `0013_topic_tags.sql` (TID-077, ADR 0021):** adds `entries.topics` (no index, so `ADD COLUMN` writes nothing and tagging costs 1 row written per entry) and creates `topic_vectors` (§6.1). It queues nothing: the hourly tag step (§7.9) finds recent untagged entries itself, so the entries already stored are tagged by its first runs, newest first, inside the daily cap (about 400 rows written for the first 400 entries, once).
 - **Migration `0008_recommended_sort.sql` (TID-067):** creates `entry_embeddings`, `embed_queue` and `user_profiles`, adds `engagement.embedding` and the index `engagement_user_last` (§6.1). Existing rows are untouched (`ADD COLUMN` and creating empty tables write nothing; the new index covers the few existing signals). Entries that exist before it ship are never embedded unless they are linked later (a new subscription) or are engaged with (their stored title is embedded). Costs are in §9.4 to §9.7.
@@ -764,6 +806,23 @@ So the cap is never overshot. A call that times out is charged its upper bound (
 
 **Topic list changes:** see ADR 0021 §9. Existing tags aren't rewritten unless a migration re-queues entries. Retired IDs are ignored on read.
 
+### 7.10 Hide rules: where visibility is decided (TID-079, ADR 0023)
+
+Visibility is stored, not computed when reading: `user_entries.hidden` is 0 (visible), 1 (hidden by a rule) or 2 (held until tagged). One SQL expression (`apps/worker/src/hide/visibility.ts`) decides the value for a row from the row's user, its feed's subscription (`UNIQUE(user_id, feed_id)`, giving the subscription and folder), the entry's `title`, `summary` and `topics`, and that user's `hide_rules`:
+
+- **1** when a rule in scope (`subscription_id` = the subscription, `folder_id` = its folder, or both NULL) matches: a keyword by `instr(lower(coalesce(title,'')), pattern_lc) > 0` (and on `summary` too for `title_summary`), a topic by the packed-slot test of §8.6 on a tagged entry;
+- else **2** when holding is allowed on this path, `topics IS NULL` and a topic rule is in scope;
+- else **0**.
+
+It runs in D1, never in the Worker, on four paths, and each writes only rows whose value changes:
+
+1. **Link** (refresh §7.3, a new subscription's first link, a change of feed address): the `INSERT INTO user_entries … SELECT` sets `hidden` per subscriber in the same statement (no extra statement; holding allowed). Reads about 1 row per rule of that user per linked row.
+2. **Tag** (§7.9): each batch's write batch gets one more statement that re-evaluates every `user_entries` row of the batch's entries (through `ue_entry`), held or not, so held rows are released and an upgraded fallback tag is applied. A full run stays under 50 D1 queries.
+3. **Apply** (rule create, edit, delete; feed moved between folders; folder deleted): one `UPDATE` over the user's rows in the affected feeds: every hidden or held row (`ue_hidden`), every unread visible row (`ue_unread_feed`, at most `HIDE_APPLY_UNREAD` 5,000) and the newest `HIDE_APPLY_READ` (1,000) read rows. Holding is allowed only for a row that is already held, so an apply never newly holds an old article. Creates and edits first count the changes (the same query as `POST /api/hide-rules/preview`) and are refused past the daily cap (§8.10).
+4. **Release** (maintenance, hourly, one statement outside the retention budget): held rows (`ue_held`) whose entry was fetched more than 90 minutes ago are evaluated with holding not allowed (so topic rules can't match an untagged entry and only keywords count), at most 500 a run. Reported as `hideReleased`.
+
+The cross-feed duplicate probe (§6.3) ignores the user's `hidden = 1` rows, so a story hidden in one feed is still linked from another feed without the rule. The image step (§7.8) skips an entry whose only unread rows are `hidden = 1`.
+
 ## 8. API
 
 ### 8.1 Conventions
@@ -816,12 +875,21 @@ type EntrySummary = {
   summary: string | null; imageUrl: string | null;
   publishedAt: string; isRead: boolean; isStarred: boolean;
   topics: string[];             // TID-077: topic IDs, most relevant first, at most 3; [] when untagged or no topic fits
+  hidden: boolean;              // TID-079: true only in hidden=only lists, search results and GET /api/entries/:id
+  hiddenBy: string | null;      // TID-079: ID of the oldest matching rule; null when not hidden or held awaiting topics
 };
 type Entry = EntrySummary & { contentHtml: string | null };   // raw; client MUST sanitise
 
 type Counts = { total: number; folders: Record<string, number>; subscriptions: Record<string, number> };
 type Passkey = { id: string; name: string; createdAt: string; lastUsedAt: string | null; backedUp: boolean };
 type Topic = { id: string; name: string };   // TID-077: system topics use the slug as id (§7.9); string so user topics can be added later
+type HideRule = {                                // TID-079, §8.10
+  id: string;
+  scope: { kind: 'all' } | { kind: 'folder'; id: string } | { kind: 'feed'; id: string };   // feed id = subscription ID
+  match: { kind: 'topic'; topic: string }                                                    // topic slug
+       | { kind: 'keyword'; text: string; in: 'title' | 'title_summary' };                   // text as typed (trimmed)
+  createdAt: string;
+};
 
 ```
 
@@ -877,7 +945,7 @@ Rate limits for Public routes: 10 requests / 10 min per IP per route family (set
 
 | Method & path | Request | Response |
 |---|---|---|
-| `GET /api/entries` | Query: `view=all\|folder\|feed`, `id` (folder or subscription ID; required unless `view=all`), `state=unread\|all` (default from settings), `sort=newest\|recommended` (default `newest`, TID-067), `topic` (a topic slug such as `formula-1`; an ID is `400`; `view=all` only, TID-078), `limit`, `cursor` | `200 { items: EntrySummary[], nextCursor: string \| null, asOf: string, sort: 'newest' \| 'recommended', sortNote?: 'cold_start' \| 'unavailable' }` |
+| `GET /api/entries` | Query: `view=all\|folder\|feed`, `id` (folder or subscription ID; required unless `view=all`), `state=unread\|all` (default from settings), `sort=newest\|recommended` (default `newest`, TID-067), `topic` (a topic slug such as `formula-1`; an ID is `400`; `view=all` only, TID-078), `hidden=only` (TID-079, §8.10), `limit`, `cursor` | `200 { items: EntrySummary[], nextCursor: string \| null, asOf: string, sort: 'newest' \| 'recommended', sortNote?: 'cold_start' \| 'unavailable' }` |
 | `GET /api/entries/:id` | – | `200 Entry` |
 | `PATCH /api/entries/:id` | `{ isRead?: boolean, isStarred?: boolean }` (`isStarred` accepted from M2) | `200 EntrySummary` |
 | `POST /api/entries/:id/engagement` | `{ kind: 'open' \| 'click' }` (strict) | `200 { recorded: boolean }` (`false` when that kind was already recorded) |
@@ -886,6 +954,7 @@ Rate limits for Public routes: 10 requests / 10 min per IP per route family (set
 | `GET /api/counts` | – | `200 Counts` (unread only; folders aggregate their subscriptions) |
 | `GET /api/counts/topics` | – | `200 { topics: Record<string, number> }` (TID-078, ADR 0021 amendment 4): unread articles per topic slug among the caller's newest 1,000 unread rows (`TOPIC_SCAN_LIMIT`); topics with none are absent, an article with 3 topics counts under each |
 | `GET /api/topics` | – | `200 { items: Topic[], version: number }`: the active system topics in display order (TID-077). No database access |
+| `GET /api/counts/hidden` | Query: `view`, `id` as for `GET /api/entries` | `200 { count: number, capped: boolean }` (TID-079, §8.10) |
 
 `GET /api/entries` details (TID-018): `view` is required; `id` is required for `folder` and `feed` (the folder ID or the subscription ID), and ignored for `all`. A missing or invalid `view`, `id`, `state`, `limit` (1 to 100, default 50) or a malformed `cursor` is `400 validation_failed`. A folder or subscription that is not the caller's is `404 not_found`, the same as one that does not exist. `state` defaults to the user's `unreadOnly` setting (default unread). Items are newest first by `published_at`, then entry ID, unless `sort=recommended` applies (below). The route only reads cached data: it never fetches a feed (FR-RD-11). `GET /api/counts` returns the unread total, and a count for every subscription and for every folder that has a subscription (0 when nothing is unread); `total` equals the number of unread `user_entries`, and a folder's count is the sum of its subscriptions. It reads the unread index once plus the user's subscriptions (NFR-7: unread rows + subscriptions + 10).
 
@@ -935,6 +1004,8 @@ Continuation pages read the boundary rows that share the cursor's `published_at`
 - When the index is exhausted, the cursor is `null`.
 
 Rows read per page: a page that fills stops early. A page that does not fill reads the whole scan (1,000 index rows, and the `entries` row of each, about 2,000) and then one more covering-index read of up to 1,000 rows to find the last row scanned and whether the index goes on (as built in TID-078: `listTopicEntries` in `apps/worker/src/db/entries.ts`), so at most about 3,000 plus the page rows. With `sort=recommended`, phase 1 ranks the matching entries among the newest 1,000 unread (at most 500 candidates; one query returns every scanned row with a match flag and reads an embedding only for matches), and phase 2 is this topic scan below the ranked set (the cursor boundary is the last row scanned when the scan did not reach the end of the index).
+
+**Hidden rows (TID-079, ADR 0023).** Unread lists, unread counts, per-topic counts and Recommended use the unread partial indexes, which leave hidden and held rows out, so they need no filter beyond the index condition and read what they read before. "All articles" lists (`state=all`) add `ue.hidden = 0` on the row they already read (All, feed and topic pages), reading the hidden rows they pass over. The folder key step with `state=all` is covering, so it excludes `entry_id NOT IN (SELECT entry_id FROM user_entries INDEXED BY ue_hidden WHERE user_id = ? AND feed_id IN (the folder's feeds))`, read once per page. `hidden=only` lists read `ue_hidden` (newest first; All sorts the user's hidden rows, which retention bounds to about 30 days' worth) and join the page's rows. Mark all as read updates only `hidden = 0` rows.
 
 **Recommended cursor (TID-067).** Phase 1 ranks the newest 500 unread entries of the view (`CANDIDATE_LIMIT`): one query reads their keys and embeddings from the unread index with a `LEFT JOIN entry_embeddings` (`ue_unread_all`, or `ue_unread_feed` for a feed; a folder filters `feed_id IN (the folder's subscriptions)`), scores them in the Worker (about 1 ms of CPU for 500, §9.7), sorts by `(score, entry id)` and looks up the page's rows. The score is compared as the integer `round(score × 10^6)`. The cursor is base64url of `{"m":"r","t","s","i","bp","bi","x"}`: `t` the clock frozen at the first page (so an entry's score does not drift while the user scrolls), `(s, i)` the last item served, `(bp, bi)` the `(published_at, entry id)` of the oldest ranked candidate, `x` 1 when older unread entries exist. A page returns the ranked entries below `(s, i)`, so an entry marked read mid-scroll only drops out and nothing repeats or shifts; later pages re-read the candidates at or above `(bp, bi)` (at most 700). When the ranked part is exhausted the next cursor is an ordinary newest-first cursor `{p: bp, i: bi}` (phase 2), so every unread entry is reachable and nothing is served twice. A new profile built mid-scroll (hourly) can reorder the ranked part for a reader in the middle of it; the worst case is a skipped or repeated row until the list is refreshed. Rows read per page: about `2 × 501 + 4 × limit` (measured 1,202 for 50 items, §9.5).
 
@@ -1019,7 +1090,28 @@ Order is relevance (`bm25`, title weight 3, summary 1), then newest, then ID. Th
 - The cap is global while there is one user (per user with TID-042).
 - `API_RL` (§10.7) applies as to every route.
 
+**Hidden articles (TID-079).** Matches and Related include the caller's hidden and held articles, with `hidden: true` and `hiddenBy` (§8.10); the row is already read, so this costs nothing.
+
 **Isolation.** `id` is resolved with the caller's `user_id` (`404 not_found` otherwise), and results are joined through the caller's `user_entries`, so another user's entries never appear. Both routes are in the route table and the isolation suite (ADR 0012). The index is shared, so `bm25` statistics include other users' entries (§10.8).
+
+### 8.10 Hide rules (TID-079, ADR 0023)
+
+| Method & path | Request | Response |
+|---|---|---|
+| `GET /api/hide-rules` | – | `200 { items: HideRule[] }`, oldest first (at most 100) |
+| `POST /api/hide-rules` | `{ scope, match }` (strict; shapes as `HideRule`) | `201 { rule: HideRule, changed: { hidden: number, shown: number } }`; `400 validation_failed`; `404 not_found` (folder or subscription not the caller's); `409 conflict` (the same rule exists); `422 limit_reached` (100 rules); `429 rate_limited` (daily cap, `Retry-After` to 00:00 UTC, `details.wouldChange`) |
+| `PATCH /api/hide-rules/:id` | `{ scope?, match? }` (strict, at least one) | `200 { rule, changed }`; the same errors; `404` for a rule that is missing or another user's |
+| `DELETE /api/hide-rules/:id` | – | `200 { changed }`; `404` as for PATCH. Never refused by the daily cap |
+| `POST /api/hide-rules/preview` | `{ scope, match }` (as POST) | `200 { matches: number, unread: number }`: the caller's articles the rule would hide now, over the same rows as the apply (§7.10). Writes nothing |
+| `GET /api/counts/hidden` | Query: `view`, `id` | `200 { count, capped }`: hidden and held articles in the view, scanning at most `HIDDEN_COUNT_LIMIT` (1,000) rows of `ue_hidden`; `capped` when it stopped there |
+
+- **Validation.** `scope.kind` is `all`, `folder` or `feed`; `id` is required for `folder` (a folder ID) and `feed` (a subscription ID) and resolved with the caller's `user_id` (`404` otherwise). `match.topic` is an active topic slug (`400` for unknown or retired). `match.text` is trimmed, 2 to 100 characters, no control characters; `in` is `title` or `title_summary`. Two rules are the same when scope, kind, topic or keyword (compared after lower-casing A to Z) and `in` are equal. Unknown keys are `400`.
+- **Matching.** Keywords are literal (`instr`), so `[`, `]`, `%`, `_` and `*` match only themselves, and case-insensitive for A to Z only (other letters match as typed). The keyword is never logged.
+- **Effects.** Create, edit and delete re-evaluate the caller's articles in the affected feeds before answering (§7.10); `changed` counts rows that became hidden or held (`hidden`) and rows that became visible (`shown`). `PATCH /api/subscriptions/:id` with a new `folderId` and `DELETE /api/folders/:id` do the same for the feeds they move (their responses are unchanged), and `DELETE /api/folders/:id` also deletes the folder's rules. `DELETE /api/subscriptions/:id` deletes the feed's rules with its rows.
+- **Daily cap.** Per user per UTC day, `HIDE_DAILY_WRITES` = 10,000 rows written by these effects, counted in `rate_limits` key `hide:writes:<userId>` from `meta.rows_written` (1 to 2 rows written per save). A create or edit estimates its writes first (5 per unread and 2 per read row that would change) and is refused with `429 rate_limited` if it would pass the cap. Delete, folder moves and folder deletes always proceed and are counted.
+- **`hidden=only` on `GET /api/entries`.** Lists the view's hidden and held articles (`hidden` 1 or 2), newest first, read and unread, with `hidden: true` and `hiddenBy` (computed in the Worker from the caller's rules for the page's rows). `state` is ignored; `sort=recommended` and `topic` with it are `400`. Same cursor form (§8.6). Not accepted on mark all as read.
+- **`GET /api/entries/:id`** returns `hidden` and `hiddenBy` for that article. Ordinary list items have `hidden: false` and `hiddenBy: null`.
+- **Isolation.** Rule IDs, `scope.id` and the `id` of `counts/hidden` and `hidden=only` lists are resolved with the caller's `user_id`; all four routes and both new query inputs are in the route table and the isolation suite (ADR 0012). Rules are evaluated only against their owner's `user_entries`; the shared `entries` rows are never changed.
 
 ---
 
@@ -1058,6 +1150,7 @@ Sources: [Workers limits](https://developers.cloudflare.com/workers/platform/lim
 | Workers AI (`env.AI`, `@cf/baai/bge-small-en-v1.5`, TID-067) | Free: **10,000 neurons / day** (resets 00:00 UTC); the owner measured 1,841 neurons per million input tokens (ADR 0018). The binding is remote-only: local dev and E2E run `wrangler dev --local` (no AI), tests use `remoteBindings: false`. Our own cap is 3,000 neurons and 3,000 entries a day (§7.7) | Price **measured by the owner** (ADR 0018); the cap is enforced in code and tested; the deployed call is first exercised after TID-024's deploy of this story |
 | Workers AI, `@cf/meta/llama-3.3-70b-instruct-fp8-fast` (topic tagging, TID-077, ADR 0021) | Same 10,000 neurons a day, shared with the embed step. Price **26,668 neurons per million input tokens, 204,805 per million output tokens** ($0.293 and $2.253 per million). Consistent with the owner's measurement on 2026-11-26: 1,270 input and about 100 output tokens = 53.5 neurons. Our own cap is 2,500 neurons a day (§7.9). Embed cap 3,000 + tag cap 2,500 = at most **5,500 a day (55%)** | Price **checked 2026-11-26** against the Workers AI pricing page via search results. A direct fetch of developers.cloudflare.com was blocked in that session, so re-read the page at TID-077 build. The cap is enforced in code from the response's `usage` |
 | D1 FTS5 (search, TID-080, ADR 0022) | Supported for virtual tables; **`wrangler d1 export` does not work on a database with a virtual table**. Local workerd accepts `unicode61 remove_diacritics 2`, `trigram`, `contentless_delete=1` and `fts5vocab`. Free-plan D1 figures (5 million rows read, 100,000 rows written a day) re-confirmed | **Checked 2026-11-30** through search results on Cloudflare's D1 SQL statements, import/export and pricing pages (a direct fetch of developers.cloudflare.com was blocked in that session). `contentless_delete` in production is confirmed by TID-080 AC1; whether production meters FTS5 shadow-table writes is recorded by TID-080 AC13 |
+| Re-check for TID-079 (ADR 0023) | Workers Free: 100,000 requests a day, 10 ms CPU per HTTP and Cron invocation, 50 external and 1,000 internal subrequests, 5 Cron Triggers, 128 MB. D1 Free: 5,000,000 rows read and 100,000 rows written a day, 500 MB per database, 50 queries per invocation, 100 bound parameters, 100 KB per statement, 30 s per query. D1 pricing: "Indexes will add an additional written row when writes include the indexed column"; creating indexes counts as reads and writes | **Checked 2026-12-09** by fetching developers.cloudflare.com (Workers limits, D1 limits, D1 pricing). Unchanged |
 | PBKDF2 iterations in Workers | 100,000 max (workerd issue #1346, 2023) | Unverified for 2026 production; relevant only to the rejected password option |
 
 ### 9.2 Assumed load
@@ -1115,6 +1208,8 @@ Ceiling: one dispatcher leasing a full batch every minute is 1,440 × (1 + 20) =
 
 **TID-077 (ADR 0021) adds about 450 rows a day in A (0.45%) and 850 in B (0.85%)**, plus about 400 once for the first tagging of the entries already stored (no backfill queue). Per tagged entry: **1 row**, the `UPDATE entries SET topics` (the column is not indexed, so no index row; measured in `apps/worker/test/topic-tagging.test.ts`: a 20-entry run writes 20 rows, plus 2 for the `ai:tag` counter the first time it is written that day and 1 afterwards). The counter costs about 30 to 45 rows a day. A fallback-only run writes the 20 and nothing else; refreshing the 28 topic vectors writes 28 + 4 (the embed counters), once per topic-list version. `ai:tagmore` flips are 2 rows each and rare. Nothing at purge: the value goes with the row. Why a packed column and not an `entry_topics` table: a table costs about 4.4 rows per article (2.2 tags, inserted and later deleted) and about 8.8 with the index a filter needs, so 1,800 to 3,500 a day in A instead of 400 (ADR 0021 section 5). Why no tag queue (and no flag on `embed_queue`): a queue costs 2 more rows per article, so the step finds its work by reading instead (§9.5). **Import day:** about 2,500 linked entries, but the work list covers the newest 1,000 IDs, so about +1,000 rows (not 2,500) and the day's peak in A stays near **92%** at most. Still the tightest day, and still bounded by the 250 first fetches a day (§9.8).
 
+**TID-079 (ADR 0023) adds about 750 rows a day in A (0.75%) and 4,500 in B (4.5%) in steady state, at most about 20,000 (20%) on a day of heavy rule editing, and about 5,000 to 10,000 once for the migration's index rebuild.** Assumed: 160 new articles a day in feeds under a topic rule (held, then released: +5 rows each when shown, +3 when hidden) and 24 hidden by keyword at link time (no extra rows: a hidden link writes the same 6 rows as a visible one). Rule changes write 5 rows per unread and 2 per read article whose visibility changes; first setup of the owner's two use cases is about 4,000. They are capped per user at `HIDE_DAILY_WRITES` (10,000) for creates and edits; deletes are never refused, so cap plus undo is the 20% worst case. Per-event figures: ADR 0023 §6, measured in TID-079 AC14. Not on an import day.
+
 **TID-071 (ADR 0019) adds about 700 rows a day in A (0.7%) and 1,300 in B (1.3%); at most 2,300 (2.3%)**, one-time 900 for the migration's backfill. Per new unread entry with a link and no feed image: 1 row for the `image_queue` insert (in the refresh batch), 1 for the `entries.image_url` UPDATE (`image_url` is not indexed, so no index row) and 1 for the queue delete: **3 rows**, 2 when the page gives no image or fails, 2 when the entry is skipped unfetched (read or too old). The daily counter costs 2 rows a run (measured, table plus index) at 12 pages a run. Assumed: half of new entries have no feed image (the owner's four feeds are all of them), so 200 and 400 entries a day. Why a queue and not a `image_tried_at` column: a column needs a partial index to find work, which costs the same 3 rows (insert, index removal, update) and writes into the big `entries` table; the queue is a small table that stays near empty. Ceiling: the 600-page cap bounds fetches, so 600 × 3 + 200 × 2 + 100 counter rows = 2,300 in B. Measured in `apps/worker/test/image-enrich.test.ts` (rows per run) and `test/refresh-feed.test.ts` (+1 per linked entry).
 
 **TID-061 (ADR 0017) adds +1,600 rows a day in A (5.7%) and +3,200 in B (4.3%)**: two key-index rows when an entry is inserted and two when it is deleted, at 400 and 800 new entries a day. That is under the 10% target. The rows a hidden duplicate does not write (6 per subscriber) are not subtracted. An OPML import adds 20 rows per feed (10 linked entries × 2), 5,000 for 250 feeds, one time.
@@ -1158,6 +1253,8 @@ Ceiling: one dispatcher leasing a full batch every minute is 1,440 × (1 + 20) =
 
 Ordinary list pages and `topics` on entries add nothing: the column is in the row already read. If topic pages turn out heavier than assumed, `TOPIC_SCAN_LIMIT` is one constant.
 
+**TID-079 (ADR 0023) adds about 50,000 reads a day in A (1%) and about 170,000 in B (3.4%)**, about 100,000 on a day of rule setup. Unread counts, unread lists, per-topic counts and Recommended add **nothing** (the unread partial indexes leave hidden rows out). The parts: the link-time rule probe (about 1 row per rule per linked row: 4,000 at 10 rules), the tag-time re-evaluation (about 5,000), the held release (under 1,000), folder pages with Unread only off (+ the folder's hidden rows, about 17,500), Show hidden and its count (up to about 2,000 each, about 20,000), and rule saves and previews (a few thousand rows each). Rejected: filtering at list time, which needs no writes but adds about 465,000 reads a day in A (9.3%) and 1.4 million in B (28%), mostly from unread counts losing their covering index (ADR 0023, option a).
+
 **TID-067 (ADR 0018) adds about 200,000 reads a day in A (+3.9%) and about 590,000 in B (+11.8%, the worst case: three users who always read in Recommended)**, so B is above the 10% line and is raised with the owner (the owner is one user: A). Where it comes from: the biggest item is the **recommended list**, which reads 500 candidates and their embeddings to rank them: **1,202 rows for a 50-item page** (measured, `apps/worker/test/recommend-cpu.test.ts`), against about 150 for a newest-first page. At 150 pages a day that is +157,500 (A) and +472,500 (B) over the newest-first figure above. Then the hourly profile: 500 signals × 3 rows × 24 = 36,000 a user a day (108,000 in B). Then the refresh queue insert (+4 reads per new linked entry, measured: 1,600 and 3,200), the embed step (about 2 per entry plus one idle probe a minute, 2,400 and 4,000). Mitigation if it matters: the candidate cap is one constant (`CANDIDATE_LIMIT`, 500) and halving it halves the biggest item; ADR 0018 lists a precomputed-score alternative that was not chosen because its writes are scarcer than these reads.
 
 Updated 2026-11-17 from TID-012's measurements (ADR 0013). A 304 or an identical body reads 1 row and writes none.
@@ -1191,6 +1288,8 @@ Average stored article ≈ 6 KB (content cap = 102,400 UTF-16 code units: ≈ 10
 | Search, Matches (TID-080) | session, the cap counter, one FTS query run in D1 (not Worker CPU), JSON of up to 50 items, the expression builder | p95 ≤ 5 ms, as any API request |
 | Search, Related (TID-081) | as above plus one AI call (I/O) and scoring the newest 1,000 vectors in scope | Measured in workerd (`docs/testing/search-2026-11-30/`): **1,000 vectors scored and sorted in 2 ms median, 4 max**. The whole scope at 15,000 would take 32 ms median, which is why Related is capped at 1,000 |
 | Profile step (TID-067) | 500 signals: decode about 1 ms + weighted mean about 2 ms, own invocation | ≈ 3 ms |
+| Hide rule routes (TID-079) | session, a strict body, the cap counter, 2 to 4 statements whose evaluation runs in D1 (not Worker CPU) | p95 ≤ 5 ms, as any API request (measured, TID-079 AC14) |
+| `hiddenBy` on a hidden list or search page (TID-079) | up to 100 rules against 50 titles and summaries in the Worker | under 1 ms |
 
 All rows: the gate is **zero `exceededCpu`** plus the p95 shown; p99 is recorded for information. The spikes showed a GC/JIT tail of ≈ 10–13 ms even on tiny workloads, so a p99 ≤ 8 ms target can't be met by capping work (ADR 0006).
 
@@ -1200,6 +1299,7 @@ All rows: the gate is **zero `exceededCpu`** plus the p95 shown; p99 is recorded
 2. **First daily quota: D1 rows written.** 30% at baseline (3× headroom), 78% in the heavy multi-user case (1.3×; TID-061 added 4 to 6 points). Mitigations: no index on `next_fetch_at`; no write on unchanged fetches; first-fetch cap of 10 items per new subscription; adaptive refresh intervals for quiet feeds (M2; halves lease writes for typical feed mixes); denormalisation only where it saves reads without adding writes. **An OPML import of 250 feeds costs about 57,250 extra writes** (52,250 plus 5,000 for TID-061's key-index rows on the 10 linked entries per feed) (corrected 2026-11-17, DEF-015): a first fetch stores up to 50 entries so that items 11-50 don't arrive as unread later, and links 10 (50 × 3 + 10 × 5 + 1 = 201 rows), plus about 8 rows for the feed, subscription and lease: about 209 per feed. Import day in scenario A peaks near **82%**. To keep larger files from exhausting the quota, imports schedule at most **250 first fetches per UTC day** and defer the rest to the next day (TID-016, ADR 0013). A feed with churning GUIDs is bounded at 200 new entries a day (≈ 1,600 rows, §6.3).
 3. **Requests/day** (callee invocations count, verified 2026-11-16): 16% at baseline, 31% heavy; capped at ≈ 38% per dispatcher cron. Only adding dispatcher crons could exhaust it (§9.3).
 4. **Workers AI neurons** (TID-067 and TID-077): about 20% a day typically (measured 2026-11-26 in Cloudflare's analytics: embeddings 30 to 60 neurons a day, tagging about 2,000), at most 95% by our two caps (embed 1,500 + tag 8,000, ADR 0021 amendment 5). The two caps together stay under the free 10,000, so a call never fails for lack of allowance; past the tag cap, tags come from the embedding fallback. On the Free plan, going past 10,000 is not charged: calls fail with a 429 until 00:00 UTC.
+Hide rules (TID-079, ADR 0023) move no headline in steady state (writes up about 0.75 points, reads about 1 point in A). The first limit they would hit is their own daily write cap (10% per user) on a day of heavy rule editing; with an import day on top that could pass the write quota, so the runbook says not to rework filters on an import day.
 Search (TID-080, TID-081, ADR 0022) moves no headline: writes up 0.9 to 2.4 points, reads up about 3 points under a hard search cap of 8%, neurons about 1 a day. The first limit search would hit is its own read cap.
 5. Everything else is at or under 40% in both scenarios (D1 reads are 20% / 40% after TID-012's measurements). KV and Queues are unused.
 
@@ -1317,6 +1417,7 @@ For automated tests only, an `ALLOW_FETCH_HOSTS` var can allow the local fixture
 - Every function in `apps/worker/src/db` that touches user data takes `userId` as its first parameter and includes `user_id = ?` in SQL; IDs from the URL are always resolved *with* the user ID (`WHERE id = ? AND user_id = ?`). Cross-user access returns 404.
 - `entries` are only reachable by joining through `user_entries` (or, for new subscriptions, through `subscriptions`).
 - The tester's isolation suite creates two users directly in D1 and calls every route as user B against user A's IDs.
+- Hide rules (TID-079, ADR 0023): rules and `user_entries.hidden` are per user. Every evaluation joins a row to its own user's rules (`r.user_id = ue.user_id`), every apply is scoped to the caller, and the shared `entries` row is never changed, so one user's rules can't hide anything from another.
 - Search (TID-080, ADR 0022): `entry_search` is shared like `entries` and is only ever joined through the caller's `user_entries`. Its `bm25` statistics are corpus-wide, so another user's articles can shift the ranking slightly but can never appear, be counted or be named. This is accepted.
 
 ### 10.9 Other
@@ -1346,6 +1447,9 @@ For automated tests only, an `ALLOW_FETCH_HOSTS` var can allow the local fixture
 | `/manage/import` | OPML import and progress |
 | `/settings` | Theme, reading, account, data |
 | `/settings/topics` | Topics: choose and order the chips on All articles (TID-078) |
+| `/settings/filters` | Filters: every hide rule, grouped by scope, with add, edit and delete (TID-079) |
+
+List routes accept `?hidden=1` (TID-079): the list shows the view's hidden articles (Show hidden, FR-HR-5). It is kept on the article routes opened from it, so Back returns to it.
 
 Unauthenticated users are redirected to `/login` (or `/setup`). The UX engineer owns layout, gestures and copy in `docs/ux/`.
 
@@ -1371,7 +1475,7 @@ Typography (ratified 2026-11-16): UI and titles are sans; the article body is se
 
 Device-local keys (UI hints only, never auth signals, no tokens or user data; ADR 0012): `localStorage['tidings.hasSession']` is `'1'` from sign-in until Sign out and decides whether a `401` shows the "Your session ended" banner. The persisted query cache (TID-023) uses the IndexedDB database **`tidings-cache`**, version 1; Sign out deletes it by that name.
 
-`['session']`, `['me']`, `['folders']`, `['subscriptions']`, `['counts']`, `['counts', 'topics']` (TID-078 amendment, same cadence; refetched with `['counts']`), `['entries', view, id, state, sort, topic]` (infinite; `topic` is `null` when no chip is chosen, TID-078; `sort` was added by TID-067), `['topics']` (`staleTime` 24 h), `['entry', id]`. `staleTime`: 30 s for entries and counts, 5 min for folders and subscriptions. Mark-read mutations update the `entry` cache, every cached list containing the entry, and `counts` optimistically.
+`['session']`, `['me']`, `['folders']`, `['subscriptions']`, `['counts']`, `['counts', 'topics']` (TID-078 amendment, same cadence; refetched with `['counts']`), `['entries', view, id, state, sort, topic, hidden]` (infinite; `topic` is `null` when no chip is chosen, TID-078; `sort` was added by TID-067; `hidden` is `true` for Show hidden, TID-079), `['hideRules']` (TID-079; invalidates `['entries']` and `['counts']` after a rule change, a feed move or a folder delete), `['counts', 'hidden', view, id]` (TID-079; fetched when the Filters panel opens, not polled), `['topics']` (`staleTime` 24 h), `['entry', id]`. `staleTime`: 30 s for entries and counts, 5 min for folders and subscriptions. Mark-read mutations update the `entry` cache, every cached list containing the entry, and `counts` optimistically.
 
 ---
 
@@ -1385,7 +1489,7 @@ Device-local keys (UI hints only, never auth signals, no tokens or user data; AD
 | NFR-4 | API latency | p95 server time ≤ **200 ms** for `GET /api/entries` and `GET /api/counts` at baseline data size | Integration test timing on seeded local D1; Workers analytics in production |
 | NFR-5 | Optimistic UI | Read-state change visible ≤ **100 ms** after tap | Playwright |
 | NFR-6 | Worker CPU | Zero `exceededCpu` outcomes in deployed benchmarks and p95 within the §9.7 target for every handler; p99 recorded, not gated. In production, `exceededCpu` < 1% of refresh invocations and zero on API routes | Cloudflare GraphQL Analytics / `wrangler tail` (never `performance.now()`); weekly check |
-| NFR-7 | Query cost | All/Feed views: rows_read ≤ (limit + 1) × 2 + T, where T = rows in the view sharing the cursor's `published_at` (0 on page 1; ≥ 1 on later pages). Folder view: rows_read ≤ M + 3 × (limit + 1) + S + 20 (M = matching rows in the folder at or below the cursor, S = subscriptions in the folder; keys-then-join query, ADR 0008 amendment 2026-11-17). Counts read ≤ unread rows + subscriptions. ADR 0008 | Integration tests assert D1 `meta.rows_read` |
+| NFR-7 | Query cost | All/Feed views: rows_read ≤ (limit + 1) × 2 + T, where T = rows in the view sharing the cursor's `published_at` (0 on page 1; ≥ 1 on later pages). Folder view: rows_read ≤ M + 3 × (limit + 1) + S + 20 (M = matching rows in the folder at or below the cursor, S = subscriptions in the folder; keys-then-join query, ADR 0008 amendment 2026-11-17). Counts read ≤ unread rows + subscriptions. Since TID-079, with Unread only off a page may also read the hidden rows it passes over (All, feed) or the folder's hidden rows (folder, H); unread lists and counts are unchanged. ADR 0008, ADR 0023 | Integration tests assert D1 `meta.rows_read` |
 | NFR-8 | Freshness | ≥ 95% of `ok` feeds have `last_attempt_at` within 35 min | Maintenance log |
 | NFR-9 | Accessibility | WCAG 2.2 AA; **zero serious/critical** axe-core violations on every screen in both themes; tap targets ≥ 44 × 44 px; full keyboard use on desktop; respects `prefers-reduced-motion` and text zoom to 200% without horizontal scroll at 375 px | Playwright + `@axe-core/playwright`; UX review |
 | NFR-10 | Dark mode | Every screen in light and dark; follows system by default; no flash of the wrong theme on load | E2E screenshot pairs; FOUC test checks `data-theme` before first paint |
@@ -1470,7 +1574,7 @@ The user accepted every recommended default on 2026-11-16 and chose the hostname
 | Q11 | First fetch of a new feed: OK to bring in the 10 newest items, with items older than 7 days pre-marked read? | **Yes.** |
 | Q12 | TID-039 deployed CPU gate before production? | **Deferred** (user, 2026-11-17). Production deploys without it; CPU and budgets are checked against real use in TID-047 (R2). TID-039 runs only if that check shows trouble (ADR 0014). |
 | Q16 | Reverse "Won't do: AI features" for a recommended sort built from my own engagement signals? | **Yes, for this one feature** (owner, 2026-11-19, ADR 0018). Stage 1 (TID-066) records signals; stage 2 (TID-067) adds the sort. Other AI features (summaries, translation, chat) stay Won't do. |
-| Q17 | Tag articles by topic with Workers AI, and filter All articles by topic chips? | **Yes** (owner, 2026-11-26, ADR 0021). Model `@cf/meta/llama-3.3-70b-instruct-fp8-fast` in batches (93% of first tags right in the accuracy test), at about 15% to 25% of the daily free neurons with a cap in code. Past the cap, or when the call fails, the embedding top-1 is used. A fixed system list of 28 topics (the test's 27 plus UK politics). A Topics setting chooses and orders the chips. Hide rules by topic or keyword (TID-079) are deferred: "don't do the hidden articles filter yet". TID-077, TID-078. |
+| Q17 | Tag articles by topic with Workers AI, and filter All articles by topic chips? | **Yes** (owner, 2026-11-26, ADR 0021). Model `@cf/meta/llama-3.3-70b-instruct-fp8-fast` in batches (93% of first tags right in the accuracy test), at about 15% to 25% of the daily free neurons with a cap in code. Past the cap, or when the call fails, the embedding top-1 is used. A fixed system list of 28 topics (the test's 27 plus UK politics). A Topics setting chooses and orders the chips. Hide rules by topic or keyword (TID-079) were deferred: "don't do the hidden articles filter yet"; un-deferred by the owner on 2026-12-09 (ADR 0023). TID-077, TID-078. |
 | Q15 | Email sign-in for the work computer (no phone or password safe there)? | **Yes, as an extra method** (owner's request, 2026-11-17). Passkeys stay primary; recovery codes stay. Sent from `signin@tidings.mcn.am` through Resend's free tier (owner's decision 2026-11-17, replacing the `send_email` binding: Workers Free would have needed Email Routing on the apex, replacing Google Workspace MX). DNS records go on subdomains of `tidings.mcn.am` only. The recipient is the `MAGIC_LINK_EMAIL` secret and the key is the `RESEND_API_KEY` secret, both kept out of the repo. TID-053, ADR 0016. |
 | Q21 | Search (TID-080): index every article currently held, in one go in the migration (about 4,000 rows written today, at most about 16,500 at the 30-day ceiling, once). | **Yes** (owner, 2026-11-30). The backfill is in `0014_search.sql`. Deploy early in the UTC day. |
 | Q22 | Search (TID-081): a "Related" section below the keyword matches, found by meaning with the embeddings. | **Yes** (owner, 2026-11-30), as a later story (TID-081). TID-080 draws no Related section and leaves a seam for it (§8.9). |
@@ -1483,4 +1587,5 @@ The user accepted every recommended default on 2026-11-16 and chose the hostname
 | Q13 | The folder view reads more D1 rows than NFR-7 promised (DEF-050). It is far inside the free quota either way (worst measured about 300 rows per page; fixed by TID-049, measured 244 to 300 rows per page on the seed folders, ADR 0008 amendment; 50 pages a day is about 15,000 of the 5,000,000 daily rows). Options: (a) rewrite the query and restate the bound, no migration; (b) add a denormalised folder index, a migration and extra writes on every new article; (c) keep today's query and raise the ceiling. | **(a)**, as TID-049 in R2. It does not block the MVP release (ADR 0015). |
 | Q14 | Approve the first production deploy (TID-024) to `tidings.mcn.am`, and do the one-time setup it needs: create the production D1 database, set `SETUP_TOKEN` with `wrangler secret`, add the custom domain route, and give CI a deploy token. | **Approve** when you are ready to set it up; nothing deploys until you say so. |
 | Q19 | Which topics show as chips before you choose any in Settings? | **None.** There is no chip row until you pick topics in Settings → Topics. |
+| Q24 | Hide rules by topic (TID-079): topic tags arrive up to about an hour after an article. Should an article in a topic-filtered feed or folder **wait until it's tagged** (so a sport story never shows in World news, but news there can appear up to an hour late, and an article in a feed under an "All feeds" topic rule always waits), or **show at once and disappear when tagged** (nothing is late, but sport stories show at the top of World news for up to an hour)? Keyword rules (OzBargain) are immediate either way. | **Wait until tagged** (ADR 0023 §4), with a safety release after about 90 minutes. Switching later is a one-line change, no migration. A third option, tagging every 15 minutes while articles wait, shortens the wait for about 3,000 more AI neurons a day (inside the existing cap). |
 | Q20 | Show an article's topics anywhere else (on list rows, in the article view), or offer topic chips on folder and feed views? | **Not now.** The `topics` field is in the API, so either is a small UI story later. |

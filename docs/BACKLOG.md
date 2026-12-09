@@ -1,6 +1,6 @@
 # Tidings Backlog
 
-Owner: product-manager. Last updated 2026-12-01 (TID-082 added and built: search scope strip and widening removed; earlier 2026-11-30: TID-080 built; TID-080 and TID-081 search added, ADR 0022; TID-041 folded in). Earlier: 2026-11-17 (TID-053 email sign-in added, ADR 0016; MVP feature stories accepted, ADR 0015; reorganised into releases: MVP, R2, R3, ADR 0014).
+Owner: product-manager. Last updated 2026-12-09 (TID-079 hide rules un-deferred by the owner and refined to Ready, ADR 0023; TID-044 folded in). Earlier 2026-12-01 (TID-082 added and built: search scope strip and widening removed; earlier 2026-11-30: TID-080 built; TID-080 and TID-081 search added, ADR 0022; TID-041 folded in). Earlier: 2026-11-17 (TID-053 email sign-in added, ADR 0016; MVP feature stories accepted, ADR 0015; reorganised into releases: MVP, R2, R3, ADR 0014).
 
 - **Releases (ADR 0014):** MVP gets the owner reading their feeds on their phone as soon as possible; R2 and R3 follow over the next couple of weeks. Old "M1" stories are split across MVP, R2 and R3; M2 and M3 are unchanged.
 - Stories are in priority order within each release. Build top to bottom unless dependencies allow parallel work.
@@ -56,7 +56,7 @@ Owner: product-manager. Last updated 2026-12-01 (TID-082 added and built: search
 | TID-067 | Recommended sort, stage 2: embeddings, interest profile and "Recommended" sort (ADR 0018) | R3 | Done (accepted 2026-11-28 after QA and UX round 3) | TID-066 |
 | TID-077 | Topic tagging pipeline: migration 0013, model tags in batches, daily neuron cap, embedding fallback (ADR 0021) | R3 | Done (accepted 2026-11-28 after QA round 3; AC3 accepted on the 39-article sample) | TID-067 |
 | TID-078 | Topic chips on All articles, and the Topics setting to choose and order them (ADR 0021) | R3 | Done (accepted 2026-11-28 after QA and UX round 3; DEF-112, M1 and M2 fixed) | TID-077, TID-074 |
-| TID-079 | Hide articles by topic or keyword, per feed or folder | Later | Later (deferred by the owner 2026-11-26; not scheduled) | TID-078 |
+| TID-079 | Hide articles by topic or keyword, per feed, folder or everywhere: migration 0015 (`user_entries.hidden`, `hide_rules`), rules API, held until tagged, Show hidden (un-deferred by the owner 2026-12-09, ADR 0023; folds in TID-044) | R4 | Ready | TID-078, TID-080 |
 | TID-080 | Search within the current list (All, folder or feed): FTS5 keyword Matches, migration 0014, `POST /api/search`, search UI (owner request 2026-11-30, ADR 0022; folds in TID-041) | R4 | Deployed 2026-11-30 (migration 0014 backfilled 5,067 entries, index matches every held entry; AC13 production cost check after a day of use) | TID-021, TID-078, TID-068 |
 | TID-082 | Search: remove the scope strip and widening, stack the search layer under an open article (owner request 2026-12-01) | R4 | Built (2026-12-01, branch `tid-082-search-scope-strip`, SE) | TID-080 |
 | TID-081 | Related results by meaning in search (embeddings, ADR 0022 §7) | R4 | Ready after TID-080 | TID-080, TID-067 |
@@ -71,7 +71,7 @@ Owner: product-manager. Last updated 2026-12-01 (TID-082 added and built: search
 | TID-052 | Focus the screen title on first load of a deep link | R3 | Done (deployed 2026-11-28) | TID-016 |
 | TID-039 | Deployed CPU gate (TID-012 AC13) | Later | Deferred (ADR 0014; run only if TID-047 shows CPU trouble) | TID-012 |
 | TID-025 … TID-035 | Comfort features | M2 | Later | R3 |
-| TID-040 … TID-045 | Later features (TID-041 done 2026-11-30, folded into TID-080) | M3 | Later | M2 |
+| TID-040 … TID-045 | Later features (TID-041 done 2026-11-30, folded into TID-080; TID-044 folded into TID-079 2026-12-09) | M3 | Later | M2 |
 
 ---
 
@@ -1117,7 +1117,7 @@ Known risks: (a) a Worker fetching another workers.dev Worker on the same accoun
 | TID-041 | Spike: full-text search budget | Done 2026-11-30, folded into TID-080 | Measured in `docs/testing/search-2026-11-30/` and decided in ADR 0022 (FTS5 fits: about 1 to 3.2 rows written per indexed entry, about 220 bytes each). |
 | TID-042 | Invite-only multi-user | As the owner, I want to invite a family member. | Given an owner-generated single-use invite link, when redeemed within 7 days, then a `member` user is created with their own passkey and no access to the owner's data. |
 | TID-043 | Multiple folders per feed (tags) | As a former Inoreader user, I want a feed in several folders. | Given a feed tagged in two folders, then it appears in both folder views and counts. |
-| TID-044 | Filter rules (to be folded into TID-079 when that is refined) | As the owner, I want to auto-mark-read articles matching keywords. | Given a rule "title contains 'sponsored'", then matching new entries are inserted as read. |
+| TID-044 | Filter rules | Folded into TID-079 on 2026-12-09 | Keyword rules are built as hide rules (TID-079, ADR 0023); a separate "mark as read" action is out of scope. |
 | TID-045 | Update edited articles | As a reader, I want corrected articles to show their latest content. | Given an existing entry whose content hash changes, then content updates in place without becoming unread. |
 
 ## Won't do
@@ -1243,7 +1243,7 @@ Native apps; Inoreader API sync or starred-item migration (Q7); social features;
 
 ## Topic tagging (owner approval 2026-11-26, ADR 0021)
 
-The owner approved a second AI feature: tag each new article with up to 3 topics and filter All articles by topic chips. The accuracy test (`docs/testing/topic-tagging-2026-11-26/README.md`) chose the model. Spec: §1.4, §2, FR-RD-13, FR-ST-5, §6.1, §6.2, §7.9, §8.2, §8.5, §8.6, §9. Hide rules (TID-079) are deferred: "don't do the hidden articles filter yet".
+The owner approved a second AI feature: tag each new article with up to 3 topics and filter All articles by topic chips. The accuracy test (`docs/testing/topic-tagging-2026-11-26/README.md`) chose the model. Spec: §1.4, §2, FR-RD-13, FR-ST-5, §6.1, §6.2, §7.9, §8.2, §8.5, §8.6, §9. Hide rules (TID-079) were deferred on 2026-11-26 ("don't do the hidden articles filter yet") and un-deferred by the owner on 2026-12-09 (ADR 0023).
 
 ### TID-077: Topic tagging pipeline
 
@@ -1303,24 +1303,130 @@ The owner approved a second AI feature: tag each new article with up to 3 topics
 
 **Out of scope:** per-topic unread counts in the drawer (on chips, see the owner fixes above), multi-select chips, topic chips on folder and feed views (Q20), showing an article's topics on rows or in the article view (Q20), user-defined topics, hiding articles by topic (TID-079), and remembering the chosen chip across app launches beyond the URL.
 
-### TID-079: Hide articles by topic or keyword, per feed or folder (deferred)
+### TID-079: Hide articles by topic or keyword, per feed, folder or everywhere
 
-- **Agents:** PM (refine, budget), UX, SE, QA
-- **Depends on:** TID-078
-- **Release:** Later
-- **Status:** Later. **Deferred by the owner on 2026-11-26 ("don't do the hidden articles filter yet"). Not scheduled; don't start without the owner.** When refined it absorbs TID-044 (keyword filter rules).
+- **Agents:** UX (design first: `docs/ux/screens/hide-rules.md`), SE, QA, UX (review), PM
+- **Depends on:** TID-077 (topic tags), TID-078 (topics API, chips), TID-074 and TID-075 (Filters panel), TID-080 (search), TID-014 (Manage sheets)
+- **Release:** R4
+- **Status:** Ready. **Un-deferred by the owner 2026-12-09.** Absorbs TID-044 (keyword filter rules), which this story closes. Design: ADR 0023; spec FR-HR-1 to FR-HR-8 (§3.10), §6.1 (migration 0015), §7.10, §8.10, §9. One product preference is open with the owner (Q24: hold articles until they are tagged, the default here, or show them and hide them later). Build the default.
 
-**User story:** As the owner, I want to hide articles about topics or containing keywords I don't care about, for one feed, one folder or everywhere (for example Deals from a tech feed, or "sponsored" anywhere), so that my lists hold only what I want to read.
+**Owner's words (2026-12-09):** "Can you build out a configurable automatic-filter similar to Inoreader? Use cases: in my world news feed and Australian news feeds, I don't care about any sport - so I'd like to automatically hide the tag. In my deals feed, OzBargain has a standard where they put keywords in the title to show that the deal is for a specific Australian state (eg. [QLD]) - so I'd like to be able to auto hide / filter out by keywords in the title or body. Any filter placed on feeds (be it a single feed or a folder of feeds) should automatically be inherited by the 'all articles' feed."
 
-**Sketch of the acceptance criteria (to be refined before scheduling)**
+**User story:** As the owner, I want rules that hide articles by topic, or by a keyword in the title or summary, set on one feed, a folder or all my feeds, so that sport never reaches my news lists, other states' OzBargain deals never reach my deals list, and neither shows up in All articles or my unread counts.
 
-1. A rule is a topic or a keyword (title, optionally summary; case-insensitive, whole words), and a scope: everywhere, a folder or a feed. Rules are managed in Settings and per feed or folder in Manage.
-2. A matching article is hidden from lists and unread counts, for that scope only, and there is a way to see what was hidden (for example a "Hidden" view or a count), so nothing is lost silently.
-3. Topic rules apply when the article is tagged (TID-077), which can be up to about 60 minutes after it arrives. The refined story decides whether an article shows until then or waits.
-4. The free-tier cost is measured. Marking hidden articles read at tagging time would cost about 4 rows per hidden article per subscriber. A list-time filter would cost reads only. The choice is made in an ADR against spec §9.4 and §9.5.
-5. Isolation: one user's rules never affect another's lists (entries are shared).
+**Terms.**
 
-**Out of scope (for now):** everything. This entry is a placeholder so the idea isn't lost.
+- A *rule* is a match plus a scope. The match is a topic (one of the 28 system topics) or a keyword. The scope is a feed, a folder, or all feeds.
+- A *keyword* is matched as a literal substring. It is case-insensitive for A to Z. It is matched against the title, or against the title and summary. The summary is the article's first 300 characters of plain text, and the UI calls this option "title or summary".
+- *Hidden* means `user_entries.hidden = 1`.
+- *Held* means `hidden = 2`: the article is in the scope of a topic rule and hasn't been tagged yet.
+
+**Acceptance criteria**
+
+1. **Migration.** Given a populated 0014 database, when `0015_hide_rules.sql` applies, then:
+   - `user_entries` gains `hidden INTEGER NOT NULL DEFAULT 0`;
+   - `ue_unread_all` and `ue_unread_feed` become partial on `is_read = 0 AND hidden = 0`;
+   - `ue_read_old` becomes partial on `(is_read = 1 OR hidden = 1) AND is_starred = 0`;
+   - `ue_hidden` and `ue_held` exist, and `hide_rules` exists with its checks (ADR 0023 §2).
+
+   No existing value changes. Every existing list, count, Recommended, mark-all-read and retention query still runs: a test calls each path, and a missing partial-index condition fails with "no query solution". The migration's `rows_written` on a seeded 5,000-row `user_entries` is measured and recorded in spec §9.4.
+2. **Creating a rule.** `POST /api/hide-rules` with `{ scope, match }` (spec §8.10) creates a rule and returns `201 { rule, changed }`. Each of these has a test:
+   - `400 validation_failed` for unknown keys, a scope `id` missing for `folder` or `feed`, a retired or unknown topic, or a keyword that is under 2 or over 100 characters after trimming or contains control characters;
+   - `404 not_found` for a folder or subscription that isn't the caller's;
+   - `409 conflict` for the same scope, kind, value and field as an existing rule (keywords are compared after lower-casing A to Z);
+   - `422 limit_reached` for a 101st rule.
+
+   `GET /api/hide-rules` lists the caller's rules, oldest first. `PATCH /api/hide-rules/:id` changes the scope or the match under the same validation. `DELETE /api/hide-rules/:id` returns `200 { changed }`. Both return `404` for another user's ID or an unknown one.
+3. **Use case 1: sport in the news folders (a topic rule on folders).** Given folders "World news" and "Australian news", each with the rule "Topic: Sport", and a "Formula 1" folder with no rule. When an article tagged Sport (in any of its 3 slots) arrives in a World news feed, then:
+   - it is not in that feed's list, the World news folder list or All articles, with Unread only on or off;
+   - it is not counted in the feed's, the folder's or All's unread count, or in the Sport chip's count (`GET /api/counts/topics`).
+
+   An article tagged Sport in a Formula 1 feed still appears everywhere. So does a World news article tagged only World news.
+4. **Use case 2: OzBargain state tags (a keyword rule on a feed).** Given the OzBargain feed with the rule "Keyword `[QLD]` in title", then:
+   - "Free Pizza at Dominos [QLD]" and "Cheap fuel [qld]" are hidden;
+   - "Half price Lego [NSW]" and "QLD-wide sale" (no brackets) are shown;
+   - the same article from another feed without the rule is shown.
+
+   With "in title or summary", an article with "[QLD]" in its summary but not its title is also hidden. `%`, `_`, `*` and brackets in a keyword match only themselves (unit tests for `100%`, `a_b` and `[VIC]`).
+5. **Inherited by All articles and everything else.** For any rule on a feed or folder, a matching article is absent from all of these:
+   - the feed list, the folder list and All articles;
+   - every topic chip list, and Recommended order;
+   - `GET /api/counts` (the total, folder and subscription counts, so the drawer badges too) and `GET /api/counts/topics`;
+   - mark all as read: a hidden unread article stays unread and is never written by mark all as read, with or without a topic.
+
+   A rule with the scope "All feeds" applies to every feed. Tests cover each list shape (All, folder and feed, each with unread and all, newest and recommended) and each count.
+6. **Folders cover feeds added later.** Given a folder rule:
+   - when I subscribe to a feed in that folder, move an existing feed into it, or import OPML into it, then that feed's matching articles are hidden: existing ones at once (ADR 0023 §5), new ones when they are linked;
+   - when I move a feed out of the folder, or delete the folder, then articles hidden only by that folder's rules reappear, and unread ones are counted again;
+   - deleting a folder deletes its rules, and unsubscribing deletes the feed's rules along with the subscription.
+7. **Retroactive.** Given articles I already have, when I create, edit or delete a rule, then in the same request every hidden, held and unread article in the affected feeds is re-evaluated, and so are the newest 1,000 read ones. Older read ones are left as they are and age out (ADR 0023 §5). `changed` reports `{ hidden, shown }`. Deleting a rule never leaves an article hidden by it. Hiding never changes read state, so an unread article that is hidden and then shown again is still unread.
+8. **Late tags: held until tagged (the Q24 default).** Tests use a fake clock and a fake tagger.
+   - Given a topic rule in scope and a new untagged article, then it is linked as held. It is absent from every list and count in AC5, and it is in the hidden list as "Waiting for topics".
+   - When the tag step tags it, the same batch makes it hidden (the topic matches) or visible (otherwise). This includes "tagged, no topic" and fallback tags.
+   - When a fallback tag is later upgraded (ADR 0021 amendment 3) and the topic changes, the article is evaluated again.
+   - Given the tag step hasn't tagged it within 90 minutes of the article's `fetched_at` (no `AI` binding, or failures), then the next hourly maintenance run releases it and applies keyword rules only. So nothing is held for longer than about 2.5 hours.
+   - An article in a feed with only keyword rules is never held.
+9. **Show hidden: nothing is lost silently.** The Filters panel of every list has a "Show hidden" switch.
+   - Its label shows the count from `GET /api/counts/hidden`, as "1,000+" above the scan limit. The count is requested when the panel opens and is not polled.
+   - Turning it on switches the list to that view's hidden and held articles (`GET /api/entries?hidden=only`), newest first, read and unread.
+   - Each row says why it's hidden. UX writes the copy, for example "Hidden by Sport · World news folder" or "Waiting for topics".
+   - In this mode the tick (mark all as read) and the topic chips aren't shown.
+   - Opening one works like any other article.
+   - With nothing hidden, the switch is off and says so (copy from UX).
+   - The mode is in the URL (`?hidden=1`), so Back from an article returns to it.
+10. **Search still finds hidden articles.** `POST /api/search` returns hidden and held articles that match, with `hidden: true` and `hiddenBy`, and the result row says "Hidden" (UX). Search reads no extra rows for this: a test compares `rows_read` with and without a rule.
+11. **Managing rules.**
+    - In Manage, a feed's options sheet and a folder's row each have "Filters". It lists that scope's rules, with Add, Edit and Delete.
+    - Settings has "Filters" (`/settings/filters`). It lists every rule grouped by scope (All feeds, then folders, then feeds, each alphabetical), with Add (for any scope), Edit and Delete.
+    - Adding or editing a rule shows how many of the articles I have now it would hide (`POST /api/hide-rules/preview`) before I save.
+    - Deleting asks for no confirmation. It shows a toast with Undo ("Filter deleted. 12 articles are back."), and Undo re-creates the rule.
+    - A failed save rolls back and shows a toast.
+    - When a topic rule's scope means articles will be held, the editor says so (UX copy, with a stronger warning for "All feeds").
+    - Every control works by keyboard and with a screen reader.
+12. **Isolation.** Given users A and B subscribed to the same feed, when A adds "Topic: Sport" on it, then B's lists, counts, search and hidden list don't change, and the shared `entries` row doesn't change. B can't read, change or delete A's rule (`404`). Each new route is in the route table, with B-against-A cases for every ID input (ADR 0012):
+    - the rule ID in the path;
+    - `scope.id` (folder or subscription) in the body;
+    - `id` on `GET /api/counts/hidden` and on `GET /api/entries?hidden=only`.
+13. **Security.**
+    - Patterns are bound parameters, matched with `instr`. There is no `LIKE` or `GLOB`, and no SQL is built from user text (lint, plus a test that uses `'); DROP TABLE` as a keyword).
+    - Rule text is rendered as text, never as HTML.
+    - Rule routes need a session, writes pass the CSRF check, and every route is under the `API_RL` limit.
+    - Keywords are never logged.
+14. **Cost check (measured, and recorded in spec §9 and ADR 0023).** Tests read D1 `meta`:
+    1. `GET /api/counts`, unread list pages (All, folder and feed) and Recommended read the same rows with and without rules (NFR-7 unchanged).
+    2. A folder page with Unread only off reads at most its NFR-7 bound plus the folder's hidden rows.
+    3. Rows written per event match the ADR 0023 §6 table, within 1: linking a visible, hidden or held article; releasing to visible and to hidden; applying a hide or a show, for unread and read rows.
+    4. A refresh still makes at most 17 statements. A full tag run stays under 50 D1 queries and 50 subrequests.
+    5. A rule save over 1,000 unread and 1,000 read rows with 10 rules is measured (rows read and written).
+    6. The daily cap holds. Given `hide:writes` near 10,000, a create or edit whose estimate would pass it returns `429 rate_limited` with `Retry-After` and `details.wouldChange`, and writes nothing. A delete, a feed move and a folder delete still succeed and are counted.
+    7. Rule routes stay within the API CPU target (p95 ≤ 5 ms, measured in workerd).
+
+    Any steady-state figure above 2% of a daily quota in scenario A goes back to the PM before merge.
+15. **Retention and other steps.**
+    - A hidden article is deleted 30 days after publication, read or unread, by retention step 1.
+    - The image step (TID-071) skips and drops an entry whose only unread rows are hidden (`hidden = 1`). It doesn't skip held ones.
+    - The cross-feed duplicate probe ignores the user's `hidden = 1` rows (ADR 0023 §9).
+16. **Layout and themes.** The rule editor, the Filters lists in Manage and Settings, the Show hidden switch and the hidden list work at 375 px and 1280 px, in light and dark, and at 200% text. Tap targets are 44 px. CSS classes and CSSOM only. UX reviews them in `docs/ux/reviews/tid-079/`.
+17. **Tests and docs.**
+    - Unit tests: the visibility expression, with one table of cases run through every write path (link, tag, apply, release); the pattern lower-casing; validation.
+    - Integration tests for each AC.
+    - E2E, mobile-light: add the Sport rule to a folder, see an article leave the folder and All and the count drop, use Show hidden, delete the rule and Undo.
+    - E2E, desktop-dark: the OzBargain keyword rule from Settings.
+    - Spec §3.10, §6, §7.10, §8, §9 and §11 match the build. Deviations go in an amendment to ADR 0023.
+
+**Out of scope:**
+
+- a "mark as read" action instead of hiding (TID-044's original idea; hiding covers it);
+- whole-word, regex, wildcard or "starts with" matching;
+- matching the full article body (`content_html`), the author or the URL;
+- Unicode case folding beyond A to Z;
+- "only show" (allow-list) rules, and exceptions;
+- rules on starred articles (M2);
+- per-rule hit statistics;
+- re-evaluating read articles older than the newest 1,000 in scope;
+- exporting rules in OPML;
+- showing hidden articles mixed into the normal list (Show hidden is its own mode);
+- faster tagging for held articles (ADR 0023, "Revisit when").
 
 ## Search (owner request 2026-11-30, ADR 0022)
 
