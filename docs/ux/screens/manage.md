@@ -89,3 +89,7 @@ Buttons: Add feed, Import from OPML, New folder, Create folder, Save, Cancel, Re
 ## 6. Accessibility
 
 Headings: `h1` in the shell, `h2` Folders and Feeds. Lists are `ul`. Icon buttons have names. The feed row's button is described by its folder and health text. Sheets are dialogs with labelled titles and return focus. The name field sets `aria-invalid` and `aria-describedby` for its helper and error, and the error is also announced through a `role=alert` region.
+
+## 7. Filters (TID-079)
+
+A folder row gains an eye-off icon button between Rename and Delete ("Filters for {name}, 1 filter"), its count line reads "5 feeds · 1 filter", and a feed's options sheet gains a "Filters" button after Move to folder. Both open "Filters for {name}", a sheet that lists that scope's hide filters (Add, Edit, Delete with Undo) and the ones that reach it from above. Full spec: `hide-rules.md` Part B3.

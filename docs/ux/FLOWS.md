@@ -39,6 +39,7 @@ Authenticated routes are inside the shell. Auth routes are not.
 | `/manage/import` | Back | Import from OPML | none | none |
 | `/settings` | Menu | Settings | none | none |
 | `/settings/topics` | Back | Topics (TID-078) | none | none |
+| `/settings/filters` | Back | Filters (TID-079, `screens/hide-rules.md`) | none | none |
 | unknown | Menu | Page not found | none | none |
 
 The right-hand and bottom slots are provided by the shell and filled by each screen; this table is the contract for those later screen specs. Top-level destinations use Menu, sub-pages use Back. A screen never shows both.
@@ -79,7 +80,7 @@ The right-hand and bottom slots are provided by the shell and filled by each scr
 The mirror of the drawer, on the right. Below 1024 px it is revealed like the drawer (TID-075): the panel is fixed underneath and the page card slides **left** by the panel's width, rounding its right corners, with the shade and a 30% parallax to the right; swipe right on the strip or the panel drags the page back; a tap on the strip closes it. From 1024 px it stays the TID-074 overlay (a sheet over a scrim): the page there is a wide column beside the persistent sidebar, and a card sliding aside would uncover the sidebar's neighbour oddly (owner left it to the designer, 2026-11-21).
 
 - Opened by the Filters button at the right of the list header. A modal panel `min(86vw, 20rem)` wide (below lg: revealed under the page, no scrim of its own; the shade over the page is the scrim), titled "Filters" with a Close button (focus moves to Close; Tab is trapped; the page behind is inert and the document does not scroll).
-- Contents, top to bottom: "Unread only" switch; "Recommended order" switch (only while Unread only is on); "Refresh" button (full width, spinner while refreshing; the panel stays open). Switches apply at once, there is no Apply button.
+- Contents, top to bottom: "Unread only" switch; "Recommended order" switch (only while Unread only is on); "Show hidden" switch with the view's hidden count and a "Manage filters" link (TID-079, `screens/hide-rules.md` C1); "Refresh" button (full width, spinner while refreshing; the panel stays open). Switches apply at once, there is no Apply button.
 - Closes with Escape, a tap on the page strip (the scrim from lg), the Close button or a swipe right on the page strip or the panel (it follows the finger and, past 40% or on a flick, slides the rest of the way; short of that it springs back). Every close slides out (300 ms revealed, 200 ms as the desktop overlay); with reduced motion there is no animation. Focus returns to the Filters button once the page is no longer inert.
 - Local state only: it never pushes a history entry, in the browser or the installed app, so Back and iOS's edge swipe-back have nothing of the panel's to step through. A route change cannot happen while it is open (it is modal). Motion is CSS classes and CSSOM only (the CSP forbids style attributes).
 - Header at 375 px: Menu, the title (takes the remaining width and truncates to two lines), the tick, Filters. Each button is 44 px.
@@ -252,6 +253,18 @@ Full spec, states, copy and mock-ups: `screens/search.md`. In short:
 3. Type 2 or more characters; results appear after 300 ms (Enter runs at once). Results are **Matches** (words found, matched words highlighted, read and unread both shown, read dimmed) then **Related** (found by meaning; it can be unavailable without affecting Matches). Opening a result is an ordinary article open; Back returns to the same results.
 4. Leave with header Back, Escape, or in the installed app the edge swipe-back (same gesture as an article). No history entries are left behind in the installed app (TID-070); in a browser tab opening search pushes one entry.
 5. Search ignores Unread only, has no tick or Filters, does not mark read on scroll and has no pull to refresh. Recent searches (last 8, this device) show while the field is empty.
+
+### 2.11 Hide articles by topic or keyword (TID-079, designed 2026-12-09)
+
+Full spec, states, copy and mock-ups: `screens/hide-rules.md`. In short:
+
+1. **[Settings]** -> Reading -> **Filters** row -> **[Filters]** `/settings/filters` -> **Add filter**. Or in **[Manage]**: a folder's eye-off button, or a feed's options sheet -> **Filters** -> **Add filter** (the scope is preset to that folder or feed).
+2. The **editor sheet**: choose **Topic** (pick one of the topics) or **Keyword** (type it; **Title** or **Title or summary**), then **Where**: **All feeds**, **A folder** or **A feed**. A line at the foot says how many of your articles it would hide now. A topic filter says new articles may show up to an hour late (a stronger warning for All feeds). **Save filter**.
+   - (refused for today's change limit) a banner in the sheet says when to try again; nothing is saved.
+3. The articles leave the list, the folder, All articles and the unread counts. A toast says how many: "Filter added. 38 articles hidden."
+4. To see what was hidden: a list's **Filters** panel -> **Show hidden** (with the count). The list becomes the hidden list: each row says why ("Hidden by Sport · World news folder", or "Waiting for topics"). **Back to normal list** (or the switch) leaves it.
+5. **Delete** a filter with its bin button: no confirmation; the toast "Filter deleted. 14 articles are back." has **Undo**.
+6. Search still finds hidden articles and marks them.
 
 ## 3. Cross-cutting states every flow must handle
 

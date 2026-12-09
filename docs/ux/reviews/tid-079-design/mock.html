@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>TID-079 hide rules mock</title>
+<style>
+:root,[data-theme='light']{--bg:#f6f5f1;--surface:#fff;--raised:#fff;--sunken:#ecebe5;--line:#dad7cf;--bs:#858077;--text:#1d1c1a;--muted:#5b574f;--accent:#2750c4;--accent-fg:#fff;--asub:#e4eafa;--aon:#1b3a99;--danger:#b42318;--dsub:#fce9e7;--don:#8e1a11;--wsub:#fbefd5;--won:#6b3e00;--focus:#1a47c0;--toast:#25241f;--toast-fg:#f4f3ef;--toast-act:#a9c2ff;--scrim:rgb(20 19 17/.45);--glass-ctl:rgb(246 245 241/.5);--glass-wash:rgb(246 245 241/.45);--rim:rgb(255 255 255/.7);--hi:rgb(255 255 255/.75);--shg:0 0 0 .5px rgb(29 28 26/.08),0 4px 12px rgb(29 28 26/.06),0 1px 2px rgb(29 28 26/.05);--sh2:0 8px 24px rgb(29 28 26/.14),0 2px 6px rgb(29 28 26/.08);--sh3:0 16px 40px rgb(29 28 26/.2),0 4px 10px rgb(29 28 26/.1);--img:none}
+[data-theme='dark']{--bg:#131417;--surface:#1b1c20;--raised:#25262b;--sunken:#0f1012;--line:#2e3036;--bs:#7c7f88;--text:#dddcd7;--muted:#a3a29c;--accent:#8eaeff;--accent-fg:#0d1630;--asub:#1f2a4a;--aon:#c3d3ff;--danger:#f2766b;--dsub:#3a1a18;--don:#ffb4ac;--wsub:#33270f;--won:#f5ce80;--focus:#9db8ff;--toast:#2e3036;--toast-fg:#e8e7e3;--toast-act:#9db8ff;--scrim:rgb(0 0 0/.6);--glass-ctl:rgb(19 20 23/.6);--glass-wash:rgb(19 20 23/.45);--rim:rgb(255 255 255/.2);--hi:rgb(255 255 255/.16);--shg:0 0 0 .5px rgb(0 0 0/.4),0 4px 12px rgb(0 0 0/.3),0 1px 2px rgb(0 0 0/.25);--sh2:0 8px 24px rgb(0 0 0/.5);--sh3:0 16px 40px rgb(0 0 0/.6);--img:brightness(.9)}
+*{box-sizing:border-box}
+body{margin:0;background:#888;font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--text);display:flex;gap:24px;padding:24px;width:max-content}
+.phone{width:375px;height:812px;background:var(--bg);position:relative;overflow:hidden}
+svg.i{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.s20{width:20px;height:20px}svg.s16{width:16px;height:16px}
+/* glass header */
+.fade{position:absolute;left:0;right:0;top:0;height:79px;background:linear-gradient(to bottom,var(--bg) 0,var(--bg) 47px,var(--glass-wash) 100%);-webkit-mask-image:linear-gradient(to bottom,#000 55%,transparent);mask-image:linear-gradient(to bottom,#000 55%,transparent);z-index:9}
+.hdr{position:absolute;left:16px;right:16px;top:55px;height:44px;display:flex;gap:8px;z-index:10}
+.ctl{background:var(--glass-ctl);border-radius:999px;box-shadow:inset 0 0 0 1px var(--rim),inset 0 1px 1px var(--hi),var(--shg);-webkit-backdrop-filter:blur(28px) saturate(1.8);backdrop-filter:blur(28px) saturate(1.8);height:44px;display:flex;align-items:center}
+.disc{width:44px;justify-content:center;flex:none}
+.ttl{flex:1;min-width:0;flex-direction:column;justify-content:center;text-align:center;line-height:1.15}
+.ttl b{font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;padding:0 14px}
+.ttl small{font-size:12px;color:var(--muted);padding:0 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.acts .b{width:44px;height:44px;display:grid;place-items:center;position:relative}
+.acts .dot{position:absolute;top:9px;right:9px;width:9px;height:9px;border-radius:99px;background:var(--accent);box-shadow:0 0 0 2px var(--bg)}
+/* page */
+.pg{position:absolute;inset:0;padding:115px 16px 0;overflow:hidden}
+.pg.sunk{filter:none}
+h2.pgh{font-size:18px;font-weight:600;margin:0 0 4px}
+.muted{color:var(--muted)}
+.p{font-size:16px;line-height:1.5;color:var(--muted);margin:0 0 12px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;width:100%;border-radius:10px;font-size:16px;font-weight:500;border:1px solid var(--bs);background:var(--surface);color:var(--text)}
+.btn.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.btn.dng{background:var(--danger);color:#fff;border-color:var(--danger)}
+.btn.blk{opacity:.55}
+.btn.sm{min-height:44px}
+.card{border:1px solid var(--line);background:var(--surface);border-radius:10px;overflow:hidden}
+.card+.card{margin-top:12px}
+.sh{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--surface)}
+.sh h3{margin:0;font-size:16px;font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sh small{font-size:14px;color:var(--muted)}
+.rr{display:flex;align-items:center;gap:4px;padding-left:12px;min-height:56px;border-bottom:1px solid var(--line)}
+.rr:last-child{border-bottom:0}
+.rr .t{flex:1;min-width:0;padding:6px 0}
+.rr .t b{display:block;font-size:16px;font-weight:500;overflow-wrap:anywhere}
+.rr .t span{display:block;font-size:14px;color:var(--muted)}
+.rr .t .w{display:flex;gap:6px;align-items:flex-start;color:var(--won);margin-top:2px}
+.ib{width:44px;height:44px;display:grid;place-items:center;flex:none;color:var(--text)}
+/* sheet */
+.scrim{position:absolute;inset:0;background:var(--scrim);z-index:20}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:690px;background:var(--raised);border-radius:16px 16px 0 0;box-shadow:var(--sh3);z-index:21;display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.sheet h2{margin:0;font-size:18px;font-weight:600}
+.sbody{padding:16px 16px 0;overflow:hidden;flex:1 1 auto;min-height:0}
+.sbody.pb{padding-bottom:34px}
+.sfoot{flex:none;border-top:1px solid var(--line);padding:12px 16px 34px;background:var(--raised)}
+.stack{display:flex;flex-direction:column;gap:12px}
+.row2{display:flex;gap:12px}.row2 .btn{flex:1}.row2 .btn.pri{flex:1.5}
+.fs{border:0;padding:0;margin:14px 0 0}
+.fs legend{font-size:16px;font-weight:500;padding:0;margin-bottom:6px}
+.seg{display:grid;gap:8px}.seg.c2{grid-template-columns:1fr 1fr}.seg.c3{grid-template-columns:1fr 1fr 1fr}
+.opt{min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:10px;border:1px solid var(--bs);background:var(--surface);font-size:16px;padding:0 8px;line-height:1.2}
+.opt.on{border:2px solid var(--accent);background:var(--asub);color:var(--aon);font-weight:600}
+.opt.off{opacity:.55}
+.lab{display:block;font-size:16px;font-weight:500;margin:14px 0 4px}
+.fld{min-height:48px;border:1px solid var(--bs);background:var(--sunken);border-radius:10px;padding:0 12px;font-size:16px;display:flex;align-items:center;gap:8px}
+.fld .v{flex:1;min-width:0}
+.fld .ph{flex:1;color:var(--muted)}
+.fld.err{border:2px solid var(--danger)}
+.caret{display:inline-block;width:2px;height:20px;background:var(--accent);vertical-align:middle}
+.help{font-size:14px;line-height:1.4;color:var(--muted);margin:4px 0 0}
+.ferr{font-size:14px;color:var(--danger);display:flex;gap:6px;margin:4px 0 0;line-height:1.4}
+.note{display:flex;gap:12px;border-radius:10px;padding:12px;font-size:14px;line-height:1.4;margin-top:14px}
+.note p{margin:0}
+.note.info{background:var(--sunken);border:1px solid var(--line)}
+.note.warn{background:var(--wsub);color:var(--won)}
+.note.err{background:var(--dsub);color:var(--don)}
+.note svg{margin-top:1px}
+.prev{font-size:14px;line-height:20px;min-height:40px;padding-top:10px;margin:0 0 4px}
+.prev b{font-weight:600}
+.sk{height:14px;width:60%;border-radius:6px;background:var(--sunken)}
+/* article rows */
+.row{display:flex;gap:12px;padding:16px 0;border-bottom:1px solid var(--line)}
+.img{width:96px;height:96px;border-radius:10px;background:var(--sunken);flex:none;filter:var(--img)}
+.row h2{margin:0;font-size:18px;line-height:1.3;font-weight:600}
+.row.read h2{font-weight:400;color:var(--muted)}
+.row .m{margin:6px 0 0;font-size:15px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.row .why{margin:5px 0 0;font-size:14px;line-height:1.35;color:var(--muted);display:flex;gap:6px;align-items:flex-start}
+.row .why svg{margin-top:2px}
+.row p.sn{margin:6px 0 0;font-size:14px;line-height:1.4;color:var(--muted)}
+.dotu{width:8px;height:8px;border-radius:99px;background:var(--accent);flex:none}
+.fd{color:var(--accent);font-weight:500}
+mark{background:var(--asub);color:var(--aon);border-radius:3px;padding:0 2px}
+.modecard{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:12px;margin:0 0 4px}
+.modecard h2{font-size:16px;margin:0 0 4px;font-weight:600;display:flex;gap:8px;align-items:center}
+.modecard p{margin:0 0 8px;font-size:14px;line-height:1.45;color:var(--muted)}
+.lnk{display:flex;align-items:center;min-height:44px;color:var(--accent);font-weight:500;font-size:16px}
+/* toast */
+.toast{position:absolute;left:16px;right:16px;bottom:46px;z-index:40;background:var(--toast);color:var(--toast-fg);border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh2);display:flex;align-items:center;padding:4px 4px 4px 16px;font-size:16px;gap:8px}
+.toast span{flex:1;padding:8px 0;line-height:1.35}
+.toast b{min-height:44px;min-width:44px;padding:0 12px;display:flex;align-items:center;color:var(--toast-act);font-weight:500}
+/* panel */
+.card-page{position:absolute;inset:0;transform:translateX(-320px);border-radius:0 28px 28px 0;overflow:hidden;background:var(--bg);box-shadow:var(--sh3)}
+.card-page::after{content:'';position:absolute;inset:0;background:var(--scrim);opacity:.8}
+.panel{position:absolute;top:0;bottom:0;right:0;width:320px;background:var(--bg);padding-top:47px}
+.panel .ph{display:flex;align-items:center;justify-content:space-between;min-height:56px;padding:0 4px 0 16px}
+.panel .ph h2{margin:0;font-size:18px;font-weight:600}
+.sw{display:flex;align-items:flex-start;gap:12px;min-height:48px;padding:8px 0}
+.sw .l{flex:1;min-width:0}
+.sw .l b{display:block;font-weight:400;font-size:16px}
+.sw .l span{display:block;font-size:14px;color:var(--muted)}
+.tg{width:44px;height:26px;border-radius:99px;background:var(--sunken);border:1px solid var(--bs);position:relative;flex:none;margin-top:0}
+.tg::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:99px;background:var(--bs)}
+.tg.on{background:var(--accent);border-color:var(--accent)}
+.tg.on::after{left:20px;background:var(--accent-fg)}
+.sw.dim .l b,.sw.dim .tg{opacity:.55}
+.cell{width:375px;flex:none}
+.cap{height:34px;padding:6px 2px 0;font:11px/1.25 monospace;color:#fff}
+.skel{height:56px;border-radius:10px;background:var(--sunken);margin-top:8px}
+.settings-row{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0;border-bottom:1px solid var(--line)}
+.settings-row .t{flex:1;min-width:0}.settings-row .t b{display:block;font-weight:400;font-size:16px}.settings-row .t span{display:block;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.state{text-align:center;padding:32px 8px}
+.state h2{font-size:18px;margin:0 0 8px;font-weight:600}
+.state p{margin:0;color:var(--muted);font-size:16px;line-height:1.45}
+.off{background:var(--wsub);color:var(--won);font-size:14px;padding:10px 16px;display:flex;gap:8px;align-items:center;position:absolute;left:0;right:0;top:107px;z-index:8}
+.help-sec h2{font-size:18px;font-weight:600;margin:20px 0 6px}
+.help-sec ul{margin:0;padding-left:20px;color:var(--muted);font-size:14px;line-height:1.5}
+.help-sec li{margin-bottom:4px}
+</style>
+</head>
+<body>
+<script>
+const P={
+ menu:'<path d="M4 8.5h16"/><path d="M4 15.5h10.4"/>',
+ back:'<path d="m15 18-6-6 6-6"/>',
+ tick:'<path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/>',
+ sl:'<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
+ search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+ x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+ pencil:'<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+ trash:'<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
+ eyeoff:'<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
+ folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+ plus:'<path d="M5 12h14"/><path d="M12 5v14"/>',
+ right:'<path d="m9 18 6-6-6-6"/>',
+ down:'<path d="m6 9 6 6 6-6"/>',
+ warn:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+ alert:'<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',
+ info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+ clock:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+ globe:'<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+ rss:'<path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/>',
+ refresh:'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>'
+};
+const I=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+const hdr=(o)=>`<div class="fade"></div><div class="hdr"><div class="ctl disc">${I(o.left||'menu')}</div><div class="ctl ttl"><b>${o.title}</b>${o.sub?`<small>${o.sub}</small>`:''}</div>${o.acts?`<div class="ctl acts">${o.acts.map(a=>`<div class="b">${I(a.replace('*',''))}${a.endsWith('*')?'<i class="dot"></i>':''}</div>`).join('')}</div>`:''}</div>`;
+const row=(t,f,tm,o={})=>`<div class="row ${o.read?'read':''}"><div class="img"></div><div style="min-width:0"><h2>${t}</h2>${o.sn?`<p class="sn">${o.sn}</p>`:''}<p class="m">${o.read?'':'<span class="dotu"></span>'}<span class="fd">${f}</span><span>&middot;</span><span>${tm}</span></p>${o.why?`<p class="why">${I(o.held?'clock':'eyeoff','s16')}<span>${o.why}</span></p>`:''}</div></div>`;
+const seg=(cols,items)=>`<div class="seg c${cols}">${items.map(([l,on,off])=>`<div class="opt ${on?'on':''} ${off?'off':''}">${l}</div>`).join('')}</div>`;
+const fs=(legend,inner)=>`<fieldset class="fs"><legend>${legend}</legend>${inner}</fieldset>`;
+const sel=(label,val)=>`<label class="lab">${label}</label><div class="fld"><span class="${val?'v':'ph'}">${val||'Choose'}</span>${I('down','s20')}</div>`;
+const sheet=(title,body,foot,pb)=>`<div class="scrim"></div><div class="sheet"><div class="sbody ${foot?'':'pb'}"><h2>${title}</h2>${body}</div>${foot?`<div class="sfoot">${foot}</div>`:''}</div>`;
+const edFoot=(prev,save='Save filter',blk)=>`<p class="prev" role="status">${prev}</p><div class="row2"><div class="btn">Cancel</div><div class="btn pri ${blk?'blk':''}">${save}</div></div>`;
+const settingsPage=(inner,o={})=>`${hdr({left:'back',title:'Filters',acts:o.acts})}<div class="pg">${inner}</div>`;
+const rrow=(main,sub,warn)=>`<div class="rr"><div class="t"><b>${main}</b><span>${sub}</span>${warn?`<span class="w">${I('warn','s16')}<span style="color:inherit">${warn}</span></span>`:''}</div><div class="ib">${I('pencil','s20')}</div><div class="ib">${I('trash','s20')}</div></div>`;
+const scopeCard=(icon,name,kind,rows)=>`<section class="card"><div class="sh">${I(icon,'s20 muted')}<h3>${name}</h3><small>${kind}</small></div>${rows}</section>`;
+const filtersPopulated=`<button class="btn pri" style="border:0">${I('plus','s20')}Add filter</button>
+ <p class="p" style="margin-top:12px">Hide a topic or a word from your lists. Hidden articles stay out of All articles and your unread counts.</p>
+ ${scopeCard('globe','All feeds','',rrow('&ldquo;sponsored&rdquo;','Keyword in title or summary'))}
+ ${scopeCard('folder','Deals','Folder',rrow('&ldquo;[QLD]&rdquo;','Keyword in title'))}
+ ${scopeCard('folder','News / Aus','Folder',rrow('Sport','Topic'))}
+ ${scopeCard('folder','World news','Folder',rrow('Sport','Topic'))}`;
+const topicList=`<div class="settings-row"><div class="t"><b>Show unread only by default</b><span>Lists open with read articles hidden.</span></div></div>`;
+const screens=[
+/* ---------- Sheet 1: editor ---------- */
+['1. Add: keyword, in a folder (the OzBargain case)',
+ settingsPage(filtersPopulated)+sheet('Add filter',
+  fs('Hide articles by',seg(2,[['Topic'],['Keyword',1]]))+
+  `<label class="lab" style="margin-top:12px">Keyword</label><div class="fld"><span class="v">[QLD]<i class="caret"></i></span></div><p class="help">Matches this exact text anywhere, even inside a word. Capitals don't matter.</p>`+
+  fs('Look in',seg(2,[['Title',1],['Title or summary']]))+
+  fs('Where',seg(3,[['All feeds'],['A folder',1],['A feed']]))+
+  sel('Folder','Deals'),
+  edFoot('Would hide <b>24</b> articles now (<b>9</b> unread).'))],
+['2. Add: topic, in a folder (Sport in World news), with the wait note',
+ settingsPage(filtersPopulated)+sheet('Add filter',
+  fs('Hide articles by',seg(2,[['Topic',1],['Keyword']]))+
+  sel('Topic','Sport')+
+  fs('Where',seg(3,[['All feeds'],['A folder',1],['A feed']]))+
+  sel('Folder','World news')+
+  `<div class="note info" role="status">${I('info','s20')}<p>New articles in World news show up to an hour late, while Tidings works out their topic.</p></div>`,
+  edFoot('Would hide <b>61</b> articles now (<b>14</b> unread).'))],
+['3. Add: topic, All feeds (the strong warning)',
+ settingsPage(filtersPopulated)+sheet('Add filter',
+  fs('Hide articles by',seg(2,[['Topic',1],['Keyword']]))+
+  sel('Topic','Sport')+
+  fs('Where',seg(3,[['All feeds',1],['A folder'],['A feed']]))+
+  `<div class="note warn" role="status">${I('warn','s20')}<p><strong>Every new article will wait.</strong> Tidings works out each article's topic before this filter can apply, usually within an hour. Everything you follow will arrive up to an hour late. A keyword filter has no delay.</p></div>`,
+  edFoot('Would hide <b>212</b> articles now (<b>47</b> unread).'))],
+/* ---------- Sheet 2: errors ---------- */
+['4. Validation on Save (nothing typed, no scope)',
+ settingsPage(filtersPopulated)+sheet('Add filter',
+  fs('Hide articles by',seg(2,[['Topic'],['Keyword',1]]))+
+  `<label class="lab" style="margin-top:12px">Keyword</label><div class="fld err"><span class="ph">&nbsp;</span></div><p class="ferr">${I('alert','s16')}<span>Enter a keyword to continue.</span></p>`+
+  fs('Look in',seg(2,[['Title',1],['Title or summary']]))+
+  fs('Where',seg(3,[['All feeds'],['A folder'],['A feed']]))+
+  `<p class="ferr">${I('alert','s16')}<span>Choose where this applies.</span></p>`,
+  edFoot('Fill this in to see how many articles it would hide.'))],
+['5. The daily limit (429): refused, nothing saved',
+ settingsPage(filtersPopulated)+sheet('Add filter',
+  `<div class="note err" role="alert" style="margin-top:12px">${I('alert','s20')}<p><strong>Too many changes today.</strong> This filter would change about 4,200 articles, more than Tidings can update in one day. Try again after 11:00 am, or choose a single feed or folder. You can still delete filters.</p></div>`+
+  fs('Hide articles by',seg(2,[['Topic',1],['Keyword']]))+
+  sel('Topic','Sport')+
+  fs('Where',seg(3,[['All feeds',1],['A folder'],['A feed']]))+
+  `<div class="note warn" role="status">${I('warn','s20')}<p><strong>Every new article will wait.</strong> Tidings works out each article's topic before this filter can apply, usually within an hour.</p></div>`,
+  edFoot('Would hide <b>212</b> articles now (<b>47</b> unread).','Save filter',1))],
+['6. Edit: it already exists (409). Offline and busy are in the spec',
+ settingsPage(filtersPopulated)+sheet('Edit filter',
+  `<div class="note err" role="alert" style="margin-top:12px">${I('alert','s20')}<p>You already have this filter.</p></div>`+
+  fs('Hide articles by',seg(2,[['Topic',1],['Keyword']]))+
+  sel('Topic','Sport')+
+  fs('Where',seg(3,[['All feeds'],['A folder',1],['A feed']]))+
+  sel('Folder','News / Aus'),
+  edFoot('Would hide <b>38</b> articles now (<b>9</b> unread).'))],
+/* ---------- Sheet 3: Settings ---------- */
+['7. Settings: a Filters row after Topics',
+ hdr({title:'Settings'})+`<div class="pg"><h2 class="pgh">Reading</h2>
+ <div class="settings-row"><div class="t"><b>Mark as read when opened</b><span>An article counts as read as soon as you open it.</span></div><div class="tg on"></div></div>
+ <div class="settings-row"><div class="t"><b>Hide feeds with no unread</b><span>Applies in the feed list while it shows unread only.</span></div><div class="tg"></div></div>
+ <div class="settings-row"><div class="t"><b>Topics</b><span>3 chosen: AI, Formula 1, UK politics</span></div>${I('right','s20 muted')}</div>
+ <div class="settings-row" style="border-bottom:0"><div class="t"><b>Filters</b><span>3 filters</span></div>${I('right','s20 muted')}</div>
+ <h2 class="pgh" style="margin-top:28px">Account</h2><div class="fld" style="margin-top:8px"><span class="v">Sam</span></div></div>`],
+['8. Settings, Filters: every filter, grouped by scope',
+ settingsPage(filtersPopulated+`<section class="help-sec"><h2>About filters</h2><ul><li>Keywords match the exact text anywhere, even inside a word. A to Z ignore capitals; accents and symbols match as typed.</li><li>Topic filters wait for each new article to be tagged, usually within an hour. Keyword filters apply at once.</li><li>Hidden articles aren't deleted. In any list, open Filters and turn on Show hidden.</li></ul></section>`)],
+['9. Delete has no confirmation: a toast with Undo',
+ settingsPage(`<button class="btn pri" style="border:0">${I('plus','s20')}Add filter</button>
+ <p class="p" style="margin-top:12px">Hide a topic or a word from your lists. Hidden articles stay out of All articles and your unread counts.</p>
+ ${scopeCard('globe','All feeds','',rrow('&ldquo;sponsored&rdquo;','Keyword in title or summary'))}
+ ${scopeCard('folder','Deals','Folder',rrow('&ldquo;[QLD]&rdquo;','Keyword in title'))}
+ ${scopeCard('folder','World news','Folder',rrow('Sport','Topic'))}`)+`<div class="toast" role="status"><span>Filter deleted. 14 articles are back.</span><b>Undo</b></div>`],
+/* ---------- Sheet 4: Manage ---------- */
+['10. Manage: a Filters button on each folder, counts in the line',
+ hdr({title:'Manage feeds',acts:['plus']}).replace(/<div class="ctl acts">.*?<\/div><\/div>/,'<div class="ctl acts" style="padding:0 14px;gap:6px;font-size:16px;font-weight:500">'+I('folder','s20')+' New folder</div>')+`<div class="pg">
+ <div class="btn pri" style="border:0">${I('plus','s20')}Add feed</div><div class="btn" style="margin-top:8px">Import from OPML</div>
+ <h2 class="pgh" style="margin-top:20px">Folders</h2>
+ <div class="card">
+  ${[['Deals','2 feeds &middot; 1 filter'],['News / Aus','3 feeds &middot; 1 filter'],['Tech','4 feeds'],['World news','5 feeds &middot; 1 filter']].map(([n,c])=>`<div class="rr" style="padding-left:12px">${I('folder','s20 muted')}<div class="t" style="padding-left:8px"><b>${n}</b><span>${c}</span></div><div class="ib">${I('pencil','s20')}</div><div class="ib">${I('eyeoff','s20')}</div><div class="ib">${I('trash','s20')}</div></div>`).join('')}
+ </div></div>`],
+['11. Manage: a feed\'s options sheet gains Filters',
+ hdr({title:'Manage feeds'})+`<div class="pg"><div class="btn pri" style="border:0">${I('plus','s20')}Add feed</div></div>`+sheet('OzBargain',
+  `<div class="stack" style="margin-top:16px"><div class="btn">Rename</div><div class="btn">Move to folder</div><div class="btn" style="justify-content:space-between;padding:0 16px"><span style="display:flex;gap:8px;align-items:center">${I('eyeoff','s20')}Filters</span><span class="muted" style="font-size:14px;font-weight:400">None</span></div><div class="btn">Change feed address</div><div class="btn">Unsubscribe</div><div class="btn">Cancel</div></div>`)],
+['12. Manage: Filters for a folder (rules, inherited, Add)',
+ hdr({title:'Manage feeds'})+`<div class="pg"></div>`+sheet('Filters for World news',
+  `<p class="p" style="margin:6px 0 12px;font-size:14px">These hide articles from World news. They also leave All articles and your unread counts.</p>
+  <div class="card">${rrow('Sport','Topic')}</div>
+  <h3 style="font-size:14px;font-weight:600;color:var(--muted);margin:16px 0 6px">Also applies here</h3>
+  <div class="card"><div class="rr"><div class="t"><b>&ldquo;sponsored&rdquo;</b><span>Keyword in title or summary &middot; from All feeds</span></div></div></div>
+  <div class="lnk" style="margin-top:4px">Edit these in Settings</div>
+  <div class="stack" style="margin-top:8px"><div class="btn pri" style="border:0">${I('plus','s20')}Add filter</div><div class="btn">Done</div></div>`)],
+/* ---------- Sheet 5: Show hidden ---------- */
+['13. List Filters panel: Show hidden, off, with its count',
+ `<div class="card-page">${hdr({title:'World news',sub:'31 unread',acts:['tick','search','sl']})}<div class="pg">${row('Ceasefire talks resume as aid convoys reach the north','BBC News','1 h')}${row('Port strike enters third week','Reuters','2 h')}</div></div>
+ <div class="panel"><div class="ph"><h2>Filters</h2><div class="ib">${I('x')}</div></div><div style="padding:0 16px">
+ <div class="sw"><div class="l"><b>Unread only</b></div><div class="tg on"></div></div>
+ <div class="sw"><div class="l"><b>Recommended order</b></div><div class="tg"></div></div>
+ <div class="sw"><div class="l"><b>Show hidden</b><span>14 articles</span></div><div class="tg"></div></div>
+ <div class="lnk" style="justify-content:space-between">Manage filters ${I('right','s20 muted')}</div>
+ <div class="btn sm" style="margin-top:12px">${I('refresh','s20')}Refresh</div></div></div>`],
+['14. Show hidden on: the hidden list (World news)',
+ hdr({title:'World news',sub:'Hidden articles',acts:['search','sl*']})+`<div class="pg"><div class="modecard"><h2>${I('eyeoff','s20')}Hidden articles</h2><p>Your filters keep these out of your lists and unread counts. Articles marked Waiting for topics are held until Tidings has tagged them, usually within an hour.</p><div class="btn sm">Back to normal list</div></div>
+ ${row('Lewis Hamilton wins the sprint in Qatar','BBC News','40 m',{why:'Waiting for topics',held:1})}
+ ${row('Premier League: title race tightens after derby','Guardian World','3 h',{why:'Hidden by Sport &middot; World news folder'})}
+ ${row('Wallabies name unchanged side for Paris Test','ABC News','5 h',{read:1,why:'Hidden by Sport &middot; World news folder'})}</div>`],
+['15. Panel with Show hidden on: Unread only is not used here',
+ `<div class="card-page">${hdr({title:'World news',sub:'Hidden articles',acts:['search','sl*']})}<div class="pg"><div class="modecard"><h2>Hidden articles</h2></div></div></div>
+ <div class="panel"><div class="ph"><h2>Filters</h2><div class="ib">${I('x')}</div></div><div style="padding:0 16px">
+ <div class="sw dim"><div class="l"><b>Unread only</b><span>Not used while showing hidden articles</span></div><div class="tg on"></div></div>
+ <div class="sw"><div class="l"><b>Show hidden</b><span>14 articles</span></div><div class="tg on"></div></div>
+ <div class="lnk" style="justify-content:space-between">Manage filters ${I('right','s20 muted')}</div>
+ <div class="btn sm" style="margin-top:12px">${I('refresh','s20')}Refresh</div></div></div>`],
+/* ---------- Sheet 6: search, empty, offline ---------- */
+['16. Search results: a hidden result says so',
+ `<div class="fade"></div><div class="hdr"><div class="ctl disc">${I('back')}</div><div class="ctl" style="flex:1;padding:0 4px 0 16px;gap:8px;font-size:16px"><span style="flex:1">sport</span><span style="width:44px;display:grid;place-items:center">${I('x','s20')}</span></div></div><div class="pg">
+ ${row('<mark>Sport</mark>s ministers agree on new anti-doping rules','Guardian World','1 h',{})}
+ ${row('Premier League: title race tightens after derby','Guardian World','3 h',{why:'Hidden by Sport &middot; World news folder'})}
+ ${row('Wallabies name unchanged side for Paris Test','ABC News','5 h',{read:1,why:'Hidden by Sport &middot; World news folder'})}</div>`],
+['17. Settings, Filters: nothing yet',
+ settingsPage(`<button class="btn pri" style="border:0">${I('plus','s20')}Add filter</button><div class="state"><h2>No filters yet</h2><p>Hide Sport from a news folder, or a [QLD] tag from a deals feed. A filter applies to new articles too.</p></div>`)],
+['18. Settings, Filters: offline, from cache',
+ settingsPage(`<div style="height:36px"></div><button class="btn pri blk" style="border:0">${I('plus','s20')}Add filter</button>
+ <p class="p" style="margin-top:12px">Hide a topic or a word from your lists. Hidden articles stay out of All articles and your unread counts.</p>
+ ${scopeCard('folder','World news','Folder',rrow('Sport','Topic').replace(/class="ib"/g,'class="ib" style="opacity:.45"'))}`)+`<div class="off">${I('warn','s16')}<span>You're offline. Changes can't be saved.</span></div>`]
+];
+document.body.insertAdjacentHTML('beforeend',screens.map(s=>`<div class="cell"><div class="phone">${s[1]}</div><div class="cap">${s[0]}</div></div>`).join(''));
+</script>
+</body></html>

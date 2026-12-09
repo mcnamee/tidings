@@ -404,3 +404,7 @@ Straight quotes are written above for the doc; the UI uses typographic quotes ("
 8. **Sort.** Relevance only. A "Newest first" switch for searches like "Hamilton" is plausible; recommended as a later story, not v1.
 9. **Swipe-back cost.** Recommended: build search as a layer like the article (the installed app's swipe-back, no history). If that is too much for this story, use the plain sub-page fallback (header Back only) and raise the swipe as a follow-up.
 10. **Privacy.** Queries and, for Related, their embedding go through Workers AI. Recommended: no query logging, as noted above, and say nothing new in the UI (same account, same Cloudflare account).
+
+## TID-079 addendum: hidden results
+
+A hidden or held article that matches a search is still returned and its row shows the hidden reason line ("Hidden by Sport · World news folder", or "Waiting for topics") under the meta line. It is not grouped, dimmed or ranked down. Search ignores the list's `?hidden=1`. Spec: `hide-rules.md` C5; mock-up screen 16 in `../reviews/tid-079-design/`.

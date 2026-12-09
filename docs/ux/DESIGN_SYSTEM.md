@@ -20,6 +20,8 @@ Contents
 12. Topic chips and reorderable rows (TID-078)
 13. Search (TID-080)
 14. Article hero (TID-083)
+15. Glass header and controls (TID-084, TID-085)
+16. Hide rules (TID-079)
 
 ---
 
@@ -845,3 +847,32 @@ A custom inline SVG (`shell/MenuIcon.tsx`, no `style` attribute): two horizontal
 - Text in the title pill is on a wash, never on raw content. Keep the second line to one short phrase.
 - Motion: no new motion. The layer and controls move with the page card (TID-075 reveal) and the article layer (slide, swipe) because they are inside the header frame that moves.
 - Real-device check pending (owner's iPhone): the blur and fade in Safari, the status-bar seam in the installed app, scroll smoothness on image-heavy lists, the glass over the article photo and while the menu slides.
+
+---
+
+## 16. Hide rules (TID-079)
+
+Screen detail is in `screens/hide-rules.md`. This section lists only what the system gains. **No new colour tokens**: every pair is an existing one, and the contrast values are in the screen spec, Part F.
+
+### 16.1 Sheet with a fixed foot
+
+`Sheet.tsx` gains an optional `footer`. Use it for a **tall form whose primary action and live feedback must stay visible** (the filter editor). Short sheets keep their stacked buttons and pass no footer.
+
+| Part | Classes |
+|---|---|
+| Panel | the existing sheet panel, as a flex column with `max-h-[85dvh]` and no padding of its own on the bottom |
+| Body | `min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-4`, holding the title and the content |
+| Foot | `flex-none border-t border-line bg-raised px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]`: an optional status line, then the buttons |
+| Foot buttons | Two side by side, `min-h-12`, Cancel left (outlined), the primary right and wider (`flex-[1.5]`). Wraps to stacked at large text if they no longer fit |
+
+### 16.2 Hidden-article reason line
+
+A row variant for any list that can show an article the owner has hidden (the hidden list, search results). A third line in the row's text column, after the meta line: `mt-1.5 flex items-start gap-1.5 text-sm leading-snug text-fg-muted line-clamp-2`, a 16 px `EyeOff` (`aria-hidden`, `mt-0.5 shrink-0`) and the reason, or a `Clock` and "Waiting for topics". It is text and an icon, never colour. Hidden is **not** shown by dimming: dimmed titles already mean read.
+
+### 16.3 Toasts above sheets
+
+The toast layer is `z-[60]`, above `Sheet` (`z-50`), so an Undo toast raised from inside a sheet is visible and reachable. It overlaps the sheet's foot for the toast's 5 seconds.
+
+### 16.4 Reused patterns
+
+The segmented choice (the Settings `Choice`: radios as 44 px cells, chosen cell `border-2 border-accent bg-accent-subtle`) is extracted so Settings and the filter editor share one component. The editor's notices use `BannerSlot` (info, warning, error). The native `select` is `min-h-12 rounded-md border border-line-strong bg-sunken px-3 text-base text-fg` with a decorative `ChevronDown`, the same box as the text field.
