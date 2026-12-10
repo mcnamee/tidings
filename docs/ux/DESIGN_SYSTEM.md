@@ -22,6 +22,7 @@ Contents
 14. Article hero (TID-083)
 15. Glass header and controls (TID-084, TID-085)
 16. Hide rules (TID-079)
+17. Story cards (TID-086)
 
 ---
 
@@ -876,3 +877,41 @@ The toast layer is `z-[60]`, above `Sheet` (`z-50`), so an Undo toast raised fro
 ### 16.4 Reused patterns
 
 The segmented choice (the Settings `Choice`: radios as 44 px cells, chosen cell `border-2 border-accent bg-accent-subtle`) is extracted so Settings and the filter editor share one component. The editor's notices use `BannerSlot` (info, warning, error). The native `select` is `min-h-12 rounded-md border border-line-strong bg-sunken px-3 text-base text-fg` with a decorative `ChevronDown`, the same box as the text field.
+
+---
+
+## 17. Story cards (TID-086)
+
+Screen detail is in `screens/story-cards.md`. This section lists only what the system gains. **No new colour tokens**: section 2.2 and `index.css` are unchanged; every pair is an existing one, with the computed ratios in the screen spec, Part D.
+
+### 17.1 Layout constants (not colour tokens)
+
+| Constant | Value | Notes |
+|---|---|---|
+| Panel width, below lg | `calc(100% - 24px)` of the scroller, max 352 px | 319 px at 375: 16 gutter + 319 + 8 gap + 32 px of the next panel. In px so text zoom cannot remove the peek. |
+| Panel gap | 8 px (`gap-2`) below lg, 12 px (`gap-3`) from lg | |
+| Panel image | `aspect-[5/2]`, flush to the panel's top and sides | Dropped when missing, broken or narrower than 300 px. |
+| Panel box | `rounded-md border border-line`; unread `bg-surface`, read `bg-canvas` (from lg `rounded-lg`) | Elevation level 1 (border, no shadow). |
+| Desktop panel minimum | 15 rem (`auto-cols-[minmax(15rem,1fr)]`) | Three or fewer fill the card; more scroll. |
+| Header | `min-h-11`, `text-sm` | Label `fg-muted`, button `accent`, 44 px target. |
+
+### 17.2 Reference CSS (add to `index.css` after the `scroll-row` rules in section 12.2)
+
+```css
+/* A story card's row of panels: sideways, one panel per rest, the next one peeking. */
+.story-row {
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 16px; /* px: the gutter does not grow with text size */
+}
+.story-row > li {
+  scroll-snap-align: start;
+}
+```
+
+The `.scroll-row` utilities (hidden scrollbar, `overscroll-behavior-x: contain`) apply. Do not use the edge-fade attributes on it: the fade would cover the peek.
+
+### 17.3 Rules
+
+- Read state is shown by icon, weight and fill as well as colour. Never dim a read panel's text below `fg-muted`.
+- The focus ring on a panel is drawn inside it (`outline-offset: -3px`) so the scroller cannot clip it.
+- No motion is added. Snap is not animation.
