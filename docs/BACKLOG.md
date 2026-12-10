@@ -1,6 +1,6 @@
 # Tidings Backlog
 
-Owner: product-manager. Last updated 2026-12-09 (TID-079 hide rules un-deferred by the owner and refined to Ready, ADR 0023; TID-044 folded in). Earlier 2026-12-01 (TID-082 added and built: search scope strip and widening removed; earlier 2026-11-30: TID-080 built; TID-080 and TID-081 search added, ADR 0022; TID-041 folded in). Earlier: 2026-11-17 (TID-053 email sign-in added, ADR 0016; MVP feature stories accepted, ADR 0015; reorganised into releases: MVP, R2, R3, ADR 0014).
+Owner: product-manager. Last updated 2026-12-10 (TID-086 story grouping added, Ready, ADR 0024). Earlier 2026-12-09 (TID-079 hide rules un-deferred by the owner and refined to Ready, ADR 0023; TID-044 folded in). Earlier 2026-12-01 (TID-082 added and built: search scope strip and widening removed; earlier 2026-11-30: TID-080 built; TID-080 and TID-081 search added, ADR 0022; TID-041 folded in). Earlier: 2026-11-17 (TID-053 email sign-in added, ADR 0016; MVP feature stories accepted, ADR 0015; reorganised into releases: MVP, R2, R3, ADR 0014).
 
 - **Releases (ADR 0014):** MVP gets the owner reading their feeds on their phone as soon as possible; R2 and R3 follow over the next couple of weeks. Old "M1" stories are split across MVP, R2 and R3; M2 and M3 are unchanged.
 - Stories are in priority order within each release. Build top to bottom unless dependencies allow parallel work.
@@ -63,6 +63,7 @@ Owner: product-manager. Last updated 2026-12-09 (TID-079 hide rules un-deferred 
 | TID-083 | Article view restyle: full-width hero image under the status bar, card with rounded top over the photo, kicker/date/author structure (owner request 2026-12-03; design in `docs/ux/screens/article-hero.md`) | R4 | Built (2026-12-03, branch `tid-083-article-hero`, SE; real-iPhone check pending) | TID-075, TID-078 |
 | TID-084 | Glass header: iOS "liquid glass" restyle, round glass Menu/Back disc, one glass pill for the actions, progressive blur instead of a bar (owner request 2026-12-05; reference `docs/ux/reviews/header-glass/reference.png`) | R4 | Built (2026-12-05, branch `tid-084-glass-header`, SE; real-iPhone check pending) | TID-075, TID-080, TID-083 |
 | TID-085 | Glass header v2: three floating glass shapes (disc, title pill, action pill) like the Claude iOS app, glassier controls, frostier fade, two-line Menu icon (owner request 2026-12-05, after checking TID-084 on iPhone) | R4 | Built (2026-12-05, branch `tid-085-glass-header-v2`, SE; real-iPhone check pending) | TID-084 |
+| TID-086 | Group related unread articles into stories: one card per event with a sideways row of panels, from the stored embeddings, migration 0016 (`entries.story_id`), `group=stories` on lists (owner request 2026-12-10, ADR 0024) | R4 | Ready (UX first; threshold calibration before merge) | TID-067, TID-078, TID-079 |
 | TID-023 | Persisted client cache and installable PWA shell | R3 | Ready | TID-018, 019 |
 | TID-036 | SSRF guard hardening (TID-010 follow-up) | R3 | Done (deployed 2026-11-28) | TID-010 |
 | TID-037 | Design-token drift and contrast check in CI (TID-006 follow-up) | R3 | Done (2026-11-28) | TID-006 |
@@ -1655,3 +1656,109 @@ The owner asked for search on 2026-11-30, scoped to the list they're in: "I migh
 7. **UI.** The Related section, its "Similar in meaning" hint, its loading, unavailable and failed states, "No exact matches" with Related shown, and Previous and Next walking Matches then Related, as `docs/ux/screens/search.md`, at 375 px and 1280 px in both themes. E2E covers Related with a fake AI binding.
 
 **Out of scope:** Related beyond the newest 1,000 embedded entries in scope, embedding entries that have no vector for search's sake, mixing Related into the Matches ranking, and showing similarity scores.
+
+## Story grouping (owner request 2026-12-10, ADR 0024)
+
+The owner follows several news feeds that publish articles on the same event and wants them grouped in unread lists, as one card with a sideways row of panels, one per source. They agreed the approach on 2026-12-10: reuse the TID-067 embeddings (no new AI calls), group in or right after the embed step, a calibrated threshold constant, and opening one article marks only that one read. Spec: §1.4, §2, §3.11 (FR-SG-1 to FR-SG-6), §6.1, §6.5, §7.7, §8.2, §8.5, §8.6, §9, §10.8, §11.3, NFR-7, R15, Q25 and Q26.
+
+### TID-086: Group related unread articles into stories
+
+- **Agents:** UX (design first: `docs/ux/screens/story-cards.md`), SE, QA (including the calibration labelling), UX (review), PM (calibration sign-off and acceptance)
+- **Depends on:** TID-067 (embed step, `entry_embeddings`, `Recommender`, Recommended ranking), TID-078 (topic chips), TID-079 (hidden flag, unread indexes), TID-061 (cross-feed duplicates), TID-026 (mark-read-on-scroll), TID-048 (row read actions)
+- **Release:** R4
+- **Status:** Ready. UX designs the card first. The thresholds are set by the calibration run (AC5) before merge. Q25 (counts) and Q26 (scroll past) proceed on their defaults.
+
+**Owner's words (2026-12-10):** they subscribe to several news feeds that publish articles on the same event. In unread lists only, articles about the same event should be grouped and, on mobile, shown as one card with a horizontally scrolling row (one panel per source). Read articles are not grouped.
+
+**User story:** As the owner, I want articles from different feeds about the same event shown as one card in my unread lists, so that I see each event once, can pick the source I want, and can clear the whole event in one tap.
+
+**Terms.**
+
+- A *story* is a set of articles that the group step has labelled with the same `entries.story_id` (ADR 0024 §2). The label is global; what a user sees is decided per user at list time.
+- A *card* is one list item showing a story: its *lead* (the story's first article in the list's order) and up to 9 *panels* more.
+- A member *qualifies* for a list when the ungrouped list would show it: the caller's own article, in the same view and topic, `hidden = 0`, fetched at or before the list's `asOf`, and unread at `asOf` (spec §8.6).
+
+**Acceptance criteria**
+
+1. **Migration.** Given a populated 0015 database, when `0016_story_grouping.sql` applies, then `entries` gains a nullable `story_id INTEGER` and the partial index `entries_story` exists (`WHERE story_id IS NOT NULL`). No existing value changes, no row is queued, and the migration's `rows_written` is 0 (measured). Every existing list, count, Recommended, mark-all-read, search and retention query still runs (the TID-079 AC1 path test, re-run).
+2. **When the group step runs.** Tests use fake embedders and a fake clock.
+   - Given an embed run that stores embeddings for 19 entries, then the dispatcher calls `Recommender.groupEntries` 3 times (8, 8 and 3 IDs) in ascending ID order, each awaited before the next, in the same tick.
+   - Given an embed run that stores nothing (idle, daily cap, AI error), then `groupEntries` is not called.
+   - Without the `AI` binding it is never called.
+   - The group step makes no AI call: the embed counters `ai:tokens` and `ai:entries` and the tag counter are unchanged by it.
+   - Given `groupEntries` throws or D1 fails, then the error is logged as counts only, its entries keep `story_id` NULL, and the dispatcher, the refresh and the next embed run carry on.
+3. **The matching rule.** Unit tests on the pure function with hand-made vectors, and one integration test through D1:
+   - two entries from different feeds above both thresholds join one story whose `story_id` is the earlier one's id, and both rows are written;
+   - a third entry joins that story when it passes both thresholds against it; an entry whose best match passes `STORY_MIN_COSINE` but whose mean over the story's members is under `STORY_MEAN_MIN_COSINE` stays alone (the chaining case: A close to B, B close to C, C far from A);
+   - an entry whose only close match is from its own feed stays alone;
+   - candidates fetched more than 48 hours ago, and those beyond the newest 500, are not compared;
+   - a story with 10 members in the window takes no 11th;
+   - an entry close to two stories joins only the best match's, and neither story changes;
+   - two entries of one chunk that match each other end up in one story;
+   - a `story_id` once set is never changed by a later run, and running the same chunk twice changes nothing the second time.
+4. **Writes, measured.** A test reads `meta.rows_written`: 2 rows per entry labelled (a joined entry or a new root), 0 for an entry left alone, one write statement per call. The refresh still makes at most 17 statements and its rows written are unchanged; the embed step's rows written are unchanged.
+5. **Threshold calibration on real data (before merge).** *(Manual, recorded; the method is ADR 0024 §7.)* The tester:
+   - exports the last 7 days of embedded entries from production with a read-only query (vectors stay out of the repository);
+   - labels a stratified sample of about 300 cross-feed pairs within 48 hours with cosine ≥ 0.70 (bands of 0.02, about 20 a band) as *same event*, *same topic, different event* or *unrelated*, using a written rubric with examples;
+   - replays the shipped pure grouping function over the 7 days in fetch order and labels every multi-member story it makes.
+
+   Then `STORY_MIN_COSINE` and `STORY_MEAN_MIN_COSINE` in `packages/shared/src/stories.ts` are set to the lowest values that give **pair precision ≥ 95%** (weighted by band population) and **story precision ≥ 90%**. Recall and the share of entries grouped are recorded, not gated. Everything (rubric, labelled pairs, replay stories, per-band table, chosen constants, export cost) goes in `docs/testing/story-grouping-<date>/README.md`. The PM reviews the pairs in the bands either side of the chosen threshold and signs off. **Stop rule:** if no values meet both targets, or the ones that do group fewer than a quarter of the labelled same-event pairs, the story stops and goes back to the PM and owner.
+6. **List API.** `GET /api/entries` accepts `group=stories` (any other value is `400`). Given an unread list of All (with and without `topic`) or a folder, with `sort=newest` and `sort=recommended`, then `grouped` is `true`. Given a feed view, `state=all`, or `hidden=only`, then `grouped` is `false` and the items equal the ungrouped response. Without the parameter the response equals today's plus `grouped: false` and `story: null` on every item. No response field holds a story ID or another user's entry ID (a test scans the JSON).
+7. **Cards.** Given stories seeded in D1 for one user:
+   - a story with 3 qualifying members in All is one item: the newest member as lead, `story.members` the other two, newest first; with Recommended, the lead is the best-scored member;
+   - in a folder, members from feeds outside the folder are not panels; with a topic chip, members without that topic are not panels;
+   - a story with one qualifying member is a plain row with `story: null`;
+   - a story with 12 qualifying members (seeded past the cap) gives a card of 10 and 2 plain rows;
+   - a page of `limit=50` returns at most 50 items, each card counting once.
+8. **Hide rules and held articles.** Given a story of 3 in which one member is hidden by a rule (`hidden = 1`) and one is held (`hidden = 2`), then the list shows a plain row for the visible one. When the rule is deleted and the held one released, the next load shows one card of 3. No hidden or held article is ever a panel (tested in All, folder and topic lists, both sorts).
+9. **Cross-feed duplicates.** Given a story whose root is a duplicate copy that was not linked for the user (ADR 0017), then the user's other members still form a card and the unlinked copy is never a panel.
+10. **Paging never repeats or skips.** Given 30 stories and 100 plain articles spread over 4 pages of `limit=25`, then paging to the end returns every qualifying article exactly once (as a lead, a panel or a plain row), in All, a folder and a topic list, newest first and Recommended (across the phase 1 to phase 2 boundary). The same holds when, between pages:
+    - a lead already served is marked read;
+    - a panel already served is marked read;
+    - a new member of a story not yet reached arrives (it is not shown and does not hide that story);
+    - a new member of a story already served arrives.
+
+    A page that stops at the scan limit returns a non-null cursor, and the client keeps paging (as topic pages). A grouped request with an ungrouped cursor, and the reverse, is `400`.
+11. **Counts, search and mark all as read.** `GET /api/counts` and `GET /api/counts/topics` return the same numbers and read the same rows with and without stories (articles, Q25). `POST /api/entries/mark-all-read` marks every unread visible article in the view up to `before`, panels included, and Undo restores them. `POST /api/search` and `POST /api/search/related` return the same results as before, with `story: null`.
+12. **Reading.** In the SPA:
+    - tapping a panel opens that article and marks only it read (`STORY_OPEN_MARKS = 'one'`); one `open` engagement signal is sent for it; going back shows the card with that panel read and the scroll position kept;
+    - "Mark story read" marks the lead and every panel read through `POST /api/entries/read-state` in one call, optimistically within 100 ms, with Undo for 5 seconds, and rolls back with a toast on failure;
+    - with mark-read-on-scroll on, a card that scrolls past marks all its articles read (`STORY_SCROLL_MARKS = 'story'`, Q26);
+    - Previous and Next in the article view walk the lead, then the panels in order, then the next item;
+    - unit tests show that flipping each constant changes only that behaviour (`'story'` on open marks the whole card; `'lead'` on scroll marks only the lead), and that `GROUP_STORIES = false` sends no `group` parameter;
+    - the list query key includes `group` (§11.3), and "Mark story read" updates every cached list holding those articles and the counts.
+13. **Card layout and themes.** At 375 px, in light and dark and at 200% text:
+    - a card shows the lead panel and at least 24 px of the next panel; the row scrolls sideways with touch, and the swipe doesn't open the drawer, go Back or scroll the list;
+    - each panel shows the source, title (at most 3 lines), relative time, thumbnail when there is one, and read state (not by colour alone);
+    - "Mark story read" and each panel are 44 px tap targets; the card is a labelled group ("Story, 3 articles" or UX copy), panels are reachable in order by keyboard and screen reader, and reduced motion is respected;
+    - the card works with each list layout (TID-060) and at 1280 px as UX specifies, alongside the glass header, pull to refresh and the reveal drawers.
+
+    CSS classes and CSSOM only. UX reviews in `docs/ux/reviews/tid-086/`.
+14. **Isolation.** Given users A and B subscribed to overlapping feeds, and a story with members in a feed only B follows, then A's card holds only A's articles (or is a plain row), and B's hide rule or read state never changes A's card. The group step writes nothing to `user_entries`. `group` is a fixed value, not an ID; the list route's existing isolation cases are re-run with `group=stories` (ADR 0012).
+15. **Security.** No user input reaches the group step. The `group` parameter is validated against its one value. Titles in panels render as text, like rows today.
+16. **Cost check (measured; recorded in spec §9 and an ADR 0024 amendment).** Tests read D1 `meta`:
+    1. a group call over 500 candidates and 8 entries: rows read (estimate about 1,010) and written (AC4);
+    2. a grouped page of 50 in All, a folder and a topic list, newest first, against NFR-7's grouped bound, and the same with Recommended (estimate +720 over the ungrouped page);
+    3. counts, ungrouped lists, search and mark all as read: the same rows as without the feature;
+    4. the migration: 0 rows written.
+
+    From these, the day's figures for scenario A are restated in §9.4 and §9.5. If reads in A come out above 6% of the daily quota, or writes above 1.5%, it goes back to the PM before merge with the levers in ADR 0024.
+17. **CPU.** The pure work of a full group call (decode 508 vectors, 8 × 500 cosines, choose stories) is measured in workerd over at least 40 runs: **p95 ≤ 5 ms**, recorded in spec §9.7. If it is over, `GROUP_CHUNK` is lowered until it passes, and the extra invocations and reads are recorded. Placing a grouped page in the Worker adds under 1 ms (measured). Each call logs one counts-only `story_group` line with no titles.
+18. **Tests and docs.**
+    - Unit tests: the matching rule (AC3), the placement and skip rule (lead, panel, plain row, the 10 cap, the `asOf` test), cursor encoding, the three constants.
+    - Integration tests for each AC.
+    - E2E, mobile-light: a card in All, swipe its panels, open one and go back, Mark story read and Undo.
+    - E2E, desktop-dark: a card in a folder with Recommended on.
+    - Spec §3.11, §6, §7.7, §8, §9, §11.3 and NFR-7 match the build. Deviations go in an amendment to ADR 0024.
+
+**Out of scope:**
+
+- an LLM step that confirms or splits groups (possible follow-up if AC5's targets can't be met or the owner reports bad groups; new ADR);
+- grouping read articles, "All articles" lists (Unread only off), feed views, Show hidden or search results;
+- grouping articles stored before the migration (no backfill), and regrouping when thresholds change;
+- merging or splitting stories, moving an article between stories, or editing a story by hand;
+- a generated story title or summary, and any per-story text;
+- counting stories instead of articles (Q25), and per-story counts in the drawer;
+- a user setting to turn grouping off or tune the threshold (the constants are the switch);
+- matching across languages beyond what the model does, and same-feed follow-ups grouped on their own;
+- "Also in" labels on plain rows.
