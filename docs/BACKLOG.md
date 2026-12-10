@@ -1,6 +1,6 @@
 # Tidings Backlog
 
-Owner: product-manager. Last updated 2026-12-10 (TID-086 story grouping added, Ready, ADR 0024). Earlier 2026-12-09 (TID-079 hide rules un-deferred by the owner and refined to Ready, ADR 0023; TID-044 folded in). Earlier 2026-12-01 (TID-082 added and built: search scope strip and widening removed; earlier 2026-11-30: TID-080 built; TID-080 and TID-081 search added, ADR 0022; TID-041 folded in). Earlier: 2026-11-17 (TID-053 email sign-in added, ADR 0016; MVP feature stories accepted, ADR 0015; reorganised into releases: MVP, R2, R3, ADR 0014).
+Owner: product-manager. Last updated 2026-12-10 (TID-087 15-minute refresh and prompt tagging added, Ready, ADR 0025; earlier the same day TID-086 story grouping added, ADR 0024). Earlier 2026-12-09 (TID-079 hide rules un-deferred by the owner and refined to Ready, ADR 0023; TID-044 folded in). Earlier 2026-12-01 (TID-082 added and built: search scope strip and widening removed; earlier 2026-11-30: TID-080 built; TID-080 and TID-081 search added, ADR 0022; TID-041 folded in). Earlier: 2026-11-17 (TID-053 email sign-in added, ADR 0016; MVP feature stories accepted, ADR 0015; reorganised into releases: MVP, R2, R3, ADR 0014).
 
 - **Releases (ADR 0014):** MVP gets the owner reading their feeds on their phone as soon as possible; R2 and R3 follow over the next couple of weeks. Old "M1" stories are split across MVP, R2 and R3; M2 and M3 are unchanged.
 - Stories are in priority order within each release. Build top to bottom unless dependencies allow parallel work.
@@ -64,6 +64,7 @@ Owner: product-manager. Last updated 2026-12-10 (TID-086 story grouping added, R
 | TID-084 | Glass header: iOS "liquid glass" restyle, round glass Menu/Back disc, one glass pill for the actions, progressive blur instead of a bar (owner request 2026-12-05; reference `docs/ux/reviews/header-glass/reference.png`) | R4 | Built (2026-12-05, branch `tid-084-glass-header`, SE; real-iPhone check pending) | TID-075, TID-080, TID-083 |
 | TID-085 | Glass header v2: three floating glass shapes (disc, title pill, action pill) like the Claude iOS app, glassier controls, frostier fade, two-line Menu icon (owner request 2026-12-05, after checking TID-084 on iPhone) | R4 | Built (2026-12-05, branch `tid-085-glass-header-v2`, SE; real-iPhone check pending) | TID-084 |
 | TID-086 | Group related unread articles into stories: one card per event with a sideways row of panels, from the stored embeddings, migration 0016 (`entries.story_id`), `group=stories` on lists (owner request 2026-12-10, ADR 0024) | R4 | Deployed 2026-12-10 (thresholds calibrated: 0.82 / 0.80) | TID-067, TID-078, TID-079 |
+| TID-087 | Check feeds every 15 minutes (migration 0017) and tag new articles within about 10 minutes of arriving instead of hourly; held-article wait copy "within 15 minutes" (owner request 2026-12-10, ADR 0025) | R4 | Ready | TID-012, TID-016, TID-077, TID-079, TID-086 |
 | TID-023 | Persisted client cache and installable PWA shell | R3 | Ready | TID-018, 019 |
 | TID-036 | SSRF guard hardening (TID-010 follow-up) | R3 | Done (deployed 2026-11-28) | TID-010 |
 | TID-037 | Design-token drift and contrast check in CI (TID-006 follow-up) | R3 | Done (2026-11-28) | TID-006 |
@@ -1087,7 +1088,7 @@ Known risks: (a) a Worker fetching another workers.dev Worker on the same accoun
 
 ### TID-029: Adaptive refresh intervals
 - **User story:** As the owner, I want quiet feeds checked less often, so that the app stays well within free limits as I add feeds.
-- **AC:** (1) Given 10 consecutive fetches with no new items, then the interval doubles up to 4 h; any new item resets it to 30 min. (2) Given `<ttl>` or `sy:updatePeriod`, then the interval respects them within [20 min, 4 h]. (3) The measured lease writes drop and §9 is updated.
+- **AC:** (1) Given 10 consecutive fetches with no new items, then the interval doubles up to 4 h; any new item resets it to 15 min (TID-087, ADR 0025). (2) Given `<ttl>` or `sy:updatePeriod`, then the interval respects them within [15 min, 4 h]. (3) The measured lease writes drop and §9 is updated.
 
 ### TID-030: Feed favicons
 - **AC:** Given a subscription with a site URL, then the drawer and list show its favicon loaded by the browser from the site (no Worker proxy), with a lettered fallback; CSP unchanged (`img-src https:`).
@@ -1762,3 +1763,60 @@ The owner follows several news feeds that publish articles on the same event and
 - a user setting to turn grouping off or tune the threshold (the constants are the switch);
 - matching across languages beyond what the model does, and same-feed follow-ups grouped on their own;
 - "Also in" labels on plain rows.
+
+### TID-087: Check feeds every 15 minutes, and tag new articles within about 10 minutes
+
+- **Agents:** SE, QA, UX (copy in `docs/ux/screens/hide-rules.md` and `docs/ux/FLOWS.md`, then review), PM (cost check and acceptance)
+- **Depends on:** TID-012 (dispatcher, lease), TID-016 (import first-fetch cap), TID-077 (tag step), TID-079 (held articles, release), TID-086 (group step runs before the tag gate)
+- **Release:** R4
+- **Status:** Ready. It fits the free tier: for the owner's 20 feeds every quota stays at about 15% or less, and tagging uses about 44% of its own cap (ADR 0025). Q27 (tag wait) has a default of 10 minutes, so it doesn't block the build.
+
+**Owner's words (2026-12-10):** "Can we check feeds every 15 mins too, then 2 mins after feed check, run AI tagging."
+
+**User story:** As the owner, I want my feeds checked every 15 minutes and new articles tagged a few minutes after they arrive, so that news reaches me sooner and articles in my topic-filtered folders aren't held back for up to an hour.
+
+**Notes.** Feeds are leased one at a time by `next_fetch_at`, so there is no single "feed check" to wait 2 minutes after. Tagging is therefore triggered by the age of the oldest untagged article: at least 2 minutes old, and either 20 articles waiting or the oldest has waited 10 minutes (ADR 0025 §2). Tagging literally 2 minutes after every fetch would cost about 7,900 neurons a day, which is 99% of the tag cap (Q27). Unless an AC says otherwise, tests use the fake clock, a fake tagger that reports `usage`, and the workerd D1 meter (`meta.rows_read`, `meta.rows_written`).
+
+**Acceptance criteria**
+
+1. **Migration.** Given a database with feeds at `fetch_interval_s` 1800 and one at another value (for example 3600), when `0017_fetch_interval_15m.sql` applies, then every 1800 becomes 900, the other value is unchanged, `next_fetch_at` is unchanged for every feed, and the migration's `rows_written` equals the number of rows changed (measured: no index row).
+2. **New feeds.** Given a subscribe, an OPML import and a change of feed URL (`POST /api/subscriptions/:id/url`) that each create a `feeds` row, then the row has `fetch_interval_s = 900`. A test fails if any `INSERT INTO feeds` relies on the column default.
+3. **Every 15 minutes.** Given 20 `ok` feeds with staggered `next_fetch_at` and a fake clock run through 61 dispatcher ticks, then each feed is leased exactly 4 or 5 times, and every lease sets `next_fetch_at = now + 900`. Given a feed leased at `t`, it is not leased again before `t + 900`.
+4. **Capacity and lag.** Given 300 due feeds, then all of them are leased within 15 ticks at 20 a tick. Given 320 feeds, none is skipped: every feed is leased within 16 ticks, in `next_fetch_at` order. The `refresh_dispatch` log line carries `lagS`, which is `now` minus the oldest `next_fetch_at` leased in that tick (0 when nothing is leased).
+5. **Backoff is not faster.** Given a feed with `fetch_interval_s = 900`, when it fails for the 1st, 2nd and 5th time, then `next_fetch_at − now` is 3,600, 7,200 and 57,600 s, each within ±10% jitter, exactly as for a 1,800 s feed. Given a `Retry-After: 60` on a 429, then the wait is 1,800 s. Given 20 failures, the feed is `dead` and retried every 86,400 s. Given a `410`, it is `gone`. These are unit tests on `planFailure`, plus one integration test.
+6. **Fresh-feed window.** Given a feed that already exists and was last fetched successfully 14 minutes ago, when another user subscribes, then no fetch happens and the newest 10 entries are linked. At 16 minutes, the first fetch runs (FR-SU-2).
+7. **Import cap.** Given an OPML file with 260 new feeds, then 200 first fetches are scheduled for today (20 a minute) and 60 for the next UTC day (`IMPORT_FIRST_FETCH_DAILY_CAP` = 200). The existing TID-016 tests are updated, not deleted.
+8. **Tag gate: when a prompt run is due.** All with the `AI` binding present, after the embed, group and image steps in the same tick:
+   - one untagged linked article fetched 9 min 59 s ago: no run. At 10 min 0 s: one run, which tags it.
+   - 20 untagged linked articles, the oldest fetched 1 min 59 s ago: no run. At 2 min 0 s: one run with one model call of 20.
+   - 19 articles, the oldest 3 minutes old: no run until the oldest reaches 10 minutes.
+   - nothing untagged above the marker: no run, and the tick reads at most 6 rows for the gate (measured).
+   - an untagged entry that is unlinked, purged, or has no title or summary does not count towards `n` or `oldest`.
+   - no `AI` binding: the gate does not read D1 and no run happens.
+   - minute 41: the hourly sweep runs as today (5,000-ID range and upgrade pass), whatever the gate says. `ai:tagmore` = 1: a backlog run every minute, as today.
+9. **Prompt run scope and marker.** Given a prompt run, then:
+   - it writes `ai:tagseen` = `MAX(entries.id)` before its first model call;
+   - it reads only entries above the previous marker (at most `TAG_GATE_IDS` = 200, newest first);
+   - it never runs the upgrade pass;
+   - its rows read are at most 12 + 4 per entry in range (measured; never the 5,000-ID range).
+   
+   Given two overlapping ticks, both due, then only one model call is made for the same articles. Given an article the run could not tag (no valid line and no embedding), then the gate does not fire again for it, and the next minute-41 sweep retries it. The sweep also moves the marker.
+10. **Neurons, simulated day.** A test replays a day of arrivals: the per-minute counts of new linked entries for 2026-12-09, counts only, about 477 entries, kept as a fixture. Its fake tagger charges `usage` of 830 + 48n input and 8n output tokens per call. The run makes **at most 110 model calls** and the `ai:tag` counter ends at **4,000 or less**. The same replay with arrivals scaled to 800 entries ends at **5,500 or less**. With the cap set to 1,000, no call starts once `spent + upperBound` would pass it, and the rest are tagged by the fallback (the existing cap behaviour, unchanged).
+11. **Writes and reads per tag run, measured.** A prompt run of `k` articles writes `k` rows for the tags, plus the existing hide re-evaluation rows, plus at most 4 rows for `ai:tag` and `ai:tagseen` (2 each when first written that day, table and key). An idle gate minute writes 0. The refresh's statements (17 or fewer) and rows written are unchanged, and so are the embed step's and the group step's.
+12. **Logging.** The `embed_tag` line gains `trigger` (`prompt`, `sweep` or `backlog`) and `oldestWaitS` (now minus the oldest tagged entry's `fetched_at`, or null). It stays counts only: no titles, no model text.
+13. **Held articles.** Given a topic rule on a folder and a new article in it, when a prompt run tags it 10 minutes later, then its `user_entries.hidden` goes from 2 to 0 or 1 in the same batch (the existing tag path). Given the AI binding fails for every call and the article has no embedding, then the :17 maintenance run releases it once it was fetched more than **30 minutes** ago (`HIDE_HOLD_RELEASE_S` = 1,800), and not before.
+14. **Copy.** The wait copy changes in `apps/web/src/filters/` and in `docs/ux/screens/hide-rules.md` and `docs/ux/FLOWS.md`. "usually within an hour" becomes "usually within 15 minutes", "show up to an hour late" becomes "show up to 15 minutes late", "Delays all new articles by up to an hour." becomes "Delays all new articles by up to 15 minutes.", and "Everything you follow will arrive up to an hour late." becomes "Everything you follow will arrive up to 15 minutes late." A component test finds the new strings, and a repo grep test finds no "an hour" in those files. UX checks the editor and the Filters page at 375 px in both themes.
+15. **Grouping and embedding unaffected.** Within one tick, the order is still dispatcher, then embed, then group (chunks of 8), then image, then the tag gate. The TID-086 and TID-067 suites pass unchanged.
+16. **Measured in production** *(manual, recorded in `docs/testing/` by QA with the PM).* Compare two full UTC days after deploy with the 7 days before (Cloudflare analytics plus the `ai:tag` row read just before 00:00 UTC):
+    - Worker requests are at most 6,000 a day.
+    - D1 rows written rise by at most 2,500 a day, and rows read by at most 150,000 a day.
+    - `ai:tag` is at most 4,500 on a day with at most 550 linked articles.
+    - `exceededCpu` stays at 0.
+    - In 95% of `trigger: "prompt"` runs, `oldestWaitS` is at most 720, and the largest is at most 900.
+    - `hideReleased` is 0.
+    - Every feed's `last_attempt_at` advances every 15 to 16 minutes (one D1 read-only check).
+    
+    If any line fails, the PM reopens ADR 0025.
+17. **Spec.** FR-RF-1, FR-SU-2, FR-HR-4, §7.1, §7.4, §7.5, §7.9, §7.10 path 4 and §9 match the build (already updated on this branch; SE adjusts the spec if the build differs, and says so).
+
+**Out of scope:** honouring `<ttl>` or `sy:updatePeriod`, and adaptive or per-feed intervals (TID-029, whose range becomes [15 min, 4 h]); a per-feed interval setting; faster tagging for held articles only (Q27(d)); running the hourly sweep less often (a lever in ADR 0025); changing the tag model, prompt, batch size or cap; a second dispatcher cron or a larger refresh batch.

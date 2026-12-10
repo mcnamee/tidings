@@ -267,3 +267,7 @@ Closes the risk below. Both bounds are in `apps/worker/src/hide/routes.ts` and t
 ### Open risk
 
 (Closed by Amendment 1b.) There was no read cap on repeated no-op rule saves (each costs about 43,000 reads at the 10-rule, 2,000-row bound). The preview is limited to 6 per session with an 800 ms debounce, but a script could repeat saves. Revisit if hide reads exceed 3% of the daily budget.
+
+## Amended by ADR 0025 (2026-12-10, TID-087)
+
+Held articles now normally wait about 12 minutes, not up to an hour. `HIDE_HOLD_RELEASE_S` drops from 90 to 30 minutes, so nothing is held for more than about 1.5 hours. The UI copy now says "usually within 15 minutes". See ADR 0025 §3.

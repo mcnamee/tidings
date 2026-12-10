@@ -68,3 +68,7 @@ The intermittent `409` in TID-007 setup tests when several vitest processes run 
 - TID-012 is Done. TID-039 (Blocked, user approval) and TID-046 (Ready) are new. TID-013 gains AC12, TID-015 gains AC6, and TID-016's AC3 and AC8 change and it gains AC9.
 - Spec FR-RF-3, §6.1 (planned columns), §6.3, §7.1, §7.4, §8.2, §8.7, §9.5 and §9.8 are updated.
 - Risk R3 (write quota) keeps its rating. Its two known spikes, import day and a churning feed, now have bounds.
+
+## Amended by ADR 0025 (2026-12-10, TID-087)
+
+Import first fetches per UTC day drop from 250 to **200** (`IMPORT_FIRST_FETCH_DAILY_CAP`), because the 15-minute interval raises the steady write load. The backoff schedule and the dead-feed rule are unchanged: backoff is based on `max(fetch_interval_s, 1800)`. See ADR 0025 §1.

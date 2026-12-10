@@ -264,3 +264,7 @@ Changes:
 - The embed cap (ADR 0018) **3,000 → 1,500** neurons, still about 25 times its use and above an OPML import's about 460. Embed + tag caps = 9,500, under the free 10,000, so an embed call never fails for lack of allowance (three failures park an entry for good).
 - `TAG_LOOKBACK_IDS` **1,000 → 5,000** (about 11 days at 450 a day), so the work list and the upgrade pass reach every article the owner currently keeps: on 2026-11-26, 2,413 untagged and 407 fallback-tagged of 3,774. Catch-up is about 11,000 neurons, so about a day and a half at the new cap.
 - Reads: a run reads about 1 row per tagged entry in the range and 3 per untagged, so a quiet hourly run is about 5,000 reads, and the upgrade pass, when it runs, another 5,000: up to about 240,000 a day (4.8% of 5 million), against 24,000 to 72,000 before. Writes are unchanged (1 per tagged article).
+
+## Amended by ADR 0025 (2026-12-10, TID-087)
+
+The tag step no longer runs only hourly. A per-minute gate starts a prompt run when the oldest untagged article is at least 2 minutes old and either 20 are waiting or it has waited 10 minutes. The minute-41 sweep stays. The cap, the model, the batch size and the fallback are unchanged. Expected cost is about 3,450 neurons a day. See ADR 0025 §2.

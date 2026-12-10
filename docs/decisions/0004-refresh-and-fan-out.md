@@ -161,3 +161,7 @@ All spike Workers are deleted: `tidings-spike-fanout-callee` during the spike, `
 - Spec §4.2, §4.6, §7.1, §7.2, §9.1, §9.3, §10.7 and risk R2 updated.
 - TID-012 AC10 records `cpu_limit` by message match. TID-008 adds the rate-limit binding.
 - ADR 0001's two-Worker contingency is no longer needed.
+
+## Amended by ADR 0025 (2026-12-10, TID-087)
+
+The refresh interval is now 900 s for every feed, so one dispatcher at a batch of 20 serves at most **300 active feeds** (it served 600 at 1,800 s). Above that, feeds are fetched late rather than dropped, and the dispatcher logs `lagS`. Raising the limit still needs an ADR. See ADR 0025 §1.
