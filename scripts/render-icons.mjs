@@ -11,17 +11,37 @@ const pub = resolve(root, 'apps/web/public');
 const logo = readFileSync(resolve(pub, 'logo.svg'), 'utf8');
 const markInner = logo.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>[\s\S]*$/, '');
 
-// Home-screen icon: the accent mark (--c-accent) on white (owner request 2026-12-11).
+// Home-screen icon: the mark painted on white in the caught-up illustrations' texture (owner request
+// 2026-12-11): the same paint filter as apps/web/art/caught-up/lib.mjs (warped edge, wash, darker rim,
+// grain), with its light palette. Drawn in a 512-unit box so the texture scales with the icon.
+import { PALETTES } from '../apps/web/art/caught-up/lib.mjs';
 const BG = '#ffffff';
-const FG = '#2750c4';
+const P = PALETTES.light;
+const U = 512;
+const paintFilter = `<filter id="paint" filterUnits="userSpaceOnUse" x="0" y="0" width="${U}" height="${U}" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="3" seed="7" result="warp"/>
+<feDisplacementMap in="SourceGraphic" in2="warp" scale="10" xChannelSelector="R" yChannelSelector="G" result="shape"/>
+<feTurbulence type="fractalNoise" baseFrequency="0.011 0.016" numOctaves="3" seed="10" result="wash"/>
+<feColorMatrix in="wash" type="matrix" values="0 0 0 0 ${P.washR} 0 0 0 0 ${P.washG} 0 0 0 0 ${P.washB} 0 0 0 2 -0.78" result="washTint"/>
+<feComposite in="washTint" in2="shape" operator="in" result="washIn"/>
+<feMorphology in="shape" operator="erode" radius="7" result="core"/>
+<feGaussianBlur in="core" stdDeviation="5" result="coreSoft"/>
+<feComposite in="shape" in2="coreSoft" operator="out" result="rim"/>
+<feColorMatrix in="rim" type="matrix" values="0 0 0 0 ${P.rimR} 0 0 0 0 ${P.rimG} 0 0 0 0 ${P.rimB} 0 0 0 0.75 0" result="rimTint"/>
+<feMerge result="painted"><feMergeNode in="shape"/><feMergeNode in="washIn"/><feMergeNode in="rimTint"/></feMerge>
+<feTurbulence type="fractalNoise" baseFrequency="0.4" numOctaves="1" seed="16" result="grain"/>
+<feColorMatrix in="grain" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 10 -2.9" result="grainA"/>
+<feComposite in="painted" in2="grainA" operator="in"/>
+</filter>`;
 
 /** An icon SVG. `scale` is the mark's box as a share of the canvas; `radius` is the corner share. */
 function iconSvg(size, { scale, radius }) {
-  const k = (size * scale) / 56; // the mark's own viewBox is 56 units
-  const s = size / 2;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-<rect width="${size}" height="${size}" rx="${size * radius}" fill="${BG}"/>
-<g fill="${FG}" stroke="${FG}" transform="translate(${s} ${s}) scale(${k}) translate(-32 -32)">${markInner}</g></svg>`;
+  const k = (U * scale) / 56; // the mark's own viewBox is 56 units
+  const s = U / 2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${U} ${U}">
+<defs>${paintFilter}</defs>
+<rect width="${U}" height="${U}" rx="${U * radius}" fill="${BG}"/>
+<g filter="url(#paint)" fill="${P.paint}" stroke="${P.paint}"><g transform="translate(${s} ${s}) scale(${k}) translate(-32 -32)">${markInner}</g></g></svg>`;
 }
 
 export const ICONS = [
