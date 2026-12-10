@@ -115,3 +115,44 @@ export function decodeProfile(text: string | null | undefined): Float32Array | n
   if (!bytes || bytes.length !== DIMS * 4) return null;
   return new Float32Array(bytes.buffer, 0, DIMS);
 }
+
+/** An entry embedding as the integers it is stored as, with the length of that integer vector. */
+export interface QuantisedVector {
+  q: Int8Array;
+  /** Euclidean length of `q`. The stored scale is left out: it cancels in a cosine. */
+  norm: number;
+}
+
+/**
+ * The stored int8 values and their norm (TID-086), for comparing two entries without a float copy:
+ * `dot(qa, qb) / (|qa| * |qb|)` is the cosine of the quantised vectors, because the per-vector scale is a
+ * positive factor that cancels. Null for text that is not a valid embedding, or an all-zero one.
+ */
+export function decodeQuantised(text: string | null | undefined): QuantisedVector | null {
+  if (!text || text.length !== 520) return null;
+  let bin: string;
+  try {
+    bin = atob(text);
+  } catch {
+    return null;
+  }
+  if (bin.length !== EMBEDDING_BYTES) return null;
+  const q = new Int8Array(DIMS);
+  let sum = 0;
+  for (let i = 0; i < DIMS; i++) {
+    // (c << 24) >> 24 turns an unsigned byte into its signed int8 value.
+    const v = (bin.charCodeAt(i + 4) << 24) >> 24;
+    q[i] = v;
+    sum += v * v;
+  }
+  return sum === 0 ? null : { q, norm: Math.sqrt(sum) };
+}
+
+/** Cosine of two quantised vectors (see {@link decodeQuantised}). */
+export function cosineQuantised(a: QuantisedVector, b: QuantisedVector): number {
+  const x = a.q;
+  const y = b.q;
+  let dot = 0;
+  for (let i = 0; i < DIMS; i++) dot += (x[i] as number) * (y[i] as number);
+  return dot / (a.norm * b.norm);
+}

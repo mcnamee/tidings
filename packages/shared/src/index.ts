@@ -376,6 +376,11 @@ export interface EntrySummary {
   hidden: boolean;
   /** TID-079: ID of the oldest matching rule; null when visible, or held awaiting topics. */
   hiddenBy: string | null;
+  /**
+   * TID-086: only on a card's lead in a grouped list (`grouped: true`): the card's other articles (1 to 9), in
+   * panel order, each with `story: null`. `null` everywhere else. No story ID is ever returned (ADR 0024).
+   */
+  story: { members: EntrySummary[] } | null;
 }
 
 /** `GET /api/entries/:id`. `contentHtml` is raw feed HTML: the client must sanitise it (spec 10.5). */
@@ -437,6 +442,8 @@ export interface EntriesResponse {
   sort: EntrySort;
   /** Set with `sort: 'newest'` when `recommended` was requested but not applied (spec 8.5). */
   sortNote?: SortNote;
+  /** TID-086: true when `group=stories` applied and the items are cards and plain rows (spec 8.5). */
+  grouped: boolean;
 }
 
 // ── Search (spec 8.9, TID-080, ADR 0022) ──────────────────────
@@ -509,3 +516,4 @@ export {
 } from './feed-errors';
 
 export * from './hide';
+export * from './stories';

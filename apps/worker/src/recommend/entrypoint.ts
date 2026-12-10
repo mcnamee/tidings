@@ -8,6 +8,7 @@ import { WorkerEntrypoint } from 'cloudflare:workers';
 import type { Env } from '../../env';
 import { Db } from '../db';
 import { runEmbedPending, workersAiEmbedder, type EmbedSummary } from './embed';
+import { runGroupEntries, type GroupSummary } from './group';
 import { runProfiles, type ProfileSummary } from './profile';
 import { runTagPending, workersAiTagger, type TagSummary } from './tag';
 
@@ -21,11 +22,29 @@ export class Recommender extends WorkerEntrypoint<Env> {
         clock: () => Date.now(),
       });
       if (summary.embedded > 0 || summary.stopped === 'ai_error') {
-        console.log(JSON.stringify({ event: 'embed_pending', ...summary }));
+        console.log(JSON.stringify({ event: 'embed_pending', ...summary, ids: undefined }));
       }
       return summary;
     } catch {
       console.warn(JSON.stringify({ level: 'warn', event: 'embed_pending_failed' }));
+      return null;
+    }
+  }
+
+  /**
+   * The story grouping step (TID-086, ADR 0024): labels up to `GROUP_CHUNK` just-embedded entries against the
+   * recent embedded ones. No AI call. Logs one counts-only `story_group` line; a failure is logged and the
+   * entries stay unlabelled (plain rows). Never throws to the caller.
+   */
+  async groupEntries(ids: number[]): Promise<GroupSummary | null> {
+    try {
+      const summary = await runGroupEntries({ db: new Db(this.env.DB) }, ids);
+      console.log(JSON.stringify({ event: 'story_group', ...summary }));
+      return summary;
+    } catch {
+      console.warn(
+        JSON.stringify({ level: 'warn', event: 'story_group_failed', entries: ids.length }),
+      );
       return null;
     }
   }

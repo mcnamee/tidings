@@ -38,6 +38,8 @@ export function decodeCursor(value: string): Cursor {
   }
   if (typeof parsed !== 'object' || parsed === null) throw fail();
   const { p, i } = parsed as Record<string, unknown>;
+  // TID-086: an `a` (asOf) marks a grouped cursor; a grouped cursor is not valid for an ungrouped list.
+  if ('a' in (parsed as object)) throw fail();
   if (
     !Number.isSafeInteger(p) ||
     !Number.isSafeInteger(i) ||
@@ -66,4 +68,32 @@ export function decodeJsonCursor(value: string): Record<string, unknown> {
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw fail();
   return parsed as Record<string, unknown>;
+}
+
+/** Keyset position in a grouped unread list (TID-086, spec 8.6): the scanned row at which the page stopped, and the list's `asOf`. */
+export interface GroupedCursor extends Cursor {
+  /** The first page's server time, epoch seconds: the snapshot every page of the list is built against. */
+  a: number;
+}
+
+export function encodeGroupedCursor(cursor: GroupedCursor): string {
+  return toBase64Url(JSON.stringify({ p: cursor.p, i: cursor.i, a: cursor.a }));
+}
+
+/** Decodes a grouped cursor. One without `a` (an ungrouped cursor), or any other malformation, throws {@link ValidationError}. */
+export function decodeGroupedCursor(value: string): GroupedCursor {
+  const fail = () => new ValidationError('Malformed cursor', { field: 'cursor' });
+  const raw = decodeJsonCursor(value);
+  const { p, i, a } = raw;
+  if (
+    !Number.isSafeInteger(p) ||
+    !Number.isSafeInteger(i) ||
+    !Number.isSafeInteger(a) ||
+    (p as number) < 0 ||
+    (i as number) < 0 ||
+    (a as number) < 0
+  ) {
+    throw fail();
+  }
+  return { p: p as number, i: i as number, a: a as number };
 }

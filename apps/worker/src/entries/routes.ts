@@ -28,6 +28,7 @@ import {
 import { MARK_ALL_UNDO_MAX } from '@tidings/shared';
 import { parseBody } from '../auth/routes';
 import { listRecommended, loadProfile } from '../recommend/rank';
+import { listGroupedNewest, type GroupedPage } from '../stories/lists';
 import { profileReady } from '../recommend/score';
 import { decodeProfile } from '../recommend/vector';
 import { fail } from '../api/respond';
@@ -86,6 +87,8 @@ export function summaryOf(
     topics: topicSlugs(r.topics),
     hidden: r.hidden !== 0,
     hiddenBy: r.hidden === 1 ? (hiddenBy?.get(r.entry_id) ?? HIDDEN_BY_UNKNOWN) : null,
+    // TID-086: only a card's lead in a grouped list has a story (set by the list below).
+    story: null,
   };
 }
 
@@ -126,7 +129,8 @@ export function createEntryRoutes(deps?: Partial<EntryDeps>): Hono<AppEnv> {
       id = feedId;
     }
 
-    const asOf = toIso(nowSeconds(clock));
+    const asOfSeconds = nowSeconds(clock);
+    const asOf = toIso(asOfSeconds);
 
     // TID-079: the view's hidden and held articles, newest first, read and unread (spec 8.10).
     if (q.hidden === 'only') {
@@ -147,7 +151,13 @@ export function createEntryRoutes(deps?: Partial<EntryDeps>): Hono<AppEnv> {
         const label = labels.get(r.feed_id);
         if (label) items.push(summaryOf(r, label, reasons));
       }
-      return c.json<EntriesResponse>({ items, nextCursor: page.nextCursor, asOf, sort: 'newest' });
+      return c.json<EntriesResponse>({
+        items,
+        nextCursor: page.nextCursor,
+        asOf,
+        sort: 'newest',
+        grouped: false,
+      });
     }
 
     // TID-067: `recommended` applies to unread lists with a ready profile, else newest first.
@@ -159,6 +169,56 @@ export function createEntryRoutes(deps?: Partial<EntryDeps>): Hono<AppEnv> {
       if (profile && profileReady(profile.signals) && decodeProfile(profile.vec))
         sort = 'recommended';
       else sortNote = c.env.AI ? 'cold_start' : 'unavailable';
+    }
+    // TID-086: cards apply to unread All and folder lists only (never a feed view, All articles, hidden or
+    // search); `group` is a fixed value, so there is no new ID input (spec 8.5).
+    const grouping =
+      q.group === 'stories' && unreadOnly && (q.view === 'all' || q.view === 'folder');
+    if (grouping) {
+      let grouped: GroupedPage;
+      try {
+        const base = {
+          view: q.view,
+          ...(id === undefined ? {} : { id }),
+          limit: q.limit,
+          cursor: q.cursor ?? null,
+          ...(q.topic === undefined ? {} : { topic: q.topic }),
+          now: asOfSeconds,
+        };
+        grouped =
+          sort === 'recommended' && profile
+            ? await listRecommended(db, user.id, { ...base, profile: profile.vec, group: true })
+            : await listGroupedNewest(db, user.id, base);
+      } catch (err) {
+        if (!(err instanceof ValidationError)) throw err;
+        return fail(c, 400, 'validation_failed', err.message, err.details);
+      }
+      const labels = await labelsForFeeds(
+        db,
+        user.id,
+        grouped.items.flatMap((g) => [g.row.feed_id, ...g.members.map((m) => m.feed_id)]),
+      );
+      const items: EntrySummary[] = [];
+      for (const g of grouped.items) {
+        const label = labels.get(g.row.feed_id);
+        if (!label) continue;
+        const lead = summaryOf(g.row, label);
+        const members: EntrySummary[] = [];
+        for (const m of g.members) {
+          const l = labels.get(m.feed_id);
+          if (l) members.push(summaryOf(m, l));
+        }
+        // A story with no other article to show is a plain row.
+        items.push(members.length > 0 ? { ...lead, story: { members } } : lead);
+      }
+      return c.json<EntriesResponse>({
+        items,
+        nextCursor: grouped.nextCursor,
+        asOf,
+        sort,
+        ...(sortNote ? { sortNote } : {}),
+        grouped: true,
+      });
     }
     let page;
     try {
@@ -200,6 +260,7 @@ export function createEntryRoutes(deps?: Partial<EntryDeps>): Hono<AppEnv> {
       asOf,
       sort,
       ...(sortNote ? { sortNote } : {}),
+      grouped: false,
     });
   });
 

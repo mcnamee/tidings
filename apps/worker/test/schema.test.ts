@@ -37,6 +37,7 @@ const SPEC_INDEXES = [
   'hide_rules_user',
   'entries_headline_key',
   'entries_published',
+  'entries_story',
   'entries_tombstones',
   'entries_url_key',
   'ue_all',

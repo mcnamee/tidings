@@ -14,6 +14,8 @@ export interface ListEntriesParams {
   cursor?: string | null;
   /** TID-078: an active topic slug. Only with `view=all`. */
   topic?: string;
+  /** TID-086: the grouped list scans up to `2 x limit + 1` rows, so it lifts the page bound (never from a request). */
+  maxLimit?: number;
 }
 
 export interface EntrySummaryRow {
@@ -31,6 +33,8 @@ export interface EntrySummaryRow {
   topics: number | null;
   /** TID-079: 0 visible, 1 hidden by a rule, 2 held until tagged. Only non-zero in hidden=only lists, search and single reads. */
   hidden: number;
+  /** TID-086: the entry's story label; only the unread-list queries select it. Never returned by the API. */
+  story_id?: number | null;
 }
 
 export interface EntryPage {
@@ -57,7 +61,7 @@ export function topicIdFor(view: EntryView, slug: string): number {
 
 export const SELECT =
   'SELECT ue.entry_id, ue.feed_id, ue.published_at, ue.is_read, ue.is_starred, ue.hidden, ' +
-  'e.title, e.author, e.url, e.summary, e.image_url, e.topics ';
+  'e.title, e.author, e.url, e.summary, e.image_url, e.topics, e.story_id ';
 
 // Static index names only (never user input). Partial indexes need `is_read = 0` in the WHERE.
 const INDEX_FOR: Record<EntryView, { unread: string | null; all: string | null }> = {
@@ -77,7 +81,7 @@ export async function listEntries(
   params: ListEntriesParams,
 ): Promise<EntryPage> {
   const { view, unreadOnly, limit } = params;
-  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE_LIMIT) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > (params.maxLimit ?? MAX_PAGE_LIMIT)) {
     throw new ValidationError('limit must be between 1 and 100', { field: 'limit' });
   }
   if (view !== 'all' && (params.id === undefined || params.id === '')) {

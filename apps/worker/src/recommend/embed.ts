@@ -109,6 +109,8 @@ export function addUsageStatements(now: number, tokens: number, entries: number)
 export interface EmbedSummary {
   /** Entries given an embedding this run. */
   embedded: number;
+  /** TID-086: the IDs of those entries, in ascending order, for the story grouping step. Never logged. */
+  ids: number[];
   /** Entries dropped from the queue because they have no text. */
   skippedEmpty: number;
   /** Why the run did nothing or failed: `idle`, `daily_cap`, `ai_error`, or null. */
@@ -135,6 +137,7 @@ export async function runEmbedPending(deps: EmbedDeps): Promise<EmbedSummary> {
   const now = Math.floor(deps.clock() / 1000);
   const out: EmbedSummary = {
     embedded: 0,
+    ids: [],
     skippedEmpty: 0,
     stopped: null,
     tokens: 0,
@@ -202,5 +205,11 @@ export async function runEmbedPending(deps: EmbedDeps): Promise<EmbedSummary> {
     ...addUsageStatements(now, tokens, items.length),
   ]);
   out.rowsWritten = results.reduce((n, r) => n + written(r.meta), 0);
-  return { ...out, embedded: items.length, skippedEmpty: empty.length, tokens };
+  return {
+    ...out,
+    embedded: items.length,
+    ids: ids.slice().sort((a, b) => a - b),
+    skippedEmpty: empty.length,
+    tokens,
+  };
 }

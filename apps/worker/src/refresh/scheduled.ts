@@ -8,6 +8,7 @@ import { FetchConfigError, resolveFetchPolicy } from '../fetch';
 import { runMaintenance } from '../maintenance';
 import type { Recommender } from '../recommend/entrypoint';
 import { EMBED_MAX_TRIES } from '../recommend/embed';
+import { chunkIds } from '../recommend/group';
 import { tagStepDue } from '../recommend/tag';
 import { runDispatcher, type DispatcherDeps } from './dispatcher';
 import type { FeedRefresher } from './entrypoint';
@@ -17,7 +18,8 @@ import type { ImageEnricher } from '../images/entrypoint';
 export const MAINTENANCE_CRON = '17 * * * *';
 
 /** The Workers AI steps (TID-067, TID-077). Tests pass fakes; production calls `ctx.exports.Recommender`. */
-export type RecommenderSteps = Pick<Recommender, 'embedPending' | 'buildProfiles' | 'tagPending'>;
+export type RecommenderSteps = Pick<Recommender, 'embedPending' | 'buildProfiles' | 'tagPending'> &
+  Partial<Pick<Recommender, 'groupEntries'>>;
 
 /** The image step (TID-071). Tests pass a fake; production calls `ctx.exports.ImageEnricher`. */
 export type ImageSteps = Pick<ImageEnricher, 'enrichPending'>;
@@ -67,7 +69,19 @@ export async function handleScheduled(
       const pending = await db.first<{ one: number }>(
         sql('SELECT 1 AS one FROM embed_queue WHERE tries < ? LIMIT 1', EMBED_MAX_TRIES),
       );
-      if (pending) await steps?.embedPending();
+      const embedded = pending ? await steps?.embedPending() : null;
+      // TID-086: group what was just embedded, in the same tick, one call (own invocation) per chunk of
+      // GROUP_CHUNK, awaited in turn so a later chunk sees the earlier one's labels. Nothing stored means
+      // no call. A failed chunk is logged inside and its entries stay plain rows; the loop carries on.
+      if (embedded && embedded.embedded > 0) {
+        for (const chunk of chunkIds(embedded.ids ?? [])) {
+          try {
+            await steps?.groupEntries?.(chunk);
+          } catch {
+            console.warn(JSON.stringify({ level: 'warn', event: 'story_group_dispatch_failed' }));
+          }
+        }
+      }
     } catch {
       console.warn(JSON.stringify({ level: 'warn', event: 'embed_dispatch_failed' }));
     }

@@ -1,10 +1,13 @@
 export { Db, sql, type Meta, type QueryResult, type SqlValue, type Statement } from './client';
 export {
   decodeCursor,
+  decodeGroupedCursor,
   decodeJsonCursor,
   encodeCursor,
+  encodeGroupedCursor,
   encodeJsonCursor,
   type Cursor,
+  type GroupedCursor,
 } from './cursor';
 export { ValidationError } from './errors';
 export { fromIso, guidHash, newId, nowSeconds, systemClock, toIso, type Clock } from './ids';

@@ -139,6 +139,8 @@ export const entriesQuerySchema = z
     topic: topicSlugSchema.optional(),
     /** TID-079: `only` lists the view's hidden and held articles. */
     hidden: z.literal('only').optional(),
+    /** TID-086: `stories` asks for cards on unread All and folder lists (spec 8.5). Any other value is 400. */
+    group: z.literal('stories').optional(),
   })
   .refine((q) => q.view === 'all' || q.id !== undefined, {
     message: 'id is required unless view=all',
