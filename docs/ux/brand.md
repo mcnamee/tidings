@@ -29,9 +29,9 @@ Contrast: accent on surface is 6.9:1 in light and 7.8:1 in dark (graphic needs 3
 |---|---|---|
 | Mark in app | `--c-accent` #2750c4 | `--c-accent` #8eaeff |
 | Favicon background / mark | #2750c4 / #ffffff | #8eaeff / #0d1630 (`--c-accent` / `--c-accent-fg`) |
-| App icons (PNG) background / mark | #2750c4 / #ffffff | same (a home screen icon cannot adapt) |
+| App icons (PNG) background / mark | #ffffff / #2750c4 | same (a home screen icon cannot adapt) |
 
-The icon background is the light `--c-accent`: it holds white at 6.9:1, stays recognisable on both light and dark wallpapers, and is the one brand colour the app already has.
+The app icons are the accent mark on white (owner request 2026-12-11): the mark holds 6.9:1 on white and the icon reads cleanly on both light and dark wallpapers. The favicon keeps the accent tile.
 
 ## 4. Files and what uses them
 

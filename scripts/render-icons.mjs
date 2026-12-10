@@ -11,9 +11,9 @@ const pub = resolve(root, 'apps/web/public');
 const logo = readFileSync(resolve(pub, 'logo.svg'), 'utf8');
 const markInner = logo.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>[\s\S]*$/, '');
 
-// Brand colours are the light accent tokens (DESIGN_SYSTEM.md 2.2): --c-accent and --c-accent-fg.
-const BG = '#2750c4';
-const FG = '#ffffff';
+// Home-screen icon: the accent mark (--c-accent) on white (owner request 2026-12-11).
+const BG = '#ffffff';
+const FG = '#2750c4';
 
 /** An icon SVG. `scale` is the mark's box as a share of the canvas; `radius` is the corner share. */
 function iconSvg(size, { scale, radius }) {
@@ -62,7 +62,7 @@ try {
       <div style="width:480px">${cell('#1b1c20', '#dddcd7', '#8eaeff')}</div>
       <div style="width:960px;background:#f6f5f1;padding:24px 32px;display:flex;gap:24px;align-items:center;color:#5b574f;font-size:16px">
         <span style="width:120px;height:120px;border-radius:27px;overflow:hidden;display:block">${iconSvg(120, { scale: 0.7, radius: 0 })}</span>
-        Home-screen icon: accent background, white mark.</div></body>`;
+        Home-screen icon: accent mark on white.</div></body>`;
     const page = await browser.newPage({ viewport: { width: 960, height: 400 } });
     await page.setContent(html);
     await page.screenshot({ path: resolve(root, 'docs/ux/brand-preview.png'), fullPage: true });
