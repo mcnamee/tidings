@@ -360,8 +360,8 @@ export function RuleEditor({
         <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
         <p>
           <strong className="font-semibold">Every new article will wait.</strong> Tidings works out
-          each article&apos;s topic before this filter can apply, usually within an hour. Everything
-          you follow will arrive up to an hour late. A keyword filter has no delay.
+          each article&apos;s topic before this filter can apply, usually within 15 minutes.
+          Everything you follow will arrive up to 15 minutes late. A keyword filter has no delay.
         </p>
       </div>
     ) : (
@@ -369,8 +369,8 @@ export function RuleEditor({
         <Info className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
         <p>
           {scopeName
-            ? `New articles in ${truncate(scopeName, 40)} show up to an hour late, while Tidings works out their topic.`
-            : 'New articles show up to an hour late, while Tidings works out their topic.'}
+            ? `New articles in ${truncate(scopeName, 40)} show up to 15 minutes late, while Tidings works out their topic.`
+            : 'New articles show up to 15 minutes late, while Tidings works out their topic.'}
         </p>
       </div>
     );

@@ -191,7 +191,7 @@ export function FiltersPage() {
                 accents and symbols match as typed.
               </li>
               <li>
-                Topic filters wait for each new article to be tagged, usually within an hour.
+                Topic filters wait for each new article to be tagged, usually within 15 minutes.
                 Keyword filters apply at once.
               </li>
               <li>

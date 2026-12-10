@@ -201,7 +201,13 @@ describe('Settings: the Filters row and the Filters page', () => {
     // All feeds first, then folders, then feeds, then About filters.
     expect(headings.slice(0, 3)).toEqual(['All feeds', 'World news', 'OzBargain']);
     expect(headings).toContain('About filters');
-    expect(screen.getByText('Delays all new articles by up to an hour.')).toBeInTheDocument();
+    expect(screen.getByText('Delays all new articles by up to 15 minutes.')).toBeInTheDocument();
+    // TID-087 AC14: the About filters bullet.
+    expect(
+      screen.getByText(
+        'Topic filters wait for each new article to be tagged, usually within 15 minutes. Keyword filters apply at once.',
+      ),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Edit filter: hide Sport in World news' }),
     ).toBeInTheDocument();
@@ -329,11 +335,17 @@ describe('the filter editor', () => {
     await userEvent.selectOptions(ed.getByLabelText('Folder'), 'f1');
     expect(
       ed.getByText(
-        'New articles in World news show up to an hour late, while Tidings works out their topic.',
+        'New articles in World news show up to 15 minutes late, while Tidings works out their topic.',
       ),
     ).toBeInTheDocument();
     await userEvent.click(ed.getByRole('radio', { name: 'All feeds' }));
     expect(ed.getByText('Every new article will wait.')).toBeInTheDocument();
+    // TID-087 AC14: the All feeds warning.
+    expect(
+      ed.getByText(
+        /usually within 15 minutes\. Everything you follow will arrive up to 15 minutes late\. A keyword filter has no delay\./,
+      ),
+    ).toBeInTheDocument();
     await userEvent.click(ed.getByRole('radio', { name: 'Keyword' }));
     expect(ed.getByRole('textbox', { name: 'Keyword' })).toHaveValue('[QLD]');
     expect(ed.queryByText('Every new article will wait.')).not.toBeInTheDocument();
@@ -595,6 +607,10 @@ describe('Show hidden and the hidden list', () => {
     expect(screen.getByText('Hidden by Sport · World news folder')).toBeInTheDocument();
     expect(screen.getByText('Waiting for topics')).toBeInTheDocument();
     expect(screen.getByTestId('hidden-card')).toHaveAccessibleName('Hidden articles');
+    // TID-087 AC14: the mode card says how long a held article waits.
+    expect(screen.getByTestId('hidden-card')).toHaveTextContent(
+      'Articles marked Waiting for topics are held until Tidings has tagged them, usually within 15 minutes.',
+    );
     expect(screen.getByTestId('header-hidden')).toHaveTextContent('Hidden articles');
     expect(document.title).toBe('Hidden - All articles - Tidings');
     expect(screen.queryByRole('button', { name: 'Mark all as read' })).not.toBeInTheDocument();
