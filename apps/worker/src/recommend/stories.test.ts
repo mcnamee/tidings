@@ -38,15 +38,15 @@ const pool = (rows: StoryRow[]): StoryEntry[] => prepareEntries(rows);
 const labelsOf = (o: ReturnType<typeof groupBatch>) =>
   Object.fromEntries(o.labels.map((l) => [l.id, l.storyId]));
 
-describe('the constants (placeholders until calibration)', () => {
+describe('the constants (calibrated 2026-12-10)', () => {
   it('start at the ADR 0024 values', () => {
-    expect(STORY_MIN_COSINE).toBe(0.85);
+    expect(STORY_MIN_COSINE).toBe(0.82);
     expect(STORY_MEAN_MIN_COSINE).toBe(0.8);
     expect(STORY_WINDOW_S).toBe(48 * 3600);
     expect(STORY_CANDIDATES).toBe(500);
     expect(STORY_MAX_MEMBERS).toBe(10);
     expect(DEFAULT_STORY_PARAMS).toMatchObject({
-      minCosine: 0.85,
+      minCosine: 0.82,
       meanMinCosine: 0.8,
       maxMembers: 10,
       windowS: 172_800,

@@ -1,14 +1,13 @@
 /**
  * Story grouping constants (TID-086, ADR 0024, spec 3.11). One place, so a change is one line.
  *
- * The matching thresholds are PLACEHOLDERS until the calibration run (ADR 0024 section 7, backlog AC5) sets
- * them from real data. The orchestrator runs that calibration with the replay script
- * (`apps/worker/scripts/replay-stories.mjs`) and edits these two constants.
+ * The matching thresholds were set by the calibration run on 2026-12-10 (ADR 0024 section 7, backlog AC5):
+ * docs/testing/story-grouping-2026-12-10/README.md. Re-run `apps/worker/scripts/replay-stories.mjs` to change them.
  */
 
-/** Best-match cosine at or above which an article joins a story (placeholder, calibrate before merge). */
-export const STORY_MIN_COSINE = 0.85;
-/** Mean cosine with the story's members in the window at or above which it joins (placeholder). */
+/** Best-match cosine at or above which an article joins a story (calibrated 2026-12-10). */
+export const STORY_MIN_COSINE = 0.82;
+/** Mean cosine with the story's members in the window at or above which it joins (calibrated 2026-12-10). */
 export const STORY_MEAN_MIN_COSINE = 0.8;
 /** The window the candidates are drawn from: 48 hours, in seconds. */
 export const STORY_WINDOW_S = 48 * 3600;

@@ -183,3 +183,7 @@ Two changes found by measuring, both inside this ADR's design and both cutting r
 - **The member lookup starts from the stories, not from the user's rows.** Left alone, the planner walked every `user_entries` row of the user (about 840 rows read on 400 entries) for a list page. The query now starts from `json_each` of the story IDs, then `entries_story`, then the user's row by primary key (`CROSS JOIN` fixes the order), about 3 rows per member as the estimate said.
 
 Open for the orchestrator: `STORY_MIN_COSINE` (0.85) and `STORY_MEAN_MIN_COSINE` (0.80) are still the placeholders. The calibration replay is `apps/worker/scripts/replay-stories.mjs` (usage in its header). The replay runs one entry at a time against the 500 before it; production runs chunks of 8, which changes at most 7 entries of pool at the edges.
+
+## Amendment 2 (2026-12-10): calibrated thresholds
+
+The calibration run (Decision 7, AC5) over 7 days of production data (3,014 entries) set `STORY_MIN_COSINE = 0.82` and `STORY_MEAN_MIN_COSINE = 0.80`. Pair precision at 0.82 and above was 98.8% and story precision 93% (28/30 sampled), against targets of 95% and 90%; 19% of articles were grouped. The 0.80 band fell to 83%, so 0.82 is the lowest minimum that meets the target. Full results: `docs/testing/story-grouping-2026-12-10/README.md`. This closes the open item above.
