@@ -6,11 +6,13 @@ import {
 } from '@tanstack/react-query';
 import {
   ENTRIES_PAGE_SIZE,
+  GROUP_STORIES,
   type Counts,
   type EntriesResponse,
   type EntryListState,
   type EntrySort,
   type Entry,
+  type EntrySummary,
   type EntryListView,
   type FoldersResponse,
   type SubscriptionsResponse,
@@ -25,6 +27,16 @@ export const COUNTS_KEY = ['counts'] as const;
 /** Under COUNTS_KEY, so every refetch or invalidation of the counts covers it too (FR-RD-10). */
 export const TOPIC_COUNTS_KEY = ['counts', 'topics'] as const;
 export const entryKey = (id: string) => ['entry', id] as const;
+/**
+ * TID-086: story cards are asked for on unread All and folder lists (not feeds, not Unread only off, not the
+ * hidden list). The flag is part of the list's key, so an ungrouped cached page is never shown as grouped.
+ */
+export const isGroupedList = (
+  view: EntryListView,
+  state: EntryListState,
+  hidden = false,
+): boolean => GROUP_STORIES && state === 'unread' && !hidden && view !== 'feed';
+
 export const entriesKey = (
   view: EntryListView,
   id: string | null,
@@ -33,7 +45,7 @@ export const entriesKey = (
   topic: string | null = null,
   /** TID-079: the hidden list (`?hidden=1`) has its own cache. */
   hidden = false,
-) => ['entries', view, id, state, sort, topic, hidden] as const;
+) => ['entries', view, id, state, sort, topic, hidden, isGroupedList(view, state, hidden)] as const;
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -126,6 +138,7 @@ export function useEntries(
       if (id !== null) q.set('id', id);
       if (topic !== null) q.set('topic', topic);
       if (hidden) q.set('hidden', 'only');
+      if (isGroupedList(view, state, hidden)) q.set('group', 'stories');
       if (pageParam !== null) q.set('cursor', pageParam);
       return apiGet<EntriesResponse>(`/api/entries?${q.toString()}`, { signal });
     },
@@ -146,6 +159,10 @@ export function trimToFirstPage(client: QueryClient, key: readonly unknown[]): v
   );
 }
 
+/** A row is read, and so is every other article of its card (TID-086). */
+const allRead = (i: EntrySummary): boolean =>
+  i.isRead && (i.story?.members.every((m) => m.isRead) ?? true);
+
 /**
  * FR-RD-4: choosing another chip (or any change of the list's key) leaves the list. Before the list for
  * `key` is shown, what is cached for it is made fit to show: rows read since (in this list or in another
@@ -161,10 +178,10 @@ export function refreshOnEnter(
   if (!client.getQueryData(key)) return;
   if (state === 'unread') {
     client.setQueryData<InfiniteData<EntriesResponse, string | null>>(key, (data) =>
-      data?.pages.some((p) => p.items.some((i) => i.isRead))
+      data?.pages.some((p) => p.items.some(allRead))
         ? {
             ...data,
-            pages: data.pages.map((p) => ({ ...p, items: p.items.filter((i) => !i.isRead) })),
+            pages: data.pages.map((p) => ({ ...p, items: p.items.filter((i) => !allRead(i)) })),
           }
         : data,
     );

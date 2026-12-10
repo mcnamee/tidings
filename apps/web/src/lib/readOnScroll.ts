@@ -16,6 +16,7 @@ import {
 import { apiPost } from '../api';
 import { scheduleCountsRefetch } from './queries';
 import { applyRead, type Target } from './readState';
+import { scrollTargets } from './stories';
 import { toast } from './toast';
 
 export const SCROLL_READ_INTERVAL_MS = 2000;
@@ -118,7 +119,8 @@ export function useMarkReadOnScroll(
           const above = hit.boundingClientRect.bottom <= (hit.rootBounds?.top ?? top);
           if (!above || !seen.has(id)) continue;
           const item = itemsRef.current.find((i) => i.id === id);
-          if (item) batcher.add(item);
+          // A card counts as one item and registers every article it holds (TID-086).
+          if (item) for (const target of scrollTargets(item)) batcher.add(target);
         }
       },
       { rootMargin: `-${Math.max(0, top)}px 0px 0px 0px` },

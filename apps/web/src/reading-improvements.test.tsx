@@ -32,6 +32,7 @@ function entry(id: number, over: Partial<Entry> = {}): Entry {
     topics: [],
     hidden: false,
     hiddenBy: null,
+    story: null,
     contentHtml: `<p>Body of ${id}</p>`,
     ...over,
   };

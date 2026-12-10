@@ -31,6 +31,7 @@ const entry = (id: number, over: Partial<EntrySummary> = {}): EntrySummary => ({
   topics: [],
   hidden: false,
   hiddenBy: null,
+  story: null,
   ...over,
 });
 const page = (items: EntrySummary[]) => ({
@@ -635,10 +636,10 @@ describe('Show hidden and the hidden list', () => {
     renderApp('/all?hidden=1');
     await screen.findByText('Title 7');
     expect(
-      client.getQueryData(['entries', 'all', null, 'all', 'newest', null, true]),
+      client.getQueryData(['entries', 'all', null, 'all', 'newest', null, true, false]),
     ).toBeDefined();
     expect(
-      client.getQueryData(['entries', 'all', null, 'all', 'newest', null, false]),
+      client.getQueryData(['entries', 'all', null, 'all', 'newest', null, false, false]),
     ).toBeUndefined();
     expect(api.calls.filter((c) => c.method === 'POST' || c.method === 'PATCH')).toHaveLength(0);
   });

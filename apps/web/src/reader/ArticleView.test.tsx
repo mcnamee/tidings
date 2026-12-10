@@ -33,6 +33,7 @@ function entry(id: number, over: Partial<Entry> = {}): Entry {
     topics: [],
     hidden: false,
     hiddenBy: null,
+    story: null,
     contentHtml: `<p>Body of ${id}</p>`,
     ...over,
   };
@@ -245,6 +246,7 @@ describe('AC2: mark as read when opened', () => {
       'newest',
       null,
       false,
+      true,
     ]);
     expect(list?.pages[0]?.items.map((i) => [i.id, i.isRead])).toEqual([
       ['1', false],
@@ -290,6 +292,7 @@ describe('AC3: a failed change rolls back', () => {
       'newest',
       null,
       false,
+      true,
     ]);
     expect(list?.pages[0]?.items.find((i) => i.id === '2')?.isRead).toBe(false);
   });

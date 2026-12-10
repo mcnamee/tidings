@@ -32,6 +32,7 @@ function entry(id: number, over: Partial<EntrySummary> = {}): EntrySummary {
     topics: [],
     hidden: false,
     hiddenBy: null,
+    story: null,
     ...over,
   };
 }
@@ -154,8 +155,9 @@ describe('AC1: the list views', () => {
     expect(second.querySelector('img')).toBeNull();
     expect(within(second).getByText('10 Nov')).toBeInTheDocument();
     expect(first!.compareDocumentPosition(second)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    // TID-086: an unread All list asks for story cards.
     expect(entryCalls().map((c) => c.path)).toEqual([
-      '/api/entries?view=all&state=unread&limit=50',
+      '/api/entries?view=all&state=unread&limit=50&group=stories',
     ]);
   });
 
@@ -512,7 +514,7 @@ describe('AC9: pull to refresh', () => {
     const added = api.calls.slice(before);
     expect(added.map((c) => `${c.method} ${c.path}`).sort()).toEqual([
       'GET /api/counts',
-      'GET /api/entries?view=all&state=unread&limit=50',
+      'GET /api/entries?view=all&state=unread&limit=50&group=stories',
     ]);
     expect(api.calls.some((c) => c.path.includes('/refresh') || c.method === 'POST')).toBe(false);
   });
@@ -698,7 +700,7 @@ describe('AC13: a row read in unread-only mode stays until the list is left and 
     // What the article screen's optimistic update does (TID-019): mark the cached row read.
     act(() => {
       client.setQueryData<{ pages: Array<{ items: EntrySummary[] }>; pageParams: unknown[] }>(
-        ['entries', 'all', null, 'unread', 'newest', null, false],
+        ['entries', 'all', null, 'unread', 'newest', null, false, true],
         (d) =>
           d && {
             ...d,

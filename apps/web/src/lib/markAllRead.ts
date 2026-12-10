@@ -58,14 +58,27 @@ function inScope(client: QueryClient, scope: MarkAllScope, item: EntrySummary): 
 }
 
 function applyToLists(client: QueryClient, scope: MarkAllScope): void {
+  // A card's other articles are in `story.members` (TID-086) and are marked with the same rule.
+  const hit = (i: EntrySummary) =>
+    inScope(client, scope, i) || !!i.story?.members.some((m) => inScope(client, scope, m));
+  const change = (i: EntrySummary): EntrySummary => {
+    const lead = inScope(client, scope, i) ? { ...i, isRead: true } : i;
+    return i.story
+      ? {
+          ...lead,
+          story: {
+            members: i.story.members.map((m) =>
+              inScope(client, scope, m) ? { ...m, isRead: true } : m,
+            ),
+          },
+        }
+      : lead;
+  };
   client.setQueriesData<Lists>({ queryKey: ['entries'] }, (data) => {
-    if (!data?.pages.some((p) => p.items.some((i) => inScope(client, scope, i)))) return data;
+    if (!data?.pages.some((p) => p.items.some(hit))) return data;
     return {
       ...data,
-      pages: data.pages.map((p) => ({
-        ...p,
-        items: p.items.map((i) => (inScope(client, scope, i) ? { ...i, isRead: true } : i)),
-      })),
+      pages: data.pages.map((p) => ({ ...p, items: p.items.map(change) })),
     };
   });
 }

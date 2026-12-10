@@ -33,7 +33,11 @@ export function installFakeApi(): FakeApi {
       const method = init?.method ?? 'GET';
       const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
       calls.push({ method, path, body });
-      const entry = routes.get(`${method} ${path}`);
+      // TID-086: unread All and folder lists ask for `group=stories`. A route written without it answers
+      // too (the exact path wins), so the older list tests keep describing the list, not the cards.
+      const entry =
+        routes.get(`${method} ${path}`) ??
+        routes.get(`${method} ${path.replace(/&group=stories/, '')}`);
       const route = typeof entry === 'function' ? await entry(body) : entry;
       if (!route) {
         return new Response(JSON.stringify({ error: { code: 'not_found', message: 'x' } }), {

@@ -40,20 +40,28 @@ export function applyRead(client: QueryClient, target: Target, isRead: boolean):
   client.setQueryData<Entry>(entryKey(target.id), (old) =>
     old && old.isRead !== isRead ? { ...old, isRead } : old,
   );
+  // A card holds its other articles in `story.members` (TID-086): they change with the lead's list item.
+  const holds = (i: EntrySummary) =>
+    (i.id === target.id && i.isRead !== isRead) ||
+    !!i.story?.members.some((m) => m.id === target.id && m.isRead !== isRead);
+  const change = (i: EntrySummary): EntrySummary => {
+    let next = i;
+    if (i.id === target.id) next = { ...next, isRead };
+    if (i.story?.members.some((m) => m.id === target.id)) {
+      next = {
+        ...next,
+        story: { members: i.story.members.map((m) => (m.id === target.id ? { ...m, isRead } : m)) },
+      };
+    }
+    return next;
+  };
   client.setQueriesData<InfiniteData<EntriesResponse, string | null>>(
     { queryKey: ['entries'] },
     (data) => {
-      if (
-        !data?.pages.some((p) => p.items.some((i) => i.id === target.id && i.isRead !== isRead))
-      ) {
-        return data;
-      }
+      if (!data?.pages.some((p) => p.items.some(holds))) return data;
       return {
         ...data,
-        pages: data.pages.map((p) => ({
-          ...p,
-          items: p.items.map((i) => (i.id === target.id ? { ...i, isRead } : i)),
-        })),
+        pages: data.pages.map((p) => ({ ...p, items: p.items.map(change) })),
       };
     },
   );

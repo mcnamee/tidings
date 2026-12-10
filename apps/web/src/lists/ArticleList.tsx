@@ -30,6 +30,7 @@ import { ApiRequestError } from '../api';
 import {
   COUNTS_KEY,
   entriesKey,
+  isGroupedList,
   refreshOnEnter,
   trimToFirstPage,
   useCounts,
@@ -52,7 +53,9 @@ import { isStandalone, prefersReducedMotion } from '../lib/useSwipe';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
 import { SHEET_BUTTON, Sheet } from '../manage/Sheet';
 import { HeaderActions, RevealContext, ShellSlotsContext } from '../shell/slots';
+import { flattenItems } from '../lib/stories';
 import { ArticleRow, LIST_GRID } from './ArticleRow';
+import { StoryCard } from './StoryCard';
 import { CaughtUpArt } from './CaughtUpArt';
 import { FilterPanel, type HiddenPanelState } from './FilterPanel';
 import { TopicChips, TopicChipsSkeleton } from './TopicChips';
@@ -369,7 +372,9 @@ export function ArticleList({
   const counts = useCounts();
   const [confirming, setConfirming] = useState(false);
   const asOf = entries.data?.pages[0]?.asOf;
-  const loadedUnread = items.filter((i) => !i.isRead).length;
+  // Counts are articles (Q25): a card's other articles are loaded unread articles too.
+  const flat = flattenItems(items);
+  const loadedUnread = flat.filter((i) => !i.isRead).length;
   const known =
     view === 'all'
       ? counts.data?.total
@@ -412,8 +417,12 @@ export function ArticleList({
   const pagesLoaded = entries.data?.pages.length ?? 0;
   // A topic page can come back short or empty with a cursor (spec 8.6). With nothing to show yet the end of
   // the list is already in view, so keep asking until a page has rows or the cursor is null (TID-078 AC4).
+  // The same holds for a grouped page (TID-086): never "caught up" until the cursor is null.
   const keepLooking =
-    topicSlug !== null && items.length === 0 && !!hasNextPage && !entries.isFetchNextPageError;
+    (topicSlug !== null || isGroupedList(view, state, hiddenMode)) &&
+    items.length === 0 &&
+    !!hasNextPage &&
+    !entries.isFetchNextPageError;
   useEffect(() => {
     if (keepLooking && !isFetchingNextPage) void fetchNextPage();
   }, [keepLooking, isFetchingNextPage, fetchNextPage, pagesLoaded]);
@@ -654,16 +663,22 @@ export function ArticleList({
             shows newest first until there is enough to recommend. */}
         {items.length === 0 && hasNextPage && <Skeleton />}
         <ul ref={listRef} data-testid="article-grid" className={LIST_GRID}>
-          {items.map((entry, i) => (
-            <ArticleRow
-              key={entry.id}
-              entry={entry}
-              to={`${base}/a/${entry.id}?state=${state}${topicSlug ? `&topic=${topicSlug}` : ''}${hiddenMode ? '&hidden=1' : ''}`}
-              now={now}
-              prev={items[i - 1]}
-              reason={reasonOf(entry)}
-            />
-          ))}
+          {items.map((entry, i) => {
+            const linkFor = (a: { id: string }) =>
+              `${base}/a/${a.id}?state=${state}${topicSlug ? `&topic=${topicSlug}` : ''}${hiddenMode ? '&hidden=1' : ''}`;
+            return entry.story ? (
+              <StoryCard key={entry.id} lead={entry} linkFor={linkFor} now={now} />
+            ) : (
+              <ArticleRow
+                key={entry.id}
+                entry={entry}
+                to={linkFor(entry)}
+                now={now}
+                prev={items[i - 1]}
+                reason={reasonOf(entry)}
+              />
+            );
+          })}
         </ul>
         {!hasNextPage && (
           // A screen plus a little: the last rows can scroll fully past the header, so mark read on
@@ -672,7 +687,7 @@ export function ArticleList({
             data-testid="list-end"
             className="flex min-h-[calc(100dvh-var(--header-h,0px)-var(--bar-h,0px)+2rem)] flex-col items-center justify-center gap-3 text-sm text-fg-muted"
           >
-            {!hiddenMode && items.every((i) => i.isRead) && (
+            {!hiddenMode && flat.every((i) => i.isRead) && (
               <>
                 <Check aria-hidden="true" className="size-5" strokeWidth={1.75} />
                 <p>You&apos;re all caught up</p>

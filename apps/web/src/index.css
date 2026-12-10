@@ -675,6 +675,24 @@ html.swipe-nav {
     transparent
   );
 }
+/* Story cards (TID-086, DESIGN_SYSTEM 17): one panel per rest, resting on the 16px gutter. The peek of the
+   next panel is the cue that there is more, so there are no edge fades. */
+.story-row {
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 16px;
+}
+.story-row > li {
+  scroll-snap-align: start;
+}
+/* The focus ring is drawn inside the panel so the scroller cannot clip it. */
+html[data-input='keyboard'] .story-panel:focus-visible {
+  outline-offset: -3px;
+}
+@media (forced-colors: active) {
+  .story-panel {
+    border: 1px solid CanvasText;
+  }
+}
 /* A chosen chip keeps its fill and label in forced-colours mode (a border alone would vanish). */
 @media (forced-colors: active) {
   .topic-chip[aria-pressed='true'] {

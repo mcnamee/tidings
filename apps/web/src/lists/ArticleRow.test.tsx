@@ -26,6 +26,7 @@ const make = (id: string, over: Partial<EntrySummary> = {}): EntrySummary => ({
   topics: [],
   hidden: false,
   hiddenBy: null,
+  story: null,
   ...over,
 });
 

@@ -33,6 +33,7 @@ const entry = (id: number): Entry => ({
   topics: [],
   hidden: false,
   hiddenBy: null,
+  story: null,
   contentHtml: `<p>Body ${id}</p>`,
 });
 const summary = (e: Entry): EntrySummary => {

@@ -33,6 +33,7 @@ function entry(id: number, over: Partial<EntrySummary> = {}): EntrySummary {
     topics: [],
     hidden: false,
     hiddenBy: null,
+    story: null,
     ...over,
   };
 }

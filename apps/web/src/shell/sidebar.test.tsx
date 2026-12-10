@@ -27,6 +27,7 @@ const entry = (id: number, imageUrl: string | null): EntrySummary => ({
   topics: [],
   hidden: false,
   hiddenBy: null,
+  story: null,
 });
 
 function renderApp(path = '/all') {

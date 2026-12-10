@@ -27,6 +27,7 @@ import {
   viewOfBase,
 } from '../lib/search';
 import { setEntryRead } from '../lib/readState';
+import { flattenItems, noteOpened, otherUnreadInCard } from '../lib/stories';
 import { useSession } from '../lib/session';
 import { effectiveSort, markReadOnOpen, unreadOnlyDefault } from '../lib/settings';
 import { topicChipsPref, topicFromParams, topicName, useTopics } from '../lib/topics';
@@ -142,12 +143,17 @@ export function ArticleRoute() {
     !inSearch,
     hiddenList,
   );
+  // A story card is its lead then its panels (ADR 0024 section 6): Previous and Next walk them in that order.
   const items = inSearch
     ? (searched.data?.items ?? [])
-    : (list.data?.pages.flatMap((p) => p.items) ?? []);
+    : flattenItems(list.data?.pages.flatMap((p) => p.items) ?? []);
   const hasNextPage = !inSearch && !!list.hasNextPage;
   const index = items.findIndex((i) => i.id === entryId);
   const [loadingMore, setLoadingMore] = useState(false);
+  // The list's story cards align to the panel last opened when the person comes back (UX B2).
+  useEffect(() => {
+    if (!inSearch && entryId) noteOpened(entryId);
+  }, [entryId, inSearch]);
 
   const go = (to: EntrySummary, step: -1 | 1) =>
     navigate(
@@ -167,7 +173,7 @@ export function ArticleRoute() {
       setLoadingMore(true);
       try {
         const r = await list.fetchNextPage({ throwOnError: true });
-        all = r.data?.pages.flatMap((p) => p.items) ?? items;
+        all = r.data ? flattenItems(r.data.pages.flatMap((p) => p.items)) : items;
       } catch {
         toast.error("Couldn't load more articles. Try again.");
         return;
@@ -293,6 +299,10 @@ function ArticleScreen({
     if (!entry || !loaded || attempted.current) return;
     attempted.current = true;
     if (autoMark && !entry.isRead) void setEntryRead(client, entry, true);
+    // STORY_OPEN_MARKS = 'story' (default 'one'): the rest of the card is marked too.
+    if (autoMark)
+      for (const other of otherUnreadInCard(client, entry.id))
+        void setEntryRead(client, other, true);
   }, [entry, loaded, autoMark, client]);
 
   // ADR 0018: one `open` signal per user-initiated open, once the article has really loaded. Never

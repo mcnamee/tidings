@@ -34,6 +34,7 @@ function entry(id: number, over: Partial<EntrySummary> = {}): EntrySummary {
     topics: [],
     hidden: false,
     hiddenBy: null,
+    story: null,
     ...over,
   };
 }
@@ -214,7 +215,7 @@ describe('AC2 and AC3: filtering and URL state', () => {
     expect(h1).toHaveTextContent('All articlesFormula 1');
     expect(document.title).toBe('Formula 1 - All articles - Tidings');
     expect(entryCalls().at(-1)?.path).toBe(
-      '/api/entries?view=all&state=unread&limit=50&topic=formula-1',
+      '/api/entries?view=all&state=unread&limit=50&topic=formula-1&group=stories',
     );
 
     await user.click(chip('All topics'));
@@ -263,7 +264,9 @@ describe('AC2 and AC3: filtering and URL state', () => {
     );
     renderApp('/all?topic=ai', { ...CHIPS, listSort: 'recommended' });
     await screen.findByText('Title 5');
-    expect(entryCalls().at(-1)?.path).toBe(recommended('&topic=ai').slice('GET '.length));
+    expect(entryCalls().at(-1)?.path).toBe(
+      recommended('&topic=ai').slice('GET '.length) + '&group=stories',
+    );
 
     // Unread only off: state=all within the topic.
     await user.click(screen.getByRole('button', { name: 'Filters' }));
@@ -273,13 +276,13 @@ describe('AC2 and AC3: filtering and URL state', () => {
 
     // Cache entries are separate per topic: the All list never shows the topic's rows.
     expect(
-      client.getQueryData(['entries', 'all', null, 'unread', 'newest', 'ai', false]),
+      client.getQueryData(['entries', 'all', null, 'unread', 'newest', 'ai', false, true]),
     ).toBeUndefined();
     expect(
-      client.getQueryData(['entries', 'all', null, 'unread', 'recommended', 'ai', false]),
+      client.getQueryData(['entries', 'all', null, 'unread', 'recommended', 'ai', false, true]),
     ).toBeDefined();
     expect(
-      client.getQueryData(['entries', 'all', null, 'unread', 'recommended', null, false]),
+      client.getQueryData(['entries', 'all', null, 'unread', 'recommended', null, false, true]),
     ).toBeUndefined();
   });
 
@@ -301,9 +304,9 @@ describe('AC4: short pages and the empty state', () => {
     expect(screen.queryByText(/Nothing unread in/)).toBeNull();
     expect(entryCalls().map((c) => c.path)).toEqual(
       expect.arrayContaining([
-        '/api/entries?view=all&state=unread&limit=50&topic=ai',
-        '/api/entries?view=all&state=unread&limit=50&topic=ai&cursor=c1',
-        '/api/entries?view=all&state=unread&limit=50&topic=ai&cursor=c2',
+        '/api/entries?view=all&state=unread&limit=50&topic=ai&group=stories',
+        '/api/entries?view=all&state=unread&limit=50&topic=ai&group=stories&cursor=c1',
+        '/api/entries?view=all&state=unread&limit=50&topic=ai&group=stories&cursor=c2',
       ]),
     );
   });
@@ -378,7 +381,7 @@ describe('AC5: mark all as read with a topic', () => {
     renderApp('/all?topic=ai', CHIPS);
     await screen.findByText('Title 5');
     // A cached All list holds an ai row and an other row: only the ai row changes.
-    client.setQueryData(['entries', 'all', null, 'unread', 'newest', null, false], {
+    client.setQueryData(['entries', 'all', null, 'unread', 'newest', null, false, true], {
       pages: [
         {
           items: [entry(5, { topics: ['ai'] }), entry(1)],
@@ -406,6 +409,7 @@ describe('AC5: mark all as read with a topic', () => {
       'newest',
       null,
       false,
+      true,
     ]);
     // Refetch may already have replaced it; what matters is that the unrelated row was never marked read first.
     if (all) expect(all.pages[0]?.items.find((i) => i.id === '1')?.isRead).toBe(false);
@@ -535,7 +539,8 @@ describe('Owner request: choosing a chip counts as leaving the list (FR-RD-4)', 
     act(() => applyRead(client, { id: '2', subscriptionId: 's1' }, true));
     // The server's All list no longer has it.
     api.set(ALL_UNREAD, page([entry(1), entry(3)]));
-    const allCalls = () => entryCalls().filter((c) => c.path === ALL_UNREAD.slice('GET '.length));
+    const allCalls = () =>
+      entryCalls().filter((c) => c.path === ALL_UNREAD.slice('GET '.length) + '&group=stories');
     const before = allCalls().length;
 
     await user.click(chip('All topics'));
