@@ -1666,7 +1666,7 @@ The owner follows several news feeds that publish articles on the same event and
 - **Agents:** UX (design first: `docs/ux/screens/story-cards.md`), SE, QA (including the calibration labelling), UX (review), PM (calibration sign-off and acceptance)
 - **Depends on:** TID-067 (embed step, `entry_embeddings`, `Recommender`, Recommended ranking), TID-078 (topic chips), TID-079 (hidden flag, unread indexes), TID-061 (cross-feed duplicates), TID-026 (mark-read-on-scroll), TID-048 (row read actions)
 - **Release:** R4
-- **Status:** Ready. UX designs the card first. The thresholds are set by the calibration run (AC5) before merge. Q25 (counts) and Q26 (scroll past) proceed on their defaults.
+- **Status:** Ready. UX designs the card first. The thresholds are set by the calibration run (AC5) before merge. Q25 (counts: articles) and Q26 (scroll past marks all read) answered by the owner on 2026-12-10.
 
 **Owner's words (2026-12-10):** they subscribe to several news feeds that publish articles on the same event. In unread lists only, articles about the same event should be grouped and, on mobile, shown as one card with a horizontally scrolling row (one panel per source). Read articles are not grouped.
 
