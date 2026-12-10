@@ -139,17 +139,17 @@ Scenario A: one user, 400 new linked articles a day (spec §9.2). Assumed: about
 
 | Item | A, per day | B, per day | Basis |
 |---|---|---|---|
-| Group step: rows written (2 per joined entry, 2 per new root) | (80 + 40) × 2 = 240 | about 480 (800 entries; global, so not × users) | index rule; to measure |
+| Group step: rows written (2 per joined entry, 2 per new root) | (80 + 40) × 2 = 240 | about 480 (800 entries; global, so not × users) | index rule; **measured: 2 per entry labelled** (16 rows for 8 labelled entries) |
 | Index rows removed when entries are deleted (about 180 days later) | about 120 | about 240 | index rule |
 | **Writes** | **about 360 (0.4%)**; at most about 1,200 if every entry grouped | **about 720 (0.7%)** | |
-| Group step: rows read (500 candidates × 2: embedding and entry, about 1,010 per invocation) | 100 to 130 invocations: **about 100,000 to 130,000 (2% to 2.6%)** | about 200 invocations: about 200,000 (4%) | to measure |
-| Grouped newest-first pages (scan `2 × limit + 1` rows with `entries`, plus the member lookup of about 3 rows per member) | about +220 a page × 200 pages (150 All, 50 folder): **about +45,000 (0.9%)** | about +135,000 (2.7%) | to measure |
-| Grouped Recommended pages (`story_id` for the 500 candidates, plus members) | up to about +720 a page: **+0 to +110,000 (0 to 2.2%)**, depending on how many pages are Recommended | up to +330,000 (6.6%) | to measure |
+| Group step: rows read (500 candidates × 2: embedding and entry, about 1,010 per invocation) | 100 to 130 invocations: **about 100,000 to 130,000 (2% to 2.6%)** | about 200 invocations: about 200,000 (4%) | **measured 1,064 rows per call** (500 candidates and the batch, 8 entries): 106,000 to 138,000 a day (2.1% to 2.8%) |
+| Grouped newest-first pages (scan `2 × limit + 1` rows with `entries`, plus the member lookup of about 3 rows per member) | about +220 a page × 200 pages (150 All, 50 folder): **about +45,000 (0.9%)** | about +135,000 (2.7%) | **measured +176 an All page of 50** (278 against 102), **+358 a folder page** (735 against 377), with about 20% of rows in stories of 3: about +35,000 a day (0.7%) |
+| Grouped Recommended pages (`story_id` for the 500 candidates, plus members) | up to about +720 a page: **+0 to +110,000 (0 to 2.2%)**, depending on how many pages are Recommended | up to +330,000 (6.6%) | **measured +478 a Recommended page of 50** (1,478 against 1,000, 27 stories of 3 in 400 entries), under the +720 estimate |
 | **Reads** | **about 150,000 typical (3%), at most about 285,000 (5.7%)** | **about 335,000 to 665,000 (6.7% to 13.3%)** | |
 | Unread counts, topic counts, search, mark all as read, refresh | **0 extra** | 0 | unchanged queries |
 | Requests | one `groupEntries` call per embed run that stored something: about 100 to 130 (0.13%); bounded by the embed step's 3,000-entry daily cap at about 1,800 (1.8%) | same | |
 | Neurons | **0** | 0 | no AI call |
-| CPU | group invocation: decode up to 508 vectors and 8 × 500 dot products of 384 dimensions, estimated 3 to 5 ms; list grouping over at most 101 rows and their members, under 1 ms | | to measure, target p95 ≤ 5 ms |
+| CPU | group invocation: decode up to 508 vectors and 8 × 500 dot products of 384 dimensions, estimated 3 to 5 ms; list grouping over at most 101 rows and their members, under 1 ms | | **measured in workerd: p95 2.9 ms (median 2.2 ms) for decoding 508 vectors and 2,963 cosines of a full chunk; placing a page under the clock's 1 ms resolution.** Target p95 ≤ 5 ms met, `GROUP_CHUNK` stays 8 |
 | Storage | `story_id` on grouped entries (1 to 4 bytes; NULL is free) and their index rows (about 20 bytes) for about 210 days: about 25,000 rows, **about 0.5 MB (0.1%)** | about 1 MB | |
 | OPML import day (about 2,500 entries embedded once) | about +300 invocations, +316,000 reads (6.3%) and up to about +1,500 writes, once | | |
 
@@ -172,3 +172,14 @@ The CPU risk is the group invocation. If the measured p95 for a full chunk is ov
 - The owner reports wrong groupings after a week of use: re-run the replay on the reported week, tighten the constants.
 - Group-step reads pass 3% of the daily quota on 3 days in a week: run it every 15 minutes, or halve `STORY_CANDIDATES`.
 - A second user is added (TID-042): story labels are global, so no change; check B's read figures against real use.
+
+## Amendment 2026-12-10 (build): measured costs and two build changes
+
+Measured locally on workerd with local D1 (`apps/worker/test/story-cost.test.ts`, like TID-079 AC14). Local D1 counts rows read the way production bills them for these queries (checked against the plain-table estimates); the figures are in the table above.
+
+Two changes found by measuring, both inside this ADR's design and both cutting reads:
+
+- **The candidate read is two statements in one `DB.batch()`, not one `UNION`.** The first version read the newest 500 embeddings with a `UNION` of the batch's own entries and read 1,508 rows a call: the `UNION` made D1 read the pool twice. The newest 500 joined to `entries`, plus a small `IN (json_each)` statement for the batch, reads 1,064 rows and is still one subrequest.
+- **The member lookup starts from the stories, not from the user's rows.** Left alone, the planner walked every `user_entries` row of the user (about 840 rows read on 400 entries) for a list page. The query now starts from `json_each` of the story IDs, then `entries_story`, then the user's row by primary key (`CROSS JOIN` fixes the order), about 3 rows per member as the estimate said.
+
+Open for the orchestrator: `STORY_MIN_COSINE` (0.85) and `STORY_MEAN_MIN_COSINE` (0.80) are still the placeholders. The calibration replay is `apps/worker/scripts/replay-stories.mjs` (usage in its header). The replay runs one entry at a time against the 500 before it; production runs chunks of 8, which changes at most 7 entries of pool at the edges.
