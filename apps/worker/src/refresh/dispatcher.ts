@@ -25,6 +25,8 @@ export interface DispatcherDeps {
 
 export interface DispatchSummary {
   leased: number;
+  /** Seconds from the oldest leased `next_fetch_at` to now (0 when none leased): shows capacity running out (ADR 0025). */
+  lagS: number;
   fulfilled: number;
   rejected: number;
   cpuLimit: number;
@@ -42,7 +44,12 @@ export function classifyRejection(reason: unknown): FeedErrorCode {
 export async function runDispatcher(deps: DispatcherDeps): Promise<DispatchSummary> {
   const now = nowSeconds(deps.clock);
   const meter = new Meter();
-  const jobs = await leaseDueFeeds(deps.db, now, deps.batchSize ?? REFRESH_BATCH_SIZE, meter);
+  const { jobs, lagS } = await leaseDueFeeds(
+    deps.db,
+    now,
+    deps.batchSize ?? REFRESH_BATCH_SIZE,
+    meter,
+  );
 
   // A throw while starting a call (not only a rejection) must also settle as a failure.
   const results = await Promise.allSettled(
@@ -78,6 +85,7 @@ export async function runDispatcher(deps: DispatcherDeps): Promise<DispatchSumma
 
   return {
     leased: jobs.length,
+    lagS,
     fulfilled,
     rejected: failed.length,
     cpuLimit,

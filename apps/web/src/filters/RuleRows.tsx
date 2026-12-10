@@ -96,7 +96,7 @@ export function RuleRow({
         {note === 'delay' && (
           <p className="mt-0.5 flex gap-1.5 text-sm text-warning-subtle-fg">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <span>Delays all new articles by up to an hour.</span>
+            <span>Delays all new articles by up to 15 minutes.</span>
           </p>
         )}
       </div>

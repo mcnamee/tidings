@@ -81,8 +81,11 @@ export const HIDE_DAILY_SAVES = 30;
 export const HIDE_APPLY_UNREAD = 5_000;
 export const HIDE_APPLY_READ = 1_000;
 export const HIDDEN_COUNT_LIMIT = 1_000;
-/** A held article is released by maintenance when its entry was fetched longer ago than this. */
-export const HIDE_HOLD_RELEASE_S = 90 * 60;
+/**
+ * A held article is released by maintenance when its entry was fetched longer ago than this: 30 minutes,
+ * 2.5 times the longest normal wait for a tag (TID-087, ADR 0025; was 90 minutes).
+ */
+export const HIDE_HOLD_RELEASE_S = 30 * 60;
 
 /**
  * Q24 (owner answered 2026-12-09: wait until tagged). The single switch: when false, no article is ever

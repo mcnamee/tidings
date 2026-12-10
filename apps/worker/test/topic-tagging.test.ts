@@ -16,13 +16,14 @@ import {
   TAG_LOOKBACK_IDS,
   TAG_MAX_BATCHES,
   TAG_MORE_KEY,
+  TAG_SEEN_KEY,
   TAG_SPEND_KEY,
   TAG_TIMEOUT_MS,
   findUntagged,
   nearestTopic,
   runTagPending,
   tagNeurons,
-  tagStepDue,
+  tagTrigger,
   tagUpperBound,
   workersAiTagger,
   type TagResult,
@@ -134,6 +135,13 @@ const topicsOf = async (id: number) =>
     ?.topics ?? null;
 const counter = async (key: string) =>
   (await all<{ count: number }>('SELECT count FROM rate_limits WHERE key = ?', key))[0]?.count ?? 0;
+/** Puts the gate's marker at the newest entry, so the gate sees nothing waiting. */
+const markSeen = () =>
+  run(
+    'INSERT OR REPLACE INTO rate_limits (key, window_start, count) VALUES (?, ?, (SELECT MAX(id) FROM entries))',
+    TAG_SEEN_KEY,
+    NOW,
+  );
 const range = (from: number, n: number) => Array.from({ length: n }, (_, i) => from + i);
 
 const app = createApp({ clock: () => NOW_MS });
@@ -548,6 +556,7 @@ describe('work list: what the step picks up, and how many reads it costs', () =>
   it('with nothing to tag, a run is one bounded range read and writes nothing', async () => {
     await only([]);
     await env.DB.exec("DELETE FROM rate_limits WHERE key = 'ai:tagmore'");
+    await markSeen();
     const calls: Call[] = [];
     const s = await runTagPending(deps(fakeTagger((p) => everyone(p), undefined, calls)));
     expect(calls).toHaveLength(0);
@@ -572,7 +581,8 @@ describe('AC12 writes: 1 row per tagged entry, 2 per call for the counter', () =
     console.log(
       `tag run, 20 entries, model: rows_written ${s.rowsWritten}, rows_read ${s.rowsRead}`,
     );
-    expect(s.rowsWritten).toBe(20 + 2);
+    // 20 updates, 2 for the new ai:tag row (table and key), 2 for the new ai:tagseen marker (TID-087).
+    expect(s.rowsWritten).toBe(20 + 2 + 2);
     // The UPDATE alone: one row per entry (the column has no index).
     await only(twenty);
     const meta = await run(
@@ -662,6 +672,7 @@ describe('AC10 when the step runs', () => {
 
   it('runs at minute 41 of the hour and at no other minute while no backlog is flagged', async () => {
     await env.DB.exec("DELETE FROM rate_limits WHERE key = 'ai:tagmore'");
+    await markSeen();
     for (const minute of [0, 17, 40, 42, 59]) {
       const f = fake();
       await tick(at(minute), true, f.steps);
@@ -685,9 +696,10 @@ describe('AC10 when the step runs', () => {
     const g = fake();
     await tick(at(41), false, g.steps);
     expect(g.calls).not.toContain('tag');
-    expect(await tagStepDue(db, at(5))).toBe(true);
+    expect(await tagTrigger(db, at(5))).toBe('backlog');
     await run('UPDATE rate_limits SET count = 0 WHERE key = ?', TAG_MORE_KEY);
-    expect(await tagStepDue(db, at(5))).toBe(false);
+    await markSeen();
+    expect(await tagTrigger(db, at(5))).toBeNull();
   });
 
   it('the embed step is gated as before: every minute while a row is queued, independent of tagging', async () => {
@@ -826,10 +838,12 @@ describe('AC15 the entrypoint, its log line and the CPU of a 20-entry fallback r
         'event',
         'more',
         'neuronsCharged',
+        'oldestWaitS',
         'rowsRead',
         'rowsWritten',
         'tagFallback',
         'tagModel',
+        'trigger',
         'untagged',
         'upgraded',
       ].sort(),

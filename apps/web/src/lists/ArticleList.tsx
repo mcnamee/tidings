@@ -234,7 +234,7 @@ function HiddenCard({ onBack }: { onBack: () => void }) {
       </p>
       <p className="mt-1 text-sm text-fg-muted">
         Your filters keep these out of your lists and unread counts. Articles marked Waiting for
-        topics are held until Tidings has tagged them, usually within an hour.
+        topics are held until Tidings has tagged them, usually within 15 minutes.
       </p>
       <button
         type="button"

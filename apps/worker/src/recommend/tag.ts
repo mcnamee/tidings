@@ -10,6 +10,10 @@
  * prompt part is the bulk of a call's cost). Past the daily neuron cap, or when the call fails, an
  * article with an embedding gets one topic by cosine against the topic vectors. Every statement is
  * parameterised, and model output is only ever parsed as integers.
+ *
+ * When it runs (TID-087, ADR 0025): a gate in every dispatcher tick starts a prompt run once the oldest
+ * untagged article is {@link TAG_MIN_AGE_S} old and either {@link TAG_BATCH} are waiting or it has
+ * waited {@link TAG_MAX_WAIT_S}; the hourly sweep and a backlog flag still run the full step.
  */
 import { TOPICS, TOPICS_VERSION } from '@tidings/shared';
 import type { AiBinding } from '../../env';
@@ -43,6 +47,12 @@ export const TAG_UPGRADE_MIN_ROOM = 100;
 export const TAG_LOOKBACK_IDS = 5_000;
 /** UTC minute of the hourly run, clear of the :17 maintenance run. */
 export const TAG_FLUSH_MINUTE = 41;
+/** A prompt run waits until the oldest waiting article is this old (s): the embed step has stored its vector (TID-087, ADR 0025). */
+export const TAG_MIN_AGE_S = 120;
+/** ...and until either TAG_BATCH are waiting or the oldest has waited this long (s), so fetches share one call (Q27: 600). */
+export const TAG_MAX_WAIT_S = 600;
+/** How many entry IDs above the marker the gate and a prompt run look at (a primary-key range). */
+export const TAG_GATE_IDS = 200;
 /** Neurons per UTC day tagging may spend: 80% of the free 10,000 (owner decision 2026-11-26; measured use is about 2,000 on a normal day, the cap matters for catch-ups). With the embed cap (1,500) the two stay under the 10,000 free. */
 export const TAG_DAILY_NEURON_CAP = 8_000;
 /** Workers AI price for the model: neurons per million input and output tokens (spec 9.1). */
@@ -52,6 +62,8 @@ export const TAG_TIMEOUT_MS = 30_000;
 /** `rate_limits` keys: the day's tag spend, and "more work is waiting" (so the next minute runs again). */
 export const TAG_SPEND_KEY = 'ai:tag';
 export const TAG_MORE_KEY = 'ai:tagmore';
+/** `rate_limits` key whose `count` is the highest entry ID the last tag run covered (the gate's marker). */
+export const TAG_SEEN_KEY = 'ai:tagseen';
 const DAY = 86_400;
 
 export interface TagResult {
@@ -119,7 +131,11 @@ function addToCounter(key: string, now: number, n: number): Statement {
   );
 }
 
+/** Why a run started: the gate (`prompt`), the hourly minute (`sweep`) or a flagged backlog (`backlog`). */
+export type TagTrigger = 'prompt' | 'sweep' | 'backlog';
+
 export interface TagSummary {
+  trigger: TagTrigger;
   /** Entries found waiting this run. */
   entries: number;
   /** Model calls made. */
@@ -136,6 +152,8 @@ export interface TagSummary {
   rowsRead: number;
   /** Fallback tags replaced by the model's in the upgrade pass. */
   upgraded: number;
+  /** Seconds from the oldest newly tagged entry's `fetched_at` to the start of the run; null when none was tagged. */
+  oldestWaitS: number | null;
 }
 
 export interface TagDeps {
@@ -149,6 +167,10 @@ export interface TagDeps {
   sleep?: (ms: number) => Promise<void>;
   /** False turns the upgrade pass off (tests of the new-entry path). Default on. */
   upgrade?: boolean;
+  /** Why this run started. A prompt run reads only entries above the marker and never upgrades. Default `sweep`. */
+  trigger?: TagTrigger;
+  /** Neurons per UTC day the step may spend. Default {@link TAG_DAILY_NEURON_CAP}; tests lower it. */
+  dailyCap?: number;
 }
 
 const written = (m: Meta): number => Number(m.rows_written ?? 0);
@@ -173,22 +195,33 @@ interface Candidate {
   id: number;
   title: string | null;
   summary: string | null;
+  fetched_at: number;
 }
+
+/** The part of the work list that is read: IDs above `afterId` and within `range` of the newest. */
+export interface TagRange {
+  afterId?: number;
+  range?: number;
+}
+
+/** The untagged, linked, non-purged, not-empty entries above the marker: shared by the work list and the gate probe. */
+const UNTAGGED_IN_RANGE = `e.id > MAX(?1, (SELECT MAX(id) FROM entries) - ?2)
+          AND e.topics IS NULL AND e.purged_at IS NULL
+          AND (COALESCE(e.title, '') <> '' OR COALESCE(e.summary, '') <> '')
+          AND EXISTS (SELECT 1 FROM user_entries ue WHERE ue.entry_id = e.id)`;
 
 /**
  * Recent entries that are untagged, linked to some user (read or not), not purged and have text, newest
  * first. A primary-key range over the newest {@link TAG_LOOKBACK_IDS} IDs: bounded reads, no index.
  */
-export async function findUntagged(db: Db, limit: number) {
+export async function findUntagged(db: Db, limit: number, r: TagRange = {}) {
   return db.all<Candidate>(
     sql(
-      `SELECT e.id, e.title, e.summary FROM entries e
-        WHERE e.id > (SELECT MAX(id) FROM entries) - ?1
-          AND e.topics IS NULL AND e.purged_at IS NULL
-          AND (COALESCE(e.title, '') <> '' OR COALESCE(e.summary, '') <> '')
-          AND EXISTS (SELECT 1 FROM user_entries ue WHERE ue.entry_id = e.id)
-        ORDER BY e.id DESC LIMIT ?2`,
-      TAG_LOOKBACK_IDS,
+      `SELECT e.id, e.title, e.summary, e.fetched_at FROM entries e
+        WHERE ${UNTAGGED_IN_RANGE}
+        ORDER BY e.id DESC LIMIT ?3`,
+      r.afterId ?? 0,
+      r.range ?? TAG_LOOKBACK_IDS,
       limit,
     ),
   );
@@ -202,7 +235,7 @@ export async function findUntagged(db: Db, limit: number) {
 export async function findFallbackTagged(db: Db, limit: number) {
   return db.all<Candidate>(
     sql(
-      `SELECT e.id, e.title, e.summary FROM entries e
+      `SELECT e.id, e.title, e.summary, e.fetched_at FROM entries e
         WHERE e.id > (SELECT MAX(id) FROM entries) - ?1
           AND e.topics IS NOT NULL AND ((e.topics >> 24) & 3) = ?3 AND e.purged_at IS NULL
           AND (COALESCE(e.title, '') <> '' OR COALESCE(e.summary, '') <> '')
@@ -323,7 +356,11 @@ export async function runTagPending(deps: TagDeps): Promise<TagSummary> {
   const { db } = deps;
   const sleep = deps.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
   const now = Math.floor(deps.clock() / 1000);
+  const trigger = deps.trigger ?? 'sweep';
+  const prompt = trigger === 'prompt';
+  const cap = deps.dailyCap ?? TAG_DAILY_NEURON_CAP;
   const out: TagSummary = {
+    trigger,
     entries: 0,
     calls: 0,
     tagModel: 0,
@@ -334,14 +371,27 @@ export async function runTagPending(deps: TagDeps): Promise<TagSummary> {
     rowsWritten: 0,
     rowsRead: 0,
     upgraded: 0,
+    oldestWaitS: null,
   };
 
+  // Mark the entries this run covers before any model call (ADR 0025): the gate then finds nothing due,
+  // so an overlapping tick can't send the same articles in a second call, and an article the run can't
+  // tag never makes the gate fire again (the hourly sweep retries it).
+  const claim = await claimMarker(db, now, prompt, out);
+  if (claim === null) return out;
+
   const limit = TAG_BATCH * TAG_MAX_BATCHES;
-  const found = await findUntagged(db, limit + 1);
+  const found = await findUntagged(
+    db,
+    limit + 1,
+    prompt ? { afterId: claim.previous, range: TAG_GATE_IDS } : {},
+  );
   out.rowsRead += readRows(found.meta);
   const candidates = found.rows.slice(0, limit);
   out.entries = candidates.length;
-  out.more = found.rows.length > limit;
+  // A prompt run can't see IDs further back than its range: more may be waiting then too (as at the limit).
+  out.more = found.rows.length > limit || (prompt && claim.previous < claim.newest - TAG_GATE_IDS);
+  let oldestFetched: number | null = null;
 
   const spentRow =
     candidates.length > 0 || deps.upgrade !== false
@@ -366,7 +416,7 @@ export async function runTagPending(deps: TagDeps): Promise<TagSummary> {
       let charge = 0;
       let called = false;
 
-      if (modelWorks && spent + tagUpperBound(prompt) <= TAG_DAILY_NEURON_CAP) {
+      if (modelWorks && spent + tagUpperBound(prompt) <= cap) {
         called = true;
         out.calls++;
         try {
@@ -392,7 +442,10 @@ export async function runTagPending(deps: TagDeps): Promise<TagSummary> {
         } else {
           updates.push([c.id, packTopics(ids, SOURCE_MODEL)]);
           if (upgrade) out.upgraded++;
-          else out.tagModel++;
+          else {
+            out.tagModel++;
+            oldestFetched = Math.min(oldestFetched ?? c.fetched_at, c.fetched_at);
+          }
         }
       });
       if (needFallback.length > 0) {
@@ -412,6 +465,7 @@ export async function runTagPending(deps: TagDeps): Promise<TagSummary> {
           if (vectors && e) {
             updates.push([c.id, packTopics([nearestTopic(e, vectors)], SOURCE_EMBEDDING)]);
             out.tagFallback++;
+            oldestFetched = Math.min(oldestFetched ?? c.fetched_at, c.fetched_at);
           } else {
             out.untagged++;
           }
@@ -457,15 +511,18 @@ export async function runTagPending(deps: TagDeps): Promise<TagSummary> {
   // replace recent fallback tags with the model's, newest first, up to one run's worth.
   if (
     deps.upgrade !== false &&
+    !prompt &&
     !out.more &&
     out.tagFallback === 0 &&
     modelWorks &&
-    spent + TAG_UPGRADE_MIN_ROOM <= TAG_DAILY_NEURON_CAP
+    spent + TAG_UPGRADE_MIN_ROOM <= cap
   ) {
     const fallback = await findFallbackTagged(db, limit);
     out.rowsRead += readRows(fallback.meta);
     await tagChunks(fallback.rows, true);
   }
+
+  out.oldestWaitS = oldestFetched === null ? null : Math.max(0, now - oldestFetched);
 
   // Remember whether work is waiting, so the next minute's tick runs again (written only on a change).
   // Only when this run made progress: entries that can't be tagged (no valid answer, no embedding)
@@ -488,8 +545,109 @@ export async function runTagPending(deps: TagDeps): Promise<TagSummary> {
   return out;
 }
 
-/** True when the dispatcher should run the tag step now: the hourly minute, or a backlog is waiting. */
-export async function tagStepDue(db: Db, nowMs: number): Promise<boolean> {
-  if (new Date(nowMs).getUTCMinutes() === TAG_FLUSH_MINUTE) return true;
-  return readMoreFlag(db);
+/**
+ * Moves the `ai:tagseen` marker to the newest entry ID and returns the marker it replaced (0 when
+ * there was none) with the newest ID, or null when the run has nothing to do: no entries, a prompt run
+ * with nothing above the marker, or another run moved the marker first. A prompt run claims with a
+ * compare-and-set, so two overlapping ticks can't both take the same articles; a sweep or backlog run
+ * reads the whole range anyway and just sets it.
+ */
+async function claimMarker(
+  db: Db,
+  now: number,
+  prompt: boolean,
+  out: TagSummary,
+): Promise<{ previous: number; newest: number } | null> {
+  const read = await db.all<{ newest: number | null; seen: number | null }>(
+    sql(
+      'SELECT (SELECT MAX(id) FROM entries) AS newest, (SELECT count FROM rate_limits WHERE key = ?) AS seen',
+      TAG_SEEN_KEY,
+    ),
+  );
+  out.rowsRead += readRows(read.meta);
+  const row = read.rows[0];
+  const newest = row?.newest ?? null;
+  if (newest === null) return null;
+  const seen = row?.seen ?? null;
+  const previous = seen ?? 0;
+  if (prompt && newest <= previous) return null;
+  // A sweep or backlog run that finds the marker already there writes nothing.
+  if (!prompt && seen === newest) return { previous, newest };
+  let meta: Meta;
+  if (!prompt) {
+    meta = await db.run(
+      sql(
+        `INSERT INTO rate_limits (key, window_start, count) VALUES (?1, ?2, ?3)
+         ON CONFLICT (key) DO UPDATE SET count = excluded.count, window_start = excluded.window_start`,
+        TAG_SEEN_KEY,
+        now,
+        newest,
+      ),
+    );
+  } else if (seen === null) {
+    meta = await db.run(
+      sql(
+        `INSERT INTO rate_limits (key, window_start, count) VALUES (?1, ?2, ?3)
+         ON CONFLICT (key) DO NOTHING`,
+        TAG_SEEN_KEY,
+        now,
+        newest,
+      ),
+    );
+  } else {
+    meta = await db.run(
+      sql(
+        'UPDATE rate_limits SET count = ?1, window_start = ?2 WHERE key = ?3 AND count = ?4',
+        newest,
+        now,
+        TAG_SEEN_KEY,
+        seen,
+      ),
+    );
+  }
+  out.rowsWritten += written(meta);
+  if (prompt && Number(meta.changes ?? 0) === 0) return null;
+  return { previous, newest };
+}
+
+/**
+ * Whether the dispatcher should run the tag step now, and why (ADR 0025). Minute 41 is the hourly sweep
+ * and reads nothing. Otherwise one statement reads the backlog flag and the marker, and when there is no
+ * backlog one probe counts the untagged linked entries above the marker (a primary-key range of at
+ * most {@link TAG_GATE_IDS} IDs) and finds the oldest. A prompt run is due when the oldest is at least
+ * {@link TAG_MIN_AGE_S} old and either {@link TAG_BATCH} are waiting or it has waited
+ * {@link TAG_MAX_WAIT_S}. Null when nothing is due. The caller checks the `AI` binding first. `meter`, when
+ * given, collects the rows read and written (D1 meta), for tests.
+ */
+export async function tagTrigger(
+  db: Db,
+  nowMs: number,
+  meter?: { rowsRead: number; rowsWritten: number },
+): Promise<TagTrigger | null> {
+  if (new Date(nowMs).getUTCMinutes() === TAG_FLUSH_MINUTE) return 'sweep';
+  const { rows, meta } = await db.all<{ key: string; count: number }>(
+    sql('SELECT key, count FROM rate_limits WHERE key IN (?, ?)', TAG_MORE_KEY, TAG_SEEN_KEY),
+  );
+  if (meter) {
+    meter.rowsRead += readRows(meta);
+    meter.rowsWritten += written(meta);
+  }
+  const count = (key: string) => rows.find((r) => r.key === key)?.count ?? 0;
+  if (count(TAG_MORE_KEY) > 0) return 'backlog';
+  const probed = await db.all<{ n: number; oldest: number | null }>(
+    sql(
+      `SELECT COUNT(*) AS n, MIN(e.fetched_at) AS oldest FROM entries e WHERE ${UNTAGGED_IN_RANGE}`,
+      count(TAG_SEEN_KEY),
+      TAG_GATE_IDS,
+    ),
+  );
+  if (meter) {
+    meter.rowsRead += readRows(probed.meta);
+    meter.rowsWritten += written(probed.meta);
+  }
+  const probe = probed.rows[0];
+  if (!probe || probe.n < 1 || probe.oldest === null) return null;
+  const age = Math.floor(nowMs / 1000) - probe.oldest;
+  if (age < TAG_MIN_AGE_S) return null;
+  return probe.n >= TAG_BATCH || age >= TAG_MAX_WAIT_S ? 'prompt' : null;
 }

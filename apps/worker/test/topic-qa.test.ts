@@ -150,6 +150,11 @@ describe('TID-077 AC6: the cap boundary is exact', () => {
 
   it('AC6: the counter is not touched by a run with nothing to tag', async () => {
     await only([]);
+    await run(
+      'INSERT OR REPLACE INTO rate_limits (key, window_start, count) VALUES (?, ?, (SELECT MAX(id) FROM entries))',
+      'ai:tagseen',
+      NOW,
+    );
     const s = await runTagPending(deps(async () => ({ text: '' })));
     expect(s).toMatchObject({ entries: 0, calls: 0, rowsWritten: 0 });
     expect(await counter(TAG_SPEND_KEY)).toBe(0);

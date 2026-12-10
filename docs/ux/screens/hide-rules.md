@@ -2,6 +2,8 @@
 
 Story: TID-079 (owner request 2026-12-09, ADR 0023, spec §3.10 FR-HR-1 to FR-HR-8, §7.10, §8.10, §8.5, §11.1). Designed 2026-12-09, before build. Branch `tid-079-hide-rules-ux`.
 
+**Updated 2026-12-10 (TID-087, ADR 0025):** topics are now tagged within about 12 minutes, so every wait note says 15 minutes, not 60 (the four strings listed in ADR 0025 section 3, and the matching alternative copy). Layout and states are unchanged.
+
 Owner's words (2026-12-09, the two cases this design is checked against): in World news and Australian news "I don't care about any sport", and in the deals feed OzBargain puts state tags such as **[QLD]** in the title and "I'd like to auto hide" those. "Any filter placed on feeds (be it a single feed or a folder of feeds) should automatically be inherited by the 'all articles' feed."
 
 Read with `../DESIGN_SYSTEM.md` (tokens; section 15 the glass header; **section 16 is new in this story**), `../FLOWS.md` (1.3 route map, 1.5a Filters panel, 2.11 this journey), `manage.md`, `topics.md` (the Settings sub-page pattern), `search.md` (result rows). Everything is CSS classes and CSSOM only (no `style` attributes, CSP). **No new colour tokens.**
@@ -109,8 +111,8 @@ With a topic chosen the middle changes (screen 2):
 | Folder                                |
 | [ World news                   v ]    |
 | (i) New articles in World news show   |  info banner (the wait note)
-|     up to an hour late, while Tidings |
-|     works out their topic.            |
+|     up to 15 minutes late, while      |
+|     Tidings works out their topic.    |
 ```
 
 ### A2. Controls
@@ -160,14 +162,14 @@ Rules for when it runs:
 
 ### A4. The wait note (held articles, Q24 default)
 
-A topic filter needs the article's topic, and topics arrive up to an hour after the article (§7.9). Under the default (ADR 0023 §4, wait until tagged), articles in a topic filter's scope are held until tagged. Keyword filters are never delayed. The editor says so as soon as it is true. The live region means a screen reader hears it appear.
+A topic filter needs the article's topic, and topics usually arrive within 15 minutes of the article (§7.9, ADR 0025). Under the default (ADR 0023 §4, wait until tagged), articles in a topic filter's scope are held until tagged. Keyword filters are never delayed. The editor says so as soon as it is true. The live region means a screen reader hears it appear.
 
 | Kind | Where | Note |
 |---|---|---|
 | Keyword | any | none |
-| Topic | not chosen yet | info: **New articles show up to an hour late, while Tidings works out their topic.** |
-| Topic | A folder or A feed (chosen) | info, naming it: **New articles in World news show up to an hour late, while Tidings works out their topic.** (the folder's or feed's name; a very long name is truncated to 40 characters with an ellipsis here) |
-| Topic | **All feeds** | **warning** (`TriangleAlert`, `bg-warning-subtle`): **Every new article will wait.** Tidings works out each article's topic before this filter can apply, usually within an hour. Everything you follow will arrive up to an hour late. A keyword filter has no delay. |
+| Topic | not chosen yet | info: **New articles show up to 15 minutes late, while Tidings works out their topic.** |
+| Topic | A folder or A feed (chosen) | info, naming it: **New articles in World news show up to 15 minutes late, while Tidings works out their topic.** (the folder's or feed's name; a very long name is truncated to 40 characters with an ellipsis here) |
+| Topic | **All feeds** | **warning** (`TriangleAlert`, `bg-warning-subtle`): **Every new article will wait.** Tidings works out each article's topic before this filter can apply, usually within 15 minutes. Everything you follow will arrive up to 15 minutes late. A keyword filter has no delay. |
 
 The "All feeds" warning is not a confirmation step: Save is not blocked. It is bold at the first words and uses a different colour and icon from the info note so it cannot be read as the same thing. The same warning appears as one line on the filter's row afterwards (B2). If the owner answers Q24 "show then hide", see the table at the end.
 
@@ -281,9 +283,9 @@ Mock-ups: sheet 3, screens 8 and 9; sheet 6, screens 17 and 18. Chrome: Back dis
 | Intro | `text-base text-fg-muted`: **Hide a topic or a word from your lists. Hidden articles stay out of All articles and your unread counts.** |
 | Groups | One card per scope that has at least one filter: **All feeds** first, then **folders A to Z**, then **feeds A to Z** (case-insensitive, as Manage). A scope with none is not listed. Each card is a `section` labelled by its heading. Card: `rounded-md border border-line bg-surface`; heading row `min-h-11 px-3`, an `h2` (`text-base font-semibold`, truncates), a decorative icon (`Globe`, `Folder`, `Rss`, `size-5 text-fg-muted`) and a `text-sm text-fg-muted` word at the right: nothing for All feeds, **Folder**, **Feed**. Rows are `divide-y divide-line`. |
 | Rule row | `min-h-14`, a text column and **Edit** and **Delete** icon buttons, each `size-11` (the Manage folder row pattern). Line 1 `text-base font-medium`, `break-words`: the topic name (**Sport**) or the keyword in quotes (**&ldquo;[QLD]&rdquo;**). Line 2 `text-sm text-fg-muted`: **Topic**, **Keyword in title**, or **Keyword in title or summary**. A keyword is text (React escapes it) and `break-all` if it has no break. Within a scope, oldest first (the API order). |
-| All-feeds topic warning | A topic filter on All feeds has a third line: `TriangleAlert` + **Delays all new articles by up to an hour.** (`text-sm text-warning-subtle-fg`, icon plus words). |
+| All-feeds topic warning | A topic filter on All feeds has a third line: `TriangleAlert` + **Delays all new articles by up to 15 minutes.** (`text-sm text-warning-subtle-fg`, icon plus words). |
 | Edit, Delete names | `aria-label` **Edit filter: hide Sport in World news** / **Delete filter: hide &ldquo;[QLD]&rdquo; in Deals**. For All feeds, "in All feeds". |
-| About filters | An `h2` and four bullets (`text-sm text-fg-muted`): (1) **Keywords match the exact text anywhere, even inside a word. A to Z ignore capitals; accents and symbols match as typed.** (2) **Topic filters wait for each new article to be tagged, usually within an hour. Keyword filters apply at once.** (3) **Hidden articles aren't deleted. In any list, open Filters and turn on Show hidden.** (4) **Deleting a filter brings its articles back.** |
+| About filters | An `h2` and four bullets (`text-sm text-fg-muted`): (1) **Keywords match the exact text anywhere, even inside a word. A to Z ignore capitals; accents and symbols match as typed.** (2) **Topic filters wait for each new article to be tagged, usually within 15 minutes. Keyword filters apply at once.** (3) **Hidden articles aren't deleted. In any list, open Filters and turn on Show hidden.** (4) **Deleting a filter brings its articles back.** |
 
 Empty (screen 17): the Add filter button, and below it a centred block: **No filters yet** (title, `text-lg font-semibold`) with the body **Hide Sport from a news folder, or a [QLD] tag from a deals feed. A filter applies to new articles too.** No "About filters" list when there is nothing to explain.
 
@@ -410,8 +412,8 @@ Screen 14. The route is the list's own (`/all`, `/folders/:id`, `/feeds/:id`) wi
 | | your lists and unread counts.     | |
 | | Articles marked Waiting for       | |
 | | topics are held until Tidings has | |
-| | tagged them, usually within an    | |
-| | hour.                             | |
+| | tagged them, usually within 15    | |
+| | minutes.                          | |
 | | [      Back to normal list      ] | |
 | +-----------------------------------+ |
 | [img] Lewis Hamilton wins the sprint  |
@@ -429,7 +431,7 @@ Screen 14. The route is the list's own (`/all`, `/folders/:id`, `/feeds/:id`) wi
 |---|---|
 | Header | Title is the list's name. The **second line** (the slot that shows "31 unread" in the normal list) reads **Hidden articles**. The tick (Mark all as read) is not shown. The Search and Filters buttons stay; Filters has the accent dot. Document title **Hidden - World news - Tidings**. The h1 is unchanged; the second line is the usual sibling `<p>`. |
 | Topic chips | Not shown (All articles). |
-| Mode card | The first thing in the list's content, scrolls away with it. `rounded-md border border-line bg-surface p-3`. A `section` with `aria-label="Hidden articles"`; its title line is a `<p>` (an `h2` would join the article titles in the heading list). `EyeOff` icon + **Hidden articles** (`text-base font-semibold`), then `text-sm text-fg-muted`: **Your filters keep these out of your lists and unread counts. Articles marked Waiting for topics are held until Tidings has tagged them, usually within an hour.** Then **Back to normal list** (full width, `min-h-11`, `border border-line-strong bg-surface`). It spans the whole grid from `lg` (`lg:col-span-full`). |
+| Mode card | The first thing in the list's content, scrolls away with it. `rounded-md border border-line bg-surface p-3`. A `section` with `aria-label="Hidden articles"`; its title line is a `<p>` (an `h2` would join the article titles in the heading list). `EyeOff` icon + **Hidden articles** (`text-base font-semibold`), then `text-sm text-fg-muted`: **Your filters keep these out of your lists and unread counts. Articles marked Waiting for topics are held until Tidings has tagged them, usually within 15 minutes.** Then **Back to normal list** (full width, `min-h-11`, `border border-line-strong bg-surface`). It spans the whole grid from `lg` (`lg:col-span-full`). |
 | Rows | The normal `ArticleRow` (same layouts, grid from `lg`), read and unread both, **read rows keep the read styling** (muted, normal weight) and unread keep the dot and bold. Hidden is **not** shown by dimming (dimming already means read). Newest first. |
 | Reason line | A third line in the row's text column, after the title (and summary) and the meta line: a 16 px `EyeOff` (or `Clock` for held), `text-sm leading-snug text-fg-muted`, up to 2 lines. Icon plus words, never colour. It is inside the row's link, so it is part of the row's accessible name. |
 | Mark read on scroll | **Off** in this mode (as in search: this is a place to look, not a reading queue; hidden articles are not in your counts). Opening an article follows the setting "Mark as read when opened". Pull to refresh stays as everywhere. |
@@ -543,7 +545,7 @@ Computed contrast for the pairs this screen uses (from the tokens in DESIGN_SYST
 |---|---|
 | Settings row | **Filters** / **None yet** / **3 filters** / **1 filter** |
 | Page | **Filters**; **Add filter**; **Hide a topic or a word from your lists. Hidden articles stay out of All articles and your unread counts.**; kinds **Folder**, **Feed** |
-| Row | **Topic**; **Keyword in title**; **Keyword in title or summary**; **Delays all new articles by up to an hour.** |
+| Row | **Topic**; **Keyword in title**; **Keyword in title or summary**; **Delays all new articles by up to 15 minutes.** |
 | About filters | **About filters**; the four bullets in B2 |
 | Empty | **No filters yet**; **Hide Sport from a news folder, or a [QLD] tag from a deals feed. A filter applies to new articles too.** |
 | Editor | **Add filter**; **Edit filter**; **Hide articles by**; **Topic**; **Keyword**; **Choose a topic**; **Look in**; **Title**; **Title or summary**; **The summary is the start of the article, about 300 characters.**; **Where**; **All feeds**; **A folder**; **A feed**; **Folder**; **Feed**; **Choose a folder**; **Choose a feed**; **You have no folders yet.**; **You aren't following any feeds yet.**; **Loading topics...**; **Couldn't load topics**; **Try again**; **Save filter**; **Saving...**; **Cancel** |
@@ -576,11 +578,11 @@ Held articles no longer exist, so these strings and states go:
 
 | Remove | Replace with |
 |---|---|
-| The A4 wait notes, including the All feeds warning | One info note under a topic choice: **New articles may show for up to an hour before this filter hides them.** |
-| The row warning **Delays all new articles by up to an hour.** | nothing |
+| The A4 wait notes, including the All feeds warning | One info note under a topic choice: **New articles may show for up to 15 minutes before this filter hides them.** |
+| The row warning **Delays all new articles by up to 15 minutes.** | nothing |
 | **Waiting for topics** and the clock reason | nothing (every hidden row is "Hidden by ...") |
 | The mode card's second sentence | nothing |
-| About filters, bullet 2 | **Topic filters apply once Tidings has tagged an article, usually within an hour. Keyword filters apply at once.** |
+| About filters, bullet 2 | **Topic filters apply once Tidings has tagged an article, usually within 15 minutes. Keyword filters apply at once.** |
 | Show hidden count includes held | counts hidden only |
 
 Nothing else in this spec changes.

@@ -259,7 +259,7 @@ Full spec, states, copy and mock-ups: `screens/search.md`. In short:
 Full spec, states, copy and mock-ups: `screens/hide-rules.md`. In short:
 
 1. **[Settings]** -> Reading -> **Filters** row -> **[Filters]** `/settings/filters` -> **Add filter**. Or in **[Manage]**: a folder's eye-off button, or a feed's options sheet -> **Filters** -> **Add filter** (the scope is preset to that folder or feed).
-2. The **editor sheet**: choose **Topic** (pick one of the topics) or **Keyword** (type it; **Title** or **Title or summary**), then **Where**: **All feeds**, **A folder** or **A feed**. A line at the foot says how many of your articles it would hide now. A topic filter says new articles may show up to an hour late (a stronger warning for All feeds). **Save filter**.
+2. The **editor sheet**: choose **Topic** (pick one of the topics) or **Keyword** (type it; **Title** or **Title or summary**), then **Where**: **All feeds**, **A folder** or **A feed**. A line at the foot says how many of your articles it would hide now. A topic filter says new articles may show up to 15 minutes late (a stronger warning for All feeds). **Save filter**.
    - (refused for today's change limit) a banner in the sheet says when to try again; nothing is saved.
 3. The articles leave the list, the folder, All articles and the unread counts. A toast says how many: "Filter added. 38 articles hidden."
 4. To see what was hidden: a list's **Filters** panel -> **Show hidden** (with the count). The list becomes the hidden list: each row says why ("Hidden by Sport · World news folder", or "Waiting for topics"). **Back to normal list** (or the switch) leaves it.

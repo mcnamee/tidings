@@ -5,6 +5,7 @@ import { createFakeFetch, createFixedClock } from '@tidings/test-utils';
 import { Db, sql } from '../src/db';
 import {
   CPU_LIMIT_MESSAGE,
+  FETCH_INTERVAL_S,
   FeedRefresher,
   handleScheduled,
   PARKED_AT,
@@ -74,7 +75,7 @@ describe('lease (AC1, AC7, AC11)', () => {
     expect(seen.sort((a, b) => a - b)).toEqual(ids.slice(0, 20));
     for (const id of ids.slice(0, 20)) {
       expect(await feedRow(id)).toMatchObject({
-        next_fetch_at: NOW + 1800,
+        next_fetch_at: NOW + FETCH_INTERVAL_S,
         last_attempt_at: NOW,
       });
     }
@@ -228,9 +229,14 @@ describe('real fan-out through ctx.exports (ADR 0004, AC12 logic)', () => {
     expect(await count('entries', 'feed_id = 3')).toBe(4);
     for (let n = 1; n <= 3; n++) expect((await feedRow(n)).state).toBe('ok');
     // (TID-067: the embed step may log after it, so look through the lines.)
-    expect(
-      log.mock.calls.some((c) => String(c[0]).includes('"leased":3,"fulfilled":3,"rejected":0')),
-    ).toBe(true);
+    const dispatch = log.mock.calls
+      .map((c) => String(c[0]))
+      .filter((l) => l.includes('"refresh_dispatch"'))
+      .map((l) => JSON.parse(l) as Record<string, unknown>);
+    expect(dispatch).toHaveLength(1);
+    expect(dispatch[0]).toMatchObject({ leased: 3, fulfilled: 3, rejected: 0 });
+    // TID-087: the log line carries lagS (all three were due at 0, so the lag is the clock itself).
+    expect(dispatch[0]).toHaveProperty('lagS');
   });
 
   it('a real RPC rejection from the callee is recorded as internal by the dispatcher', async () => {

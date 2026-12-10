@@ -167,6 +167,15 @@ describe('AC1: a direct feed URL', () => {
     expect(list[0]?.feedUrl).toBe(FEED);
   });
 
+  it('TID-087 AC2: the new feeds row is created at the 15-minute interval, not the column default', async () => {
+    fx.fake.serveFeed(FEED, rss(items(1, 3)));
+    await subscribe('u1', { url: FEED });
+    const row = await db.first<{ fetch_interval_s: number }>(
+      sql('SELECT fetch_interval_s FROM feeds WHERE url = ?', FEED),
+    );
+    expect(row?.fetch_interval_s).toBe(900);
+  });
+
   it('a feed:// address and a fragment are canonicalised before the feed row is made', async () => {
     fx.fake.serveFeed(FEED, rss(items(1, 2)));
     const { res, json } = await subscribe('u1', { url: 'feed://FEED.example.com:443/rss.xml#top' });
@@ -286,13 +295,13 @@ describe('AC3: already subscribed', () => {
 });
 
 describe('AC4: a feed another user already has', () => {
-  it('fetched within 30 minutes: no origin fetch, the newest 10 existing entries are linked', async () => {
+  it('fetched 14 minutes ago (within one 15-minute interval): no origin fetch, the newest 10 existing entries are linked', async () => {
     await addUser('u2');
     fx.fake.serveFeed(FEED, rss(items(1, 15)));
     await subscribe('u1', { url: FEED });
     const fetchesBefore = fx.fake.calls.length;
     const jobsBefore = jobs.length;
-    fx.clock.advance(10 * MINUTE);
+    fx.clock.advance(14 * MINUTE);
 
     const { res, json } = await subscribe('u2', { url: FEED });
 
@@ -310,12 +319,12 @@ describe('AC4: a feed another user already has', () => {
     expect(await ids('u2')).toHaveLength(10);
   });
 
-  it('fetched more than 30 minutes ago: the refresher runs, and the user still gets the existing items', async () => {
+  it('fetched 16 minutes ago (TID-087 AC6, was 30): the refresher runs, and the user still gets the existing items', async () => {
     await addUser('u2');
     fx.fake.serveFeed(FEED, rss(items(1, 15)));
     await subscribe('u1', { url: FEED });
     const jobsBefore = jobs.length;
-    fx.clock.advance(31 * MINUTE);
+    fx.clock.advance(16 * MINUTE);
 
     const { res, json } = await subscribe('u2', { url: FEED });
 

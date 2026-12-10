@@ -8,6 +8,7 @@ import type {
   ImportOpmlResponse,
   SubscriptionsResponse,
 } from '@tidings/shared';
+import { IMPORT_FIRST_FETCH_DAILY_CAP } from '@tidings/shared';
 import { DAY, MINUTE } from '@tidings/test-utils';
 import { createApp } from '../src/api/app';
 import { SESSION_COOKIE } from '../src/auth/session';
@@ -168,7 +169,7 @@ describe('AC3: nothing is fetched during import; first fetches are staggered 20 
   it('never calls fetch, and every new feed is due within ceil(n / 20) minutes', async () => {
     const outbound = vi.fn(() => Promise.resolve(new Response('', { status: 500 })));
     vi.stubGlobal('fetch', outbound);
-    const all = feeds(1, 250);
+    const all = feeds(1, 200);
     for (const req of inChunks(all)) await importOpml('u1', req);
 
     expect(outbound).not.toHaveBeenCalled();
@@ -176,12 +177,17 @@ describe('AC3: nothing is fetched during import; first fetches are staggered 20 
     const { rows } = await db.all<{ next_fetch_at: number; state: string }>(
       sql('SELECT next_fetch_at, state FROM feeds'),
     );
-    expect(rows).toHaveLength(250);
+    expect(rows).toHaveLength(200);
+    // TID-087 AC2: every imported feeds row is created at the 15-minute interval.
+    const intervals = await db.all<{ fetch_interval_s: number }>(
+      sql('SELECT DISTINCT fetch_interval_s FROM feeds'),
+    );
+    expect(intervals.rows).toEqual([{ fetch_interval_s: 900 }]);
     const t = nowS();
     for (const r of rows) {
       expect(r.state).toBe('pending');
       expect(r.next_fetch_at).toBeGreaterThanOrEqual(t);
-      expect(r.next_fetch_at).toBeLessThan(t + Math.ceil(250 / 20) * 60);
+      expect(r.next_fetch_at).toBeLessThan(t + Math.ceil(200 / 20) * 60);
     }
     // 20 a minute: no minute holds more than 20 feeds.
     const perMinute = new Map<number, number>();
@@ -325,23 +331,24 @@ describe('AC8: write cost of 250 imported feeds with 50 items each, then their f
   }, 180_000);
 });
 
-describe('AC9: 250 import first fetches per UTC day, the rest from 00:05 UTC tomorrow', () => {
+describe('AC9: 200 import first fetches per UTC day (TID-087, was 250), the rest from 00:05 UTC tomorrow', () => {
   const tomorrow = () => (Math.floor(nowS() / 86400) + 1) * 86400;
 
-  it('a 300-feed import schedules 250 today and defers 50', async () => {
+  it('a 260-feed import schedules 200 today and defers 60 (IMPORT_FIRST_FETCH_DAILY_CAP = 200)', async () => {
+    expect(IMPORT_FIRST_FETCH_DAILY_CAP).toBe(200);
     const results: ImportOpmlResponse[] = [];
-    for (const req of inChunks(feeds(1, 300))) results.push((await importOpml('u1', req)).json);
-    expect(results.reduce((n, j) => n + j.created, 0)).toBe(300);
-    expect(results.reduce((n, j) => n + j.deferred, 0)).toBe(50);
+    for (const req of inChunks(feeds(1, 260))) results.push((await importOpml('u1', req)).json);
+    expect(results.reduce((n, j) => n + j.created, 0)).toBe(260);
+    expect(results.reduce((n, j) => n + j.deferred, 0)).toBe(60);
 
     const { rows } = await db.all<{ next_fetch_at: number }>(
       sql('SELECT next_fetch_at FROM feeds ORDER BY next_fetch_at'),
     );
     const today = rows.filter((r) => r.next_fetch_at < tomorrow());
     const later = rows.filter((r) => r.next_fetch_at >= tomorrow());
-    expect(today).toHaveLength(250);
-    expect(later).toHaveLength(50);
-    // From 00:05, 20 a minute: 50 feeds fit in minutes 0 to 2.
+    expect(today).toHaveLength(200);
+    expect(later).toHaveLength(60);
+    // From 00:05, 20 a minute: 60 feeds fit in minutes 0 to 2.
     for (const r of later) {
       expect(r.next_fetch_at).toBeGreaterThanOrEqual(tomorrow() + 300);
       expect(r.next_fetch_at).toBeLessThan(tomorrow() + 300 + 3 * 60);
@@ -349,15 +356,15 @@ describe('AC9: 250 import first fetches per UTC day, the rest from 00:05 UTC tom
   });
 
   it('a later import the same day is deferred entirely; the next day the budget is fresh', async () => {
-    for (const req of inChunks(feeds(1, 250))) await importOpml('u1', req);
-    const more = await importOpml('u1', { folders: [], feeds: feeds(251, 270) });
+    for (const req of inChunks(feeds(1, 200))) await importOpml('u1', req);
+    const more = await importOpml('u1', { folders: [], feeds: feeds(201, 220) });
     expect(more.json).toMatchObject({ created: 20, deferred: 20 });
 
-    // Tomorrow's 20 are already booked, so 230 more fit before the cap moves on again.
+    // Tomorrow's 20 are already booked, so 180 more fit before the cap moves on again.
     fx.clock.advance(DAY);
-    const next = await importOpml('u1', { folders: [], feeds: feeds(271, 370) });
+    const next = await importOpml('u1', { folders: [], feeds: feeds(221, 320) });
     expect(next.json.created).toBe(100);
-    // 20 pending feeds from yesterday are due today, plus 100 new: all within today's 250.
+    // 20 pending feeds from yesterday are due today, plus 100 new: all within today's 200.
     expect(next.json.deferred).toBe(0);
   });
 

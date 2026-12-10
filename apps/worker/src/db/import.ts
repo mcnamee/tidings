@@ -4,7 +4,7 @@
  * Every query that touches user data is scoped by `user_id` (spec 10.8).
  */
 import { FOLDER_LIMIT, type FeedState } from '@tidings/shared';
-import { PARKED_AT } from '../refresh/backoff';
+import { FETCH_INTERVAL_S, PARKED_AT } from '../refresh/backoff';
 import { Db, sql, type Statement } from './client';
 import { listFolders } from './subscriptions';
 
@@ -167,8 +167,8 @@ export async function insertImported(
   )) {
     statements.push(
       sql(
-        `INSERT INTO feeds (url, next_fetch_at, state, created_at)
-         VALUES ${part.map(() => "(?, ?, 'pending', ?)").join(', ')}
+        `INSERT INTO feeds (url, next_fetch_at, state, created_at, fetch_interval_s)
+         VALUES ${part.map(() => `(?, ?, 'pending', ?, ${FETCH_INTERVAL_S})`).join(', ')}
          ON CONFLICT (url) DO NOTHING`,
         ...part.flatMap((r) => [r.url, r.nextFetchAt ?? p.now, p.now]),
       ),

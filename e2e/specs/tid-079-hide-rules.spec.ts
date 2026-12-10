@@ -95,7 +95,7 @@ test('Sport in the World news folder: added from Manage, gone from the folder an
   await editor.locator('select[data-field="topic"]').selectOption({ label: 'Sport' });
   await expect(
     editor.getByText(
-      'New articles in World news show up to an hour late, while Tidings works out their topic.',
+      'New articles in World news show up to 15 minutes late, while Tidings works out their topic.',
     ),
   ).toBeVisible();
   await expect(editor.getByTestId('rule-preview')).toHaveText(
