@@ -12,7 +12,7 @@ import {
   type Folder,
   type Subscription,
 } from '@tidings/shared';
-import { PARKED_AT } from '../refresh/backoff';
+import { FETCH_INTERVAL_S, PARKED_AT } from '../refresh/backoff';
 import { Db, sql, type SqlValue, type Statement } from './client';
 import { notDuplicateOf } from './dedup';
 import { indexLinkedEntries } from '../search/index-sql';
@@ -210,11 +210,12 @@ export function linkNewestStatements(p: FeedAttach): Statement[] {
 export async function createSubscription(db: Db, p: CreateSubscription): Promise<boolean> {
   const statements: Statement[] = [
     sql(
-      `INSERT INTO feeds (url, next_fetch_at, state, created_at) VALUES (?, ?, 'pending', ?)
-       ON CONFLICT (url) DO NOTHING`,
+      `INSERT INTO feeds (url, next_fetch_at, state, created_at, fetch_interval_s)
+       VALUES (?, ?, 'pending', ?, ?) ON CONFLICT (url) DO NOTHING`,
       p.feedUrl,
       p.now + p.jitterS,
       p.now,
+      FETCH_INTERVAL_S,
     ),
     sql(
       `INSERT INTO subscriptions (id, user_id, feed_id, folder_id, title_override, created_at)
@@ -257,11 +258,12 @@ export async function changeSubscriptionFeed(
   const moved = `EXISTS (SELECT 1 FROM subscriptions WHERE ${MINE} AND feed_id = ${newFeed})`;
   const results = await db.batch([
     sql(
-      `INSERT INTO feeds (url, next_fetch_at, state, created_at) VALUES (?, ?, 'pending', ?)
-       ON CONFLICT (url) DO NOTHING`,
+      `INSERT INTO feeds (url, next_fetch_at, state, created_at, fetch_interval_s)
+       VALUES (?, ?, 'pending', ?, ?) ON CONFLICT (url) DO NOTHING`,
       p.feedUrl,
       p.now + p.jitterS,
       p.now,
+      FETCH_INTERVAL_S,
     ),
     sql(
       `UPDATE subscriptions SET feed_id = ${newFeed}

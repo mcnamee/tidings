@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { feedErrorMessage, isFeedErrorCode } from '@tidings/shared';
 import { generatedFeed } from '../../../e2e/fixtures/generate-feeds';
 import { sql } from '../src/db';
-import { PARKED_AT, refreshFeed } from '../src/refresh';
+import { FETCH_INTERVAL_S, PARKED_AT, refreshFeed } from '../src/refresh';
 import {
   count,
   createFixture,
@@ -63,7 +63,7 @@ describe('success path (AC4) and write budget (spec 9.4, 9.5)', () => {
       last_new_entry_at: NOW(),
       title: 'Test feed',
       site_url: 'https://site.example.com/',
-      next_fetch_at: NOW() + 1800,
+      next_fetch_at: NOW() + FETCH_INTERVAL_S,
     });
     expect(row.body_hash).toMatch(/^[0-9a-f]{64}$/);
 

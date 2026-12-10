@@ -157,6 +157,17 @@ describe('changing the address', () => {
     expect(await count('subscriptions', 'user_id = ?', 'u1')).toBe(1);
   });
 
+  it('TID-087 AC2: the new feeds row is created at the 15-minute interval, not the column default', async () => {
+    fx.fake.serveFeed(OLD, rss(items(1, 3)));
+    const before = await subscribeTo('u1', OLD);
+    fx.fake.serveFeed(NEW, rss(items(1, 3).map((i) => ({ ...i, guid: `n-${i.guid}` }))));
+    expect((await change('u1', before.id, NEW)).res.status).toBe(200);
+    const row = await db.first<{ fetch_interval_s: number }>(
+      sql('SELECT fetch_interval_s FROM feeds WHERE url = ?', NEW),
+    );
+    expect(row?.fetch_interval_s).toBe(900);
+  });
+
   it('never edits the old shared feed row, and leaves other followers on it', async () => {
     await addUser('u2');
     fx.fake.serveFeed(OLD, rss(items(1, 3)));

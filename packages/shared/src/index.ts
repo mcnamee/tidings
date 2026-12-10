@@ -297,8 +297,8 @@ export interface AlreadySubscribedDetails {
 
 /** Spec 8.7, FR-OP-1: feeds per `POST /api/import/opml`. */
 export const IMPORT_CHUNK_SIZE = 100;
-/** ADR 0013 decision 5: import first fetches per UTC day; the rest start from 00:05 UTC the next day. */
-export const IMPORT_FIRST_FETCH_DAILY_CAP = 250;
+/** ADR 0013 decision 5, amended by ADR 0025 (TID-087; was 250): import first fetches per UTC day; the rest start from 00:05 UTC the next day. */
+export const IMPORT_FIRST_FETCH_DAILY_CAP = 200;
 
 export interface ImportFeed {
   xmlUrl: string;

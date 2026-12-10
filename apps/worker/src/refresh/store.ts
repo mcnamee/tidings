@@ -48,13 +48,29 @@ interface LeaseRow {
  * Spec §7.1: one statement moves `next_fetch_at` forward for the oldest-due feeds, so overlapping
  * ticks can never lease the same feed. `gone` feeds are never leased; unsubscribed feeds sit at
  * {@link PARKED_AT} and are not due.
+ *
+ * `lagS` (TID-087, ADR 0025) is `now` minus the oldest `next_fetch_at` among the feeds leased, 0 when
+ * none were. `UPDATE ... RETURNING` only sees the new row, so the oldest due time is read first. That
+ * is one more scan of `feeds` (no index) on a tick with something due, and the lease is skipped when
+ * nothing is: an idle tick still scans once. The read is for the log line only; the lease statement is
+ * what keeps overlapping ticks apart.
  */
 export async function leaseDueFeeds(
   db: Db,
   now: number,
   batchSize: number,
   meter: Meter,
-): Promise<RefreshJob[]> {
+): Promise<{ jobs: RefreshJob[]; lagS: number }> {
+  const oldest = await db.all<{ oldest: number | null }>(
+    sql(
+      `SELECT MIN(next_fetch_at) AS oldest FROM feeds
+        WHERE next_fetch_at <= ? AND state != 'gone'`,
+      now,
+    ),
+  );
+  meter.add(oldest.meta);
+  const oldestDue = oldest.rows[0]?.oldest ?? null;
+  if (oldestDue === null) return { jobs: [], lagS: 0 };
   const { rows, meta } = await db.all<LeaseRow>(
     sql(
       `UPDATE feeds
@@ -74,7 +90,7 @@ export async function leaseDueFeeds(
     ),
   );
   meter.add(meta);
-  return rows
+  const jobs = rows
     .map((r) => ({
       feedId: r.id,
       url: r.url,
@@ -91,6 +107,7 @@ export async function leaseDueFeeds(
       warningCode: r.warning_code,
     }))
     .sort((a, b) => a.feedId - b.feedId);
+  return { jobs, lagS: jobs.length > 0 ? Math.max(0, now - oldestDue) : 0 };
 }
 
 export async function hasSubscribers(db: Db, feedId: number, meter: Meter): Promise<boolean> {

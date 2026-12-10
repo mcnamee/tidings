@@ -56,13 +56,14 @@ import {
   type FeedRow,
 } from '../db';
 import { checkUrl, FetchConfigError, resolveFetchPolicy, type FetchFn } from '../fetch';
+import { FETCH_INTERVAL_S } from '../refresh/backoff';
 import { classifyRejection } from '../refresh/dispatcher';
 import type { FeedRefresher } from '../refresh/entrypoint';
 import type { RefreshJob, RefreshOutcome } from '../refresh/types';
 import { resolveFeedUrl, type ResolveDeps } from './resolve';
 
 /** FR-SU-2: a feed fetched within this long is not fetched again for a new subscriber. */
-const FRESH_FEED_SECONDS = 30 * 60;
+const FRESH_FEED_SECONDS = FETCH_INTERVAL_S;
 
 /** Spec §7.5: how long the API waits for the first fetch. */
 export const FIRST_FETCH_TIMEOUT_MS = 10_000;

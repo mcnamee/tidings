@@ -6,7 +6,7 @@ import {
   type FixedClock,
 } from '@tidings/test-utils';
 import { Db, sql } from '../../src/db';
-import type { RefreshDeps, RefreshJob } from '../../src/refresh';
+import { FETCH_INTERVAL_S, type RefreshDeps, type RefreshJob } from '../../src/refresh';
 
 export const db = new Db(env.DB);
 
@@ -71,6 +71,8 @@ export interface SeedFeed {
   etag?: string | null;
   bodyHash?: string | null;
   lastSuccessAt?: number | null;
+  /** Seconds between checks. Default `FETCH_INTERVAL_S`, as every production feed has since TID-087. */
+  fetchIntervalS?: number;
   subscribers?: string[];
 }
 
@@ -82,8 +84,8 @@ export async function seedFeed(opts: SeedFeed = {}): Promise<number> {
   await db.run(
     sql(
       `INSERT INTO feeds (id, url, next_fetch_at, state, error_count, etag, body_hash,
-                          last_success_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+                          last_success_at, created_at, fetch_interval_s)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
       id,
       opts.url ?? `https://feed${id}.example.com/rss.xml`,
       opts.nextFetchAt ?? 0,
@@ -92,6 +94,7 @@ export async function seedFeed(opts: SeedFeed = {}): Promise<number> {
       opts.etag ?? null,
       opts.bodyHash ?? null,
       opts.lastSuccessAt === undefined ? 1 : opts.lastSuccessAt,
+      opts.fetchIntervalS ?? FETCH_INTERVAL_S,
     ),
   );
   for (const user of opts.subscribers ?? ['u1']) {
