@@ -29,7 +29,7 @@ Contrast: accent on surface is 6.9:1 in light and 7.8:1 in dark (graphic needs 3
 |---|---|---|
 | Mark in app | `--c-accent` #2750c4 | `--c-accent` #8eaeff |
 | Favicon background / mark | #2750c4 / #ffffff | #8eaeff / #0d1630 (`--c-accent` / `--c-accent-fg`) |
-| App icons (PNG) background / mark | #ffffff / painted #b6c8f7 (caught-up texture) | same (a home screen icon cannot adapt) |
+| App icons (PNG) background / mark | #ffffff / painted #3358cc (caught-up texture, deepened) | same (a home screen icon cannot adapt) |
 
 The app icons are the mark painted on white in the caught-up illustrations' texture (owner request 2026-12-11): the same paint filter and light palette as `apps/web/art/caught-up/lib.mjs`. The favicon keeps the accent tile.
 

@@ -16,7 +16,17 @@ const markInner = logo.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>[\s\S]
 // grain), with its light palette. Drawn in a 512-unit box so the texture scales with the icon.
 import { PALETTES } from '../apps/web/art/caught-up/lib.mjs';
 const BG = '#ffffff';
-const P = PALETTES.light;
+// Deeper than the illustrations' light palette so the icon stays close to the brand blue (#2750c4).
+const P = {
+  ...PALETTES.light,
+  paint: '#3358cc',
+  washR: 0.1,
+  washG: 0.2,
+  washB: 0.62,
+  rimR: 0.07,
+  rimG: 0.15,
+  rimB: 0.5,
+};
 const U = 512;
 const paintFilter = `<filter id="paint" filterUnits="userSpaceOnUse" x="0" y="0" width="${U}" height="${U}" color-interpolation-filters="sRGB">
 <feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="3" seed="7" result="warp"/>
