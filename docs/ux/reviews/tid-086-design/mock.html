@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>TID-086 story cards mock</title>
+<!--
+  Static mock-up for docs/ux/screens/story-cards.md. The colour tokens are copied from DESIGN_SYSTEM.md
+  section 2.2 (no new tokens), the font stack is the app's, and the component CSS is the spec's reference CSS
+  (sizes are in em so the 200% text phone scales like the app's rem). Feed names, headlines and the photos are
+  invented stand-ins. Open as mock.html?phone=NAME or ?view=desktop; rendered by capture.cjs.
+-->
+<style>
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --c-bg: #f6f5f1;
+  --c-surface: #ffffff;
+  --c-raised: #ffffff;
+  --c-sunken: #ecebe5;
+  --c-border: #dad7cf;
+  --c-border-strong: #858077;
+  --c-text: #1d1c1a;
+  --c-text-muted: #5b574f;
+  --c-accent: #2750c4;
+  --c-accent-fg: #ffffff;
+  --c-accent-subtle: #e4eafa;
+  --c-on-accent-subtle: #1b3a99;
+  --c-danger: #b42318;
+  --c-danger-fg: #ffffff;
+  --c-danger-subtle: #fce9e7;
+  --c-on-danger-subtle: #8e1a11;
+  --c-warning: #8a5100;
+  --c-warning-subtle: #fbefd5;
+  --c-on-warning-subtle: #6b3e00;
+  --c-success: #1b6b3a;
+  --c-focus: #1a47c0;
+  --c-toast-bg: #25241f;
+  --c-toast-fg: #f4f3ef;
+  --c-toast-action: #a9c2ff;
+  --c-scrim: rgb(20 19 17 / 0.45);
+  --c-reveal-shade: rgb(246 245 241 / 0.75);
+  --c-glass: rgb(246 245 241 / 0.75);
+  --c-glass-ctl: rgb(246 245 241 / 0.5);
+  --c-glass-wash: rgb(246 245 241 / 0.45);
+  --c-glass-rim: rgb(255 255 255 / 0.7);
+  --c-glass-hi: rgb(255 255 255 / 0.75);
+  --sh-glass: 0 0 0 0.5px rgb(29 28 26 / 0.08), 0 4px 12px rgb(29 28 26 / 0.06), 0 1px 2px rgb(29 28 26 / 0.05);
+  --sh-2: 0 8px 24px rgb(29 28 26 / 0.14), 0 2px 6px rgb(29 28 26 / 0.08);
+  --sh-3: 0 16px 40px rgb(29 28 26 / 0.2), 0 4px 10px rgb(29 28 26 / 0.1);
+  --img-filter: none;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+  --c-bg: #131417;
+  --c-surface: #1b1c20;
+  --c-raised: #25262b;
+  --c-sunken: #0f1012;
+  --c-border: #2e3036;
+  --c-border-strong: #7c7f88;
+  --c-text: #dddcd7;
+  --c-text-muted: #a3a29c;
+  --c-accent: #8eaeff;
+  --c-accent-fg: #0d1630;
+  --c-accent-subtle: #1f2a4a;
+  --c-on-accent-subtle: #c3d3ff;
+  --c-danger: #f2766b;
+  --c-danger-fg: #2a0805;
+  --c-danger-subtle: #3a1a18;
+  --c-on-danger-subtle: #ffb4ac;
+  --c-warning: #e8b04a;
+  --c-warning-subtle: #33270f;
+  --c-on-warning-subtle: #f5ce80;
+  --c-success: #6fcb92;
+  --c-focus: #9db8ff;
+  --c-toast-bg: #2e3036;
+  --c-toast-fg: #e8e7e3;
+  --c-toast-action: #9db8ff;
+  --c-scrim: rgb(0 0 0 / 0.6);
+  --c-reveal-shade: rgb(0 0 0 / 0.6);
+  --c-glass: rgb(19 20 23 / 0.75);
+  --c-glass-ctl: rgb(19 20 23 / 0.6);
+  --c-glass-wash: rgb(19 20 23 / 0.45);
+  --c-glass-rim: rgb(255 255 255 / 0.2);
+  --c-glass-hi: rgb(255 255 255 / 0.16);
+  --sh-glass: 0 0 0 0.5px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.3), 0 1px 2px rgb(0 0 0 / 0.25);
+  --sh-2: 0 8px 24px rgb(0 0 0 / 0.5);
+  --sh-3: 0 16px 40px rgb(0 0 0 / 0.6);
+  --img-filter: brightness(0.9);
+}
+
+*{box-sizing:border-box}
+html{color-scheme:light dark}
+body{margin:0;background:#8a8a8a;font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'Noto Sans',sans-serif;color:var(--c-text);width:max-content}
+svg.ic{width:1.5em;height:1.5em;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.s20{width:1.25em;height:1.25em}svg.s16{width:1em;height:1em}svg.s14{width:.875em;height:.875em}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- phone, 375 x 812 ---------- */
+.phone{position:relative;width:375px;height:812px;overflow:hidden;background:var(--c-bg);font-size:16px;line-height:1.5}
+.phone.z2{font-size:32px}
+.status{position:absolute;z-index:60;inset:0 0 auto 0;height:47px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 28px 8px 34px;font:600 15px/1 ui-sans-serif,system-ui;color:var(--c-text);pointer-events:none}
+.fade{position:absolute;left:0;right:0;top:0;height:79px;background:linear-gradient(to bottom,var(--c-bg) 0,var(--c-bg) 47px,var(--c-glass-wash) 100%);-webkit-mask-image:linear-gradient(to bottom,#000 55%,transparent);mask-image:linear-gradient(to bottom,#000 55%,transparent);z-index:9}
+.hdr{position:absolute;left:16px;right:16px;top:55px;display:flex;gap:8px;z-index:10;font-size:16px;line-height:1.5}
+.ctl{background:var(--c-glass-ctl);border-radius:999px;box-shadow:inset 0 0 0 1px var(--c-glass-rim),inset 0 1px 1px var(--c-glass-hi),var(--sh-glass);-webkit-backdrop-filter:blur(28px) saturate(1.8);backdrop-filter:blur(28px) saturate(1.8);min-height:44px;display:flex;align-items:center}
+.disc{width:44px;justify-content:center;flex:none}
+.ttl{flex:1;min-width:0;flex-direction:column;justify-content:center;text-align:center;line-height:1.15}
+.ttl b{font-size:1em;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;padding:0 14px}
+.ttl small{font-size:.75em;color:var(--c-text-muted);padding:0 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.acts .b{width:44px;height:44px;display:grid;place-items:center}
+.pg{position:absolute;inset:0;padding:115px 16px 0;overflow:hidden}
+.pg>ul{list-style:none;margin:0;padding:0}
+.pg.up{padding-top:107px}
+
+/* plain row (ArticleRow, thumbnail layout) */
+.row{display:flex;gap:12px;padding:16px 0;border-bottom:1px solid var(--c-border)}
+.row .th{width:6em;height:6em;border-radius:1em;background:var(--c-sunken);flex:none;object-fit:cover;filter:var(--img-filter)}
+.row h2{margin:0;font-size:1.125em;line-height:1.375;font-weight:600;overflow-wrap:anywhere}
+.row.rd h2{font-weight:400;color:var(--c-text-muted)}
+.row .m{margin:6px 0 0;font-size:.9375em;color:var(--c-text-muted);display:flex;align-items:center;gap:6px}
+.dotu{width:8px;height:8px;border-radius:99px;background:var(--c-accent);flex:none}
+.fd{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--c-accent);font-weight:500}
+
+/* ---------- the story card: reference CSS (below lg) ---------- */
+.story{padding:4px 0 16px;border-bottom:1px solid var(--c-border)}
+.shead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;column-gap:8px;min-height:2.75em}
+.slabel{display:flex;align-items:center;gap:6px;font-size:.875em;font-weight:500;color:var(--c-text-muted)}
+.mbtn{min-height:2.75em;min-width:2.75em;margin-right:-12px;padding:0 12px;display:flex;align-items:center;gap:6px;font-size:.875em;font-weight:500;color:var(--c-accent);white-space:nowrap}
+.srow{list-style:none;display:flex;gap:8px;margin:0 -16px;padding:4px 16px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-snap-type:x mandatory;scroll-padding-inline:16px}
+.srow::-webkit-scrollbar{display:none}
+.panel{flex:none;width:min(calc(100% - 24px),352px);scroll-snap-align:start}
+.panel a{display:flex;flex-direction:column;height:100%;border:1px solid var(--c-border);border-radius:10px;background:var(--c-surface);overflow:hidden;color:inherit;text-decoration:none}
+.panel.read a{background:var(--c-bg)}
+.pimg{display:block;width:100%;aspect-ratio:5/2;object-fit:cover;background:var(--c-sunken);filter:var(--img-filter)}
+.panel.read .pimg{opacity:.6}
+.pbody{padding:12px}
+.pmeta{display:flex;align-items:center;gap:6px;margin:0;font-size:.875em;line-height:1.43;color:var(--c-text-muted)}
+.pmeta time{flex:none}
+.panel h2{margin:6px 0 0;font-size:1em;line-height:1.375;font-weight:600;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.panel.read h2{font-weight:400;color:var(--c-text-muted)}
+.psum{margin:6px 0 0;font-size:.875em;line-height:1.43;color:var(--c-text-muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.nomore{display:none}
+
+/* toast (Toasts.tsx) */
+.toast{position:absolute;left:16px;right:16px;bottom:46px;z-index:40;background:var(--c-toast-bg);color:var(--c-toast-fg);border:1px solid var(--c-border);border-radius:10px;box-shadow:var(--sh-2);display:flex;align-items:center;padding:4px 4px 4px 16px;font-size:1em;gap:8px}
+.toast span{flex:1;padding:8px 0;line-height:1.375}
+.toast b{min-height:2.75em;min-width:2.75em;padding:0 12px;display:flex;align-items:center;justify-content:center;color:var(--c-toast-action);font-weight:500}
+.toast .x{width:2.75em;height:2.75em;display:grid;place-items:center;padding:0}
+.home{position:absolute;z-index:60;bottom:8px;left:50%;margin-left:-67px;width:134px;height:5px;border-radius:3px;background:var(--c-text);opacity:.9}
+
+/* ---------- desktop 1280 x 800 (lg and up) ---------- */
+.desk{width:1280px;height:800px;position:relative;overflow:hidden;background:var(--c-bg);display:flex;font-size:16px;line-height:1.5}
+.side{width:288px;flex:none;border-right:1px solid var(--c-border);background:var(--c-surface);padding:16px}
+.side>b{display:block;margin:4px 12px 20px;font-size:18px}
+.side div.i{display:flex;justify-content:space-between;padding:10px 12px;border-radius:10px;color:var(--c-text-muted)}
+.side div.cur{background:var(--c-accent-subtle);color:var(--c-on-accent-subtle);font-weight:500}
+.dmain{position:relative;flex:1;overflow:hidden}
+.dh{position:absolute;z-index:31;inset:0 0 auto 0;height:56px;padding:0 24px;border-bottom:1px solid var(--c-border);background:linear-gradient(to bottom,var(--c-bg) 0,var(--c-bg) 10%,var(--c-glass-wash) 100%);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);display:flex;align-items:center;justify-content:space-between}
+.dh h1{margin:0;font-size:18px;font-weight:600}.dh small{font-size:14px;color:var(--c-text-muted);margin-left:8px;font-weight:400}
+.dh .ctl{min-height:44px}
+.dscroll{position:absolute;inset:56px 0 0 0;overflow:hidden;padding:24px}
+.dgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;align-items:start}
+.dcard{border:1px solid var(--c-border);border-radius:12px;background:var(--c-surface);padding:12px;box-shadow:0 1px 2px rgb(0 0 0 / .05)}
+.dcard img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;filter:var(--img-filter)}
+.dcard h2{margin:12px 0 0;font-size:18px;line-height:1.375;font-weight:600}
+.dcard p.s{margin:8px 0 0;font-size:16px;line-height:1.5;color:var(--c-text-muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.dcard .m{margin:6px 0 0;font-size:15px;color:var(--c-text-muted);display:flex;align-items:center;gap:6px}
+.dstory{grid-column:1/-1;border:1px solid var(--c-border);border-radius:12px;background:var(--c-surface);padding:12px;box-shadow:0 1px 2px rgb(0 0 0 / .05)}
+.dstory .shead{padding:0 4px 0 4px}
+.dstory .mbtn{margin-right:0;padding:0 8px;font-size:.875em}
+.dstory .nav{display:flex;align-items:center}
+.dstory .nav .cv{width:44px;height:44px;display:grid;place-items:center;border-radius:99px;color:var(--c-text)}
+.dstory .nav .cv.dis{color:var(--c-text-muted);opacity:.5}
+.dstory .nav .sep{width:1px;height:20px;background:var(--c-border);margin:0 8px}
+.dpanels{list-style:none;margin:0;padding:4px;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(15rem,1fr);gap:12px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory;scroll-padding-inline:4px;overscroll-behavior-x:contain}
+.dpanels::-webkit-scrollbar{display:none}
+.dpanels .panel{width:auto}
+.dpanels .panel a{border-radius:12px}
+.dpanels .panel h2{font-size:1.125em}
+.dpanels .pbody{padding:12px 12px 14px}
+.dpanels .psum{margin-top:8px;font-size:.9375em;line-height:1.5}
+</style>
+</head>
+<body>
+<script>
+const IC = {
+  menu: '<path d="M4 8.5h16"/><path d="M4 15.5h10.4"/>',
+  tick: '<path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  sl: '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
+  layers: '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  undo: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  left: '<path d="m15 18-6-6 6-6"/>',
+  right: '<path d="m9 18 6-6-6-6"/>',
+};
+const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
+const IMG = (k) => `img/${k}.jpg`;
+const STATUS = `<div class="status"><span>9:41</span><span style="display:flex;gap:6px;align-items:center"><svg viewBox="0 0 18 12" style="height:12px;fill:currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 26 12" style="height:12px;fill:currentColor"><rect x=".5" y=".5" width="22" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="16" height="8" rx="2"/><rect x="24" y="4" width="2" height="4" rx="1"/></svg></span></div>`;
+const header = (sub = '42 unread') => `<div class="fade"></div><div class="hdr"><div class="ctl disc">${ic('menu')}</div><div class="ctl ttl"><b>All articles</b><small>${sub}</small></div><div class="ctl acts"><div class="b">${ic('tick')}</div><div class="b">${ic('search')}</div><div class="b">${ic('sl')}</div></div></div>`;
+
+/* A plain row, as ArticleRow draws it. */
+const row = (t, f, tm, img, o = {}) => `<li class="row ${o.read ? 'rd' : ''}">${img ? `<img class="th" alt="" src="${IMG(img)}">` : ''}<div style="min-width:0;flex:1"><h2>${t}</h2><p class="m">${o.read ? '' : '<span class="dotu"></span>'}<span class="fd">${f}</span><span>&middot;</span><time>${tm}</time></p></div></li>`;
+
+/* One panel. */
+const panel = (p) => `<li class="panel ${p.read ? 'read' : ''}"><a href="#">${p.img ? `<img class="pimg" alt="" src="${IMG(p.img)}">` : ''}<div class="pbody"><p class="pmeta">${p.read ? ic('check', 's14') + '<span class="sr">Read.</span>' : '<span class="dotu"></span><span class="sr">Unread.</span>'}<span class="fd">${p.src}</span><span aria-hidden="true">&middot;</span><time>${p.time}</time></p><h2>${p.title}</h2>${!p.img && p.sum ? `<p class="psum">${p.sum}</p>` : ''}</div></a></li>`;
+
+/* The header line: "3 sources", "3 sources · 1 read", "3 sources · all read". */
+function label(ps) {
+  const n = ps.length, r = ps.filter((p) => p.read).length;
+  const feeds = new Set(ps.map((p) => p.src)).size;
+  const base = feeds === n ? `${n} sources` : `${n} articles`;
+  return r === 0 ? base : r === n ? `${base} &middot; all read` : `${base} &middot; ${r} read`;
+}
+const allRead = (ps) => ps.every((p) => p.read);
+const mbtn = (ps) => allRead(ps) ? `<span class="mbtn">${ic('undo', 's20')}Mark story unread</span>` : `<span class="mbtn">${ic('tick', 's20')}Mark story read</span>`;
+const story = (ps, o = {}) => `<li class="story"><div role="group" aria-label="Story, ${ps.length} sources"><div class="shead"><span class="slabel">${ic('layers', 's16')}${label(ps)}</span>${mbtn(ps)}</div><ul class="srow" data-scroll="${o.scroll || 0}">${ps.map(panel).join('')}</ul></div></li>`;
+
+/* ---- invented content ---- */
+const S1 = [
+  { src: 'Meridian', time: '12m', title: 'Reserve Bank holds rates at 4.1% as inflation cools for a third month', img: 'bright' },
+  { src: 'Coastline', time: '25m', title: 'Rates on hold: what the Reserve Bank&rsquo;s decision means for your mortgage', img: 'sunset' },
+  { src: 'Pacific Wire', time: '41m', title: 'RBA leaves cash rate unchanged, signals cuts could come early in the new year', img: 'night' },
+];
+const withRead = (ps, idx) => ps.map((p, i) => ({ ...p, read: idx.includes(i) }));
+const R = {
+  cycle: ['Council approves river cycleway after a two-year dispute', 'Dispatch', '4m', 'sunset'],
+  lentil: ['Why the humble lentil is having a moment', 'Fieldnotes', '1h', 'bright'],
+  starter: ['A beginner&rsquo;s guide to keeping a sourdough starter alive', 'Fieldnotes', '2h', null],
+  ferry: ['Harbour ferry timetable changes start Monday', 'Dispatch', '2h', 'night'],
+  moon: ['Night sky guide: the last full moon of the year', 'Northern Lights', '3h', 'night'],
+};
+const rr = (k, o) => row(...R[k], o);
+
+function phone(o) {
+  const html = `<div class="phone ${o.z2 ? 'z2' : ''}" data-name="${o.name}">${STATUS}${header(o.sub)}<div class="pg ${o.up ? 'up' : ''}"><ul>${o.body}</ul></div>${o.extra || ''}<div class="home"></div></div>`;
+  return html;
+}
+const toast = (msg, act, err) => `<div class="toast" role="status"><span>${msg}</span>${act ? `<b>${act}</b>` : ''}${err ? `<b class="x">${ic('x', 's20')}</b>` : ''}</div>`;
+
+const P = {
+  /* 1: the list, one 3-source card between normal rows */
+  list: phone({ name: 'list', body: rr('cycle') + story(withRead(S1, [])) + rr('lentil') + rr('starter') }),
+  /* 2: one panel already read, the card scrolled to the panel that was opened */
+  oneread: phone({ name: 'one-read', up: true, body: story(withRead(S1, [1]), { scroll: 327 }) + rr('lentil') + rr('starter') }),
+  /* 3: Mark story read, with the Undo toast */
+  marked: phone({ name: 'marked-toast', body: rr('cycle') + story(withRead(S1, [0, 1, 2])) + rr('lentil') + rr('starter'), sub: '39 unread', extra: toast('Story marked as read.', 'Undo') }),
+  /* 4: mixed: images missing, a very long title, four panels, scrolled to the end */
+  mixed: phone({ name: 'mixed', up: true, body: story([
+    { src: 'Meridian', time: '1h', title: 'Storm cell tracks north: flood watch for river towns as the bureau warns the rain will not ease until Thursday night', sum: 'Emergency crews are staging sandbags at the Kellerman Street depot, and residents in low-lying streets have been told to be ready to move to higher ground.' },
+    { src: 'Coastline', time: '1h', title: 'Flood watch issued for three river towns', img: 'night' },
+    { src: 'Pacific Wire', time: '2h', title: 'What to do before a flood: a checklist', sum: 'Move valuables upstairs, photograph your belongings for insurance, and fill the car with fuel.' },
+    { src: 'The Dispatch Weekly Review of Regional Affairs and Agriculture', time: '3h', title: 'Farmers move stock early as creek rises', img: 'sunset' },
+  ]) + story([
+    { src: 'Meridian', time: '3h', title: 'Ferry services cancelled after harbour wind warning', img: 'bright' },
+    { src: 'Meridian', time: '4h', title: 'Ferry operator promises refunds for cancelled sailings', read: true, img: 'bright' },
+    { src: 'Dispatch', time: '4h', title: 'Commuters told to expect delays on the north line', img: 'night' },
+  ]) }),
+  /* 5: 200% text */
+  z2: phone({ name: 'text-200', z2: true, body: story(withRead(S1, [0]), { scroll: 0 }) + rr('lentil'), sub: '42 unread' }),
+  /* 6: Mark story read failed: the card is back to unread, with an error toast */
+  error: phone({ name: 'error-toast', body: rr('cycle') + story(withRead(S1, [])) + rr('lentil') + rr('starter'), extra: toast('Couldn&rsquo;t mark the story as read. Try again.', '', true) }),
+};
+
+/* ---- desktop ---- */
+const dpanelFull = (p) => `<li class="panel ${p.read ? 'read' : ''}"><a href="#"><img class="pimg" alt="" src="${IMG(p.img)}"><div class="pbody"><p class="pmeta">${p.read ? ic('check', 's14') : '<span class="dotu"></span>'}<span class="fd">${p.src}</span><span>&middot;</span><time>${p.time}</time></p><h2>${p.title}</h2><p class="psum">${p.dsum}</p></div></a></li>`;
+const D4 = [
+  { src: 'Meridian', time: '12m', title: 'Reserve Bank holds rates at 4.1% as inflation cools for a third month', img: 'bright', dsum: 'The board kept the cash rate on hold for a fourth meeting and said it expects underlying inflation to reach the target band by mid-year.' },
+  { src: 'Coastline', time: '25m', title: 'Rates on hold: what the decision means for your mortgage', img: 'sunset', dsum: 'Borrowers on variable loans will see no change this month, but fixed-rate expiries are the next pressure point for households.', read: true },
+  { src: 'Pacific Wire', time: '41m', title: 'RBA leaves cash rate unchanged, signals cuts could come early next year', img: 'night', dsum: 'Markets now price a first cut by March after the governor said the board would not wait for inflation to be at the midpoint.' },
+  { src: 'Dispatch', time: '1h', title: 'Economists split on the timing of the first rate cut', img: 'bright', dsum: 'Three of the four big banks bring their forecast forward after the post-meeting statement.' },
+];
+const dcard = (t, f, tm, img, s) => `<div class="dcard"><img alt="" src="${IMG(img)}"><h2>${t}</h2><p class="s">${s}</p><p class="m"><span class="dotu"></span><span class="fd">${f}</span><span>&middot;</span><time>${tm}</time></p></div>`;
+const desktop = `<div class="desk" data-name="desktop">
+ <aside class="side"><b>Tidings</b><div class="i cur"><span>All articles</span><span>42</span></div><div class="i"><span>News</span><span>27</span></div><div class="i"><span>Local</span><span>9</span></div><div class="i"><span>Food</span><span>6</span></div></aside>
+ <div class="dmain"><header class="dh"><h1>All articles<small>42 unread</small></h1><div class="ctl acts"><div class="b">${ic('tick')}</div><div class="b">${ic('search')}</div><div class="b">${ic('sl')}</div></div></header>
+ <div class="dscroll"><div class="dgrid">
+  <div class="dstory"><div role="group" aria-label="Story, 4 sources"><div class="shead"><span class="slabel">${ic('layers', 's16')}4 sources &middot; 1 read</span><div class="nav"><span class="cv dis">${ic('left')}</span><span class="cv">${ic('right')}</span><span class="sep"></span><span class="mbtn">${ic('tick', 's20')}Mark story read</span></div></div>
+  <ul class="dpanels">${D4.map(dpanelFull).join('')}</ul></div></div>
+  ${dcard('Council approves river cycleway after a two-year dispute', 'Dispatch', '4m', 'sunset', 'The route runs 6 km between the old rail bridge and the marina and will open in stages from March.')}
+  ${dcard('Why the humble lentil is having a moment', 'Fieldnotes', '1h', 'bright', 'Cheap, quick and kind to the climate, the pulse is turning up on menus well beyond the usual soup.')}
+  ${dcard('Night sky guide: the last full moon of the year', 'Northern Lights', '3h', 'night', 'Look east after sunset on Thursday for the Cold Moon, which rises close to the bright planet Jupiter.')}
+ </div></div></div></div>`;
+
+const q = new URLSearchParams(location.search);
+const name = q.get('phone');
+document.body.insertAdjacentHTML('beforeend', q.get('view') === 'desktop' ? desktop : P[name] || Object.values(P).join(''));
+document.querySelectorAll('.srow').forEach((el) => { el.style.scrollSnapType = 'none'; el.scrollLeft = +el.dataset.scroll || 0; el.style.scrollSnapType = ''; });
+</script>
+</body>
+</html>
