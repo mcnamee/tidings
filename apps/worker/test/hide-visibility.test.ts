@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { HOLD_UNTIL_TAGGED, lowerAscii, topicIdOfSlug, type HideMatch } from '@tidings/shared';
+import {
+  HIDE_HOLD_RELEASE_S,
+  HOLD_UNTIL_TAGGED,
+  lowerAscii,
+  topicIdOfSlug,
+  type HideMatch,
+} from '@tidings/shared';
 import { linkNewestStatements } from '../src/db/subscriptions';
 import { applyStatement, releaseStatement, tagEvaluateStatement } from '../src/hide/rules';
 import { all, db, FEEDS, NOW, reset, run, topic, U1, U2 } from './support/hide-harness';
@@ -504,7 +510,7 @@ describe('AC17: the visibility expression, one table of cases through every writ
     await insertRules([{ scope: 'f-world', match: tp('sport') }]);
     await insertEntry({ ...CASES[0]!, feed: 'world', title: 'T', topics: null }, 2);
     await run('UPDATE entries SET fetched_at = ? WHERE id = 1', NOW - 10);
-    await db.batch([releaseStatement(NOW - 5400)]);
+    await db.batch([releaseStatement(NOW - HIDE_HOLD_RELEASE_S)]);
     expect(await hiddenNow()).toBe(2);
     await db.batch([releaseStatement(NOW)]);
     expect(await hiddenNow()).toBe(0);

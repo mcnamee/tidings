@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { EntriesResponse, MarkAllReadResponse, SearchResponse } from '@tidings/shared';
+import { HIDE_HOLD_RELEASE_S, topicIdOfSlug } from '@tidings/shared';
 import { runMaintenance } from '../src/maintenance';
+import { runTagPending, type Tagger } from '../src/recommend/tag';
 import {
   addEntry,
   addRule,
@@ -231,16 +233,87 @@ describe('AC8: late tags, held until tagged (the Q24 default)', () => {
     expect(await ids(U1, 'view=all&state=unread')).toEqual([S(e)]);
   });
 
-  it('maintenance releases a held article after 90 minutes and keyword rules decide it then', async () => {
+  it('maintenance releases a held article after 30 minutes (TID-087 AC13, was 90) and keyword rules decide it then', async () => {
+    expect(HIDE_HOLD_RELEASE_S).toBe(1800);
     await addRule(U1, topicRule(scope.folder('f-world'), 'sport'));
     await addRule(U1, keywordRule(scope.folder('f-world'), 'Cricket'));
     const a = await addEntry({ feed: 'world', title: 'Cricket tonight', hidden: 2 });
     const b = await addEntry({ feed: 'world', title: 'Weather', hidden: 2 });
-    await run('UPDATE entries SET fetched_at = ? WHERE id IN (?, ?)', NOW - 5400 - 60, a, b);
+    await run('UPDATE entries SET fetched_at = ? WHERE id IN (?, ?)', NOW - 1800 - 60, a, b);
     const out = await runMaintenance({ db, clock: () => NOW * 1000 });
     expect(out.hideReleased).toBe(2);
     expect(await hiddenOf(a)).toBe(1);
     expect(await hiddenOf(b)).toBe(0);
+  });
+
+  it('a held article fetched 29 minutes ago stays held; one fetched 31 minutes ago is released', async () => {
+    await addRule(U1, topicRule(scope.folder('f-world'), 'sport'));
+    const young = await addEntry({ feed: 'world', title: 'Weather', hidden: 2 });
+    const old = await addEntry({ feed: 'world', title: 'Weather again', hidden: 2 });
+    await run('UPDATE entries SET fetched_at = ? WHERE id = ?', NOW - 29 * 60, young);
+    await run('UPDATE entries SET fetched_at = ? WHERE id = ?', NOW - 31 * 60, old);
+    const out = await runMaintenance({ db, clock: () => NOW * 1000 });
+    expect(out.hideReleased).toBe(1);
+    expect(await hiddenOf(young)).toBe(2);
+    expect(await hiddenOf(old)).toBe(0);
+  });
+
+  it('TID-087 AC13: a prompt run 10 minutes after the article arrived decides it in the same batch', async () => {
+    await run("DELETE FROM rate_limits WHERE key LIKE 'ai:%'");
+    await addRule(U1, topicRule(scope.folder('f-world'), 'sport'));
+    const match = await addEntry({ feed: 'world', title: 'Match report', hidden: 2 });
+    const other = await addEntry({ feed: 'world', title: 'Budget', hidden: 2 });
+    await run('UPDATE entries SET fetched_at = ? WHERE id IN (?, ?)', NOW - 600, match, other);
+    expect(await hiddenOf(match)).toBe(2);
+    // The model says the match report is Sport and the other article is World news.
+    const sportId = topicIdOfSlug('sport');
+    const worldId = topicIdOfSlug('world-news');
+    const tagger: Tagger = async (p) => {
+      const lines = p.user.split('\n');
+      const text = lines
+        .map((l, i) => `${i + 1}: ${l.includes('Match report') ? sportId : worldId}`)
+        .join('\n');
+      return { text, usage: { prompt_tokens: 900, completion_tokens: 10 } };
+    };
+    const summary = await runTagPending({
+      db,
+      tagger,
+      embedder: null,
+      clock: () => NOW * 1000,
+      trigger: 'prompt',
+    });
+    expect(summary).toMatchObject({ trigger: 'prompt', entries: 2, calls: 1, tagModel: 2 });
+    expect(summary.oldestWaitS).toBe(600);
+    expect(await hiddenOf(match)).toBe(1);
+    expect(await hiddenOf(other)).toBe(0);
+  });
+
+  it('TID-087 AC13: when every AI call fails and there is no embedding, nothing is released before 30 minutes and it is released after', async () => {
+    await run("DELETE FROM rate_limits WHERE key LIKE 'ai:%'");
+    await addRule(U1, topicRule(scope.folder('f-world'), 'sport'));
+    const e = await addEntry({ feed: 'world', title: 'Weather', hidden: 2 });
+    await run('UPDATE entries SET fetched_at = ? WHERE id = ?', NOW - 600, e);
+    const failing: Tagger = async () => {
+      throw new Error('AI down');
+    };
+    const summary = await runTagPending({
+      db,
+      tagger: failing,
+      embedder: null,
+      clock: () => NOW * 1000,
+      trigger: 'prompt',
+    });
+    expect(summary).toMatchObject({ calls: 1, tagModel: 0, tagFallback: 0, untagged: 1 });
+    expect(await hiddenOf(e)).toBe(2);
+    // The :17 run at 29 minutes after the fetch keeps it held; at 31 minutes it releases it.
+    expect(
+      (await runMaintenance({ db, clock: () => (NOW - 600 + 29 * 60) * 1000 })).hideReleased,
+    ).toBe(0);
+    expect(await hiddenOf(e)).toBe(2);
+    expect(
+      (await runMaintenance({ db, clock: () => (NOW - 600 + 31 * 60) * 1000 })).hideReleased,
+    ).toBe(1);
+    expect(await hiddenOf(e)).toBe(0);
   });
 
   it('a recently fetched held article stays held through maintenance', async () => {

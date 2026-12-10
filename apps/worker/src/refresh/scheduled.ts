@@ -9,7 +9,7 @@ import { runMaintenance } from '../maintenance';
 import type { Recommender } from '../recommend/entrypoint';
 import { EMBED_MAX_TRIES } from '../recommend/embed';
 import { chunkIds } from '../recommend/group';
-import { tagStepDue } from '../recommend/tag';
+import { tagTrigger } from '../recommend/tag';
 import { runDispatcher, type DispatcherDeps } from './dispatcher';
 import type { FeedRefresher } from './entrypoint';
 import type { ImageEnricher } from '../images/entrypoint';
@@ -101,12 +101,14 @@ export async function handleScheduled(
   } catch {
     console.warn(JSON.stringify({ level: 'warn', event: 'image_dispatch_failed' }));
   }
-  // TID-077: tag recent untagged entries in their own invocation. It runs at minute 41 of each UTC
-  // hour, and every minute while the last run left a backlog (one point read). Never affects the
-  // refresh above. Last, because a run with a backlog can take a while.
+  // TID-077, TID-087: tag recent untagged entries in their own invocation. It runs at minute 41 of each
+  // UTC hour (the sweep), every minute while the last run left a backlog, and as a prompt run once the
+  // oldest untagged article is 2 minutes old and 20 are waiting or it has waited 10 minutes (the gate:
+  // two small reads). Never affects the refresh above. Last, because a run with a backlog can take a while.
   if (env.AI) {
     try {
-      if (await tagStepDue(db, controller.scheduledTime)) await steps?.tagPending();
+      const trigger = await tagTrigger(db, controller.scheduledTime);
+      if (trigger) await steps?.tagPending(trigger);
     } catch {
       console.warn(JSON.stringify({ level: 'warn', event: 'tag_dispatch_failed' }));
     }

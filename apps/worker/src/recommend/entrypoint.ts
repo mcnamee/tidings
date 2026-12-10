@@ -10,7 +10,7 @@ import { Db } from '../db';
 import { runEmbedPending, workersAiEmbedder, type EmbedSummary } from './embed';
 import { runGroupEntries, type GroupSummary } from './group';
 import { runProfiles, type ProfileSummary } from './profile';
-import { runTagPending, workersAiTagger, type TagSummary } from './tag';
+import { runTagPending, workersAiTagger, type TagSummary, type TagTrigger } from './tag';
 
 export class Recommender extends WorkerEntrypoint<Env> {
   async embedPending(): Promise<EmbedSummary | null> {
@@ -49,8 +49,12 @@ export class Recommender extends WorkerEntrypoint<Env> {
     }
   }
 
-  /** The hourly tag step (TID-077). Logs one counts-only `embed_tag` line; never stores or logs model text. */
-  async tagPending(): Promise<TagSummary | null> {
+  /**
+   * The tag step (TID-077; prompt runs TID-087). `trigger` says why it runs: the gate (`prompt`), the hourly
+   * minute (`sweep`, the default) or a flagged backlog. Logs one counts-only `embed_tag` line; never stores
+   * or logs model text.
+   */
+  async tagPending(trigger: TagTrigger = 'sweep'): Promise<TagSummary | null> {
     if (!this.env.AI) return null;
     try {
       const summary = await runTagPending({
@@ -58,6 +62,7 @@ export class Recommender extends WorkerEntrypoint<Env> {
         tagger: workersAiTagger(this.env.AI),
         embedder: workersAiEmbedder(this.env.AI),
         clock: () => Date.now(),
+        trigger,
       });
       console.log(JSON.stringify({ event: 'embed_tag', ...summary }));
       return summary;
