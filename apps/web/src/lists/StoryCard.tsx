@@ -49,7 +49,7 @@ export function StoryPanel({
         replace={isStandalone()}
         state={openState()}
         onClick={() => noteOpened(article.id)}
-        className={`story-panel flex h-full min-h-11 flex-col overflow-hidden rounded-md border border-line hover:bg-sunken active:bg-sunken lg:rounded-lg ${
+        className={`story-panel flex h-full min-h-11 flex-col overflow-hidden rounded-md border border-line lg:rounded-lg lg:hover:bg-sunken lg:active:bg-sunken ${
           article.isRead ? 'bg-canvas' : 'bg-surface'
         }`}
       >
@@ -177,6 +177,21 @@ export function StoryCard({
     return () => ro.disconnect();
   }, [measure]);
 
+  // At most one position save and edge measure per frame: a sideways swipe fires many scroll events, and
+  // reading the scroll sizes on each one forced a layout per event and made the swipe stutter on iOS.
+  const frame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  const onRowScroll = useCallback(() => {
+    if (frame.current) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      const el = scroller.current;
+      if (!el) return;
+      rememberPosition(lead.id, el.scrollLeft);
+      measure();
+    });
+  }, [lead.id, measure]);
+
   function step(dir: -1 | 1) {
     const el = scroller.current;
     const first = el?.querySelector<HTMLElement>('[data-panel-id]');
@@ -255,10 +270,7 @@ export function StoryCard({
         <ul
           ref={scroller}
           data-swipe-ignore=""
-          onScroll={(e) => {
-            rememberPosition(lead.id, e.currentTarget.scrollLeft);
-            measure();
-          }}
+          onScroll={onRowScroll}
           className="story-row scroll-row relative -mx-4 flex snap-x snap-mandatory gap-2 px-4 py-1 lg:mx-0 lg:grid lg:grid-flow-col lg:auto-cols-[minmax(15rem,1fr)] lg:gap-3 lg:px-0"
         >
           {articles.map((a) => (

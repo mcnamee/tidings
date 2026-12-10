@@ -108,7 +108,9 @@ export function usePullToRefresh(
     const onStart = (e: Event) => {
       const t = e as TouchEvent;
       touching = t.touches.length > 0;
-      if (mode.current === 'refreshing' || t.touches.length !== 1) {
+      // A touch on a sideways row (topic chips, story panels) is never a pull, so the row scrolls freely.
+      const onRow = t.target instanceof Element && t.target.closest('[data-swipe-ignore]') !== null;
+      if (mode.current === 'refreshing' || t.touches.length !== 1 || onRow) {
         startY = null;
         return;
       }
