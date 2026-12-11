@@ -28,7 +28,10 @@ export const CARD_RADIUS = 28;
 export const revealShadow = (d: number, o: number): string =>
   o <= 0
     ? ''
-    : `${-d * 10}px 24px 28px -8px rgb(0 0 0 / calc(var(--reveal-shadow-a) * ${Math.round(o * 1000) / 1000}))`;
+    : // A tight shadow hugging the page edge plus a crisp 1px edge line, like the Claude app's drawer (owner
+      // request 2026-12-12). The soft part is offset down by its blur, so none of it shows above the top.
+      `${-d * 3}px 10px 10px 0 rgb(0 0 0 / calc(var(--reveal-shadow-a) * ${Math.round(o * 1000) / 1000})), ` +
+      `${-d}px 0 0 0 rgb(0 0 0 / calc(var(--reveal-shadow-a) * ${Math.round(o * 400) / 1000}))`;
 
 export interface RevealParts {
   page: HTMLElement | null;
