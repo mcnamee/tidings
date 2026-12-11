@@ -683,10 +683,6 @@ html.swipe-nav {
 }
 .story-row > li {
   scroll-snap-align: start;
-  /* Each panel paints on its own, so a swipe moves finished layers instead of repainting the row (iOS
-     showed torn, overlapping panels mid-swipe without it). */
-  contain: layout paint;
-  transform: translateZ(0);
 }
 /* The focus ring is drawn inside the panel so the scroller cannot clip it. */
 html[data-input='keyboard'] .story-panel:focus-visible {

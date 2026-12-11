@@ -4,8 +4,8 @@ import { installNoPinchZoom } from './noPinchZoom';
 let uninstall: (() => void) | undefined;
 afterEach(() => uninstall?.());
 
-function touchmove(fingers: number): Event {
-  const e = new Event('touchmove', { cancelable: true });
+function touch(type: string, fingers: number): Event {
+  const e = new Event(type, { cancelable: true });
   Object.defineProperty(e, 'touches', { value: { length: fingers } });
   return e;
 }
@@ -22,10 +22,20 @@ describe('installNoPinchZoom', () => {
 
   it('cancels a two-finger move but leaves a one-finger scroll alone', () => {
     uninstall = installNoPinchZoom();
-    const two = touchmove(2);
+    document.dispatchEvent(touch('touchstart', 2));
+    const two = touch('touchmove', 2);
     document.dispatchEvent(two);
     expect(two.defaultPrevented).toBe(true);
-    const one = touchmove(1);
+    document.dispatchEvent(touch('touchend', 1));
+    const one = touch('touchmove', 1);
+    document.dispatchEvent(one);
+    expect(one.defaultPrevented).toBe(false);
+  });
+
+  it('has no touchmove listener while one finger is down, so scrolling never waits on it', () => {
+    uninstall = installNoPinchZoom();
+    document.dispatchEvent(touch('touchstart', 1));
+    const one = touch('touchmove', 2);
     document.dispatchEvent(one);
     expect(one.defaultPrevented).toBe(false);
   });

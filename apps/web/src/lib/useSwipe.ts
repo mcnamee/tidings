@@ -105,8 +105,23 @@ export function useSwipe(options: SwipeOptions): void {
         1,
         Math.max(0, (sign * (x - (track?.baseX ?? 0))) / Math.max(1, opts.current.extent())),
       );
+    // The non-passive touchmove listener exists only while a touch is being tracked. A permanent one on
+    // the window made iOS wait for the main thread before every scroll step anywhere on the page, so
+    // sideways rows (story panels, topic chips) moved in jumps (owner report 2026-12-11).
+    let moveBound = false;
+    const bindMove = () => {
+      if (moveBound) return;
+      moveBound = true;
+      window.addEventListener('touchmove', tMove, { passive: false });
+    };
+    const unbindMove = () => {
+      if (!moveBound) return;
+      moveBound = false;
+      window.removeEventListener('touchmove', tMove);
+    };
     const drop = () => {
       track = null;
+      unbindMove();
     };
 
     const ignored = (target: EventTarget | null, x: number) => {
@@ -202,10 +217,12 @@ export function useSwipe(options: SwipeOptions): void {
       if (track) {
         track.via = 'touch';
         track.id = t.identifier;
+        bindMove();
         return;
       }
       if (ignored(e.target, t.clientX)) return;
       begin(t.identifier, 'touch', t.clientX, t.clientY);
+      if (track) bindMove();
     }
     function tMove(ev: Event) {
       const e = ev as TouchEvent;
@@ -228,7 +245,6 @@ export function useSwipe(options: SwipeOptions): void {
     window.addEventListener('pointerup', pUp);
     window.addEventListener('pointercancel', pCancel);
     root.addEventListener('touchstart', tStart, { passive: true });
-    window.addEventListener('touchmove', tMove, { passive: false });
     window.addEventListener('touchend', tEnd);
     window.addEventListener('touchcancel', tCancel);
     return () => {
@@ -237,7 +253,6 @@ export function useSwipe(options: SwipeOptions): void {
       window.removeEventListener('pointerup', pUp);
       window.removeEventListener('pointercancel', pCancel);
       root.removeEventListener('touchstart', tStart);
-      window.removeEventListener('touchmove', tMove);
       window.removeEventListener('touchend', tEnd);
       window.removeEventListener('touchcancel', tCancel);
       drop();

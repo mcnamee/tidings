@@ -117,6 +117,20 @@ export function usePullToRefresh(
       startY = t.touches[0]?.clientY ?? 0;
       startX = t.touches[0]?.clientX ?? 0;
       pulling = false;
+      // Bound only for a touch that could become a pull (at the top, not on a sideways row): a permanent
+      // non-passive touchmove listener makes iOS wait for the main thread on every scroll step.
+      if (!useNative() && top() <= 0) bindMove();
+    };
+    let moveBound = false;
+    const bindMove = () => {
+      if (moveBound) return;
+      moveBound = true;
+      target.addEventListener('touchmove', onMove, { passive: false });
+    };
+    const unbindMove = () => {
+      if (!moveBound) return;
+      moveBound = false;
+      target.removeEventListener('touchmove', onMove);
     };
     const onMove = (e: Event) => {
       const t = e as TouchEvent;
@@ -164,6 +178,7 @@ export function usePullToRefresh(
       touching = (e as TouchEvent).touches.length > 0;
       startY = null;
       if (touching) return;
+      unbindMove();
       const was = mode.current;
       if (was === 'ready') startRefresh();
       else if (was !== 'refreshing') settle();
@@ -171,11 +186,11 @@ export function usePullToRefresh(
     const onCancel = () => {
       touching = false;
       startY = null;
+      unbindMove();
       if (mode.current !== 'refreshing') settle();
     };
 
     target.addEventListener('touchstart', onStart, { passive: true });
-    target.addEventListener('touchmove', onMove, { passive: false });
     target.addEventListener('touchend', onEnd);
     target.addEventListener('touchcancel', onCancel);
     target.addEventListener('scroll', onScroll, { passive: true });
