@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Scroll test</title>
+    <link rel="stylesheet" href="/lab/scroll.css" />
+  </head>
+  <body>
+    <header class="glassbar">Tidings</header>
+    <div class="wrap">
+      <h1>Swipe test 2</h1>
+      <p>
+        Turn one switch on, swipe the row, and note if it stutters. Then turn it off and try the
+        next.
+      </p>
+      <div class="ctl">
+        <label><input type="checkbox" data-opt="touch" /> 1. Touch rule on the page</label>
+        <label><input type="checkbox" data-opt="glass" /> 2. Blurred glass header</label>
+        <label><input type="checkbox" data-opt="gesture" /> 3. Pinch-zoom blocker</label>
+        <label><input type="checkbox" data-opt="move" /> 4. Old always-on touch listener</label>
+        <label><input type="checkbox" data-opt="clip" /> 5. Clipped page wrapper</label>
+        <label><input type="checkbox" data-opt="busy" /> 6. Busy app (work on every scroll)</label>
+      </div>
+      <section>
+        <h3>A. Same as the app: snap, images, lazy</h3>
+        <ul class="row snap">
+          <li>
+            <a href="#" class="p"
+              ><img src="/splash/1170x2532-light.png" alt="" loading="lazy" decoding="async" />
+              <div class="t">
+                <p class="m">Source 1 · 3h</p>
+                <h2>Gadi Eisenkot sworn in as Israel's next prime minister after vote 1</h2>
+              </div></a
+            >
+          </li>
+          <li>
+            <a href="#" class="p"
+              ><img src="/splash/1290x2796-dark.png" alt="" loading="lazy" decoding="async" />
+              <div class="t">
+                <p class="m">Source 2 · 3h</p>
+                <h2>Gadi Eisenkot sworn in as Israel's next prime minister after vote 2</h2>
+              </div></a
+            >
+          </li>
+          <li>
+            <a href="#" class="p"
+              ><img src="/caught-up/cat-light.png" alt="" loading="lazy" decoding="async" />
+              <div class="t">
+                <p class="m">Source 3 · 3h</p>
+                <h2>Gadi Eisenkot sworn in as Israel's next prime minister after vote 3</h2>
+              </div></a
+            >
+          </li>
+          <li>
+            <a href="#" class="p"
+              ><img src="/splash/1179x2556-light.png" alt="" loading="lazy" decoding="async" />
+              <div class="t">
+                <p class="m">Source 4 · 3h</p>
+                <h2>Gadi Eisenkot sworn in as Israel's next prime minister after vote 4</h2>
+              </div></a
+            >
+          </li>
+          <li>
+            <a href="#" class="p"
+              ><img src="/caught-up/dog-light.png" alt="" loading="lazy" decoding="async" />
+              <div class="t">
+                <p class="m">Source 5 · 3h</p>
+                <h2>Gadi Eisenkot sworn in as Israel's next prime minister after vote 5</h2>
+              </div></a
+            >
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h3>Second copy: snap, images, lazy</h3>
+        <ul class="row snap">
+          <li>
+            <a href="#" class="p"
+              ><img src="/splash/1170x2532-light.png" alt="" loading="lazy" decoding="async" />
+              <div class="t">
+                <p class="m">Source 1 · 3h</p>
+                <h2>Gadi Eisenkot sworn in as Israel's next prime minister after vote 1</h2>
+              </div></a
+            >
+          </li>
+          <li>
+            <a href="#" class="p"
+              ><img src="/splash/1290x2796-dark.png" alt="" loading="lazy" decoding="async" />
+              <div class="t">
+                <p class="m">Source 2 · 3h</p>
+                <h2>Gadi Eisenkot sworn in as Israel's next prime minister after vote 2</h2>
+              </div></a
+            >
+          </li>
+          <li>
+            <a href="#" class="p"
+              ><img src="/caught-up/cat-light.png" alt="" loading="lazy" decoding="async" />
+              <div class="t">
+                <p class="m">Source 3 · 3h</p>
+                <h2>Gadi Eisenkot sworn in as Israel's next prime minister after vote 3</h2>
+              </div></a
+            >
+          </li>
+          <li>
+            <a href="#" class="p"
+              ><img src="/splash/1179x2556-light.png" alt="" loading="lazy" decoding="async" />
+              <div class="t">
+                <p class="m">Source 4 · 3h</p>
+                <h2>Gadi Eisenkot sworn in as Israel's next prime minister after vote 4</h2>
+              </div></a
+            >
+          </li>
+          <li>
+            <a href="#" class="p"
+              ><img src="/caught-up/dog-light.png" alt="" loading="lazy" decoding="async" />
+              <div class="t">
+                <p class="m">Source 5 · 3h</p>
+                <h2>Gadi Eisenkot sworn in as Israel's next prime minister after vote 5</h2>
+              </div></a
+            >
+          </li>
+        </ul>
+      </section>
+      <p class="end">End of test.</p>
+    </div>
+    <script src="/lab/scroll2.js"></script>
+  </body>
+</html>

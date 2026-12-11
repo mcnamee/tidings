@@ -84,3 +84,39 @@ h2 {
 .end {
   margin-top: 40px;
 }
+
+.ctl {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 16px;
+}
+.ctl label {
+  font-size: 16px;
+}
+.glassbar {
+  display: none;
+}
+html.glass .glassbar {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 56px;
+  padding: 18px 16px 0;
+  background: rgb(246 245 241/0.45);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  z-index: 10;
+}
+html.glass body {
+  padding-top: 72px;
+}
+html.touch,
+html.touch .row {
+  touch-action: pan-x pan-y;
+}
+html.clip .wrap {
+  overflow-x: clip;
+}
