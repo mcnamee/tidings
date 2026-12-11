@@ -77,9 +77,15 @@ export function usePullToRefresh(
     };
     const useNative = () => isNative.current;
     /** Moves the content by `px` (positive down); `ms` > 0 animates (release), 0 follows the finger. */
+    let stretched = false;
     const stretch = (px: number, ms = 0) => {
       const el = content?.current;
       if (!el || prefersReducedMotion()) return;
+      // Nothing to put back: leave the list's style alone. Setting a transform on the whole list at the end
+      // of every touch (a swipe of a story row included) re-layered the list just as the row's momentum and
+      // snap began, and iOS showed that as a stutter and torn panels (owner report 2026-12-11).
+      if (px === 0 && !stretched) return;
+      stretched = px !== 0;
       window.clearTimeout(timer);
       el.style.transition = ms ? `transform ${ms}ms var(--ease-ios)` : '';
       el.style.transform = px !== 0 || ms ? `translateY(${px}px)` : '';
@@ -92,7 +98,7 @@ export function usePullToRefresh(
     };
     const settle = () => {
       pulling = false;
-      set('idle');
+      if (mode.current !== 'idle') set('idle');
       stretch(0, 250);
     };
     const startRefresh = () => {
