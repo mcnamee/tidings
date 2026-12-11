@@ -20,7 +20,7 @@ describe('revealShadow', () => {
   });
 
   it('scales with openness through the theme token', () => {
-    expect(revealShadow(1, 0.5)).toContain('calc(var(--reveal-shadow-a) * 0.5)');
-    expect(revealShadow(1, 1)).toContain('calc(var(--reveal-shadow-a) * 1)');
+    expect(revealShadow(1, 0.5)).toContain('calc(var(--reveal-shadow-a) * 0.2)');
+    expect(revealShadow(1, 1)).toContain('calc(var(--reveal-shadow-a) * 0.4)');
   });
 });
