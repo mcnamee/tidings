@@ -1,5 +1,7 @@
 # Screen spec: Article view with a hero image (TID-083)
 
+> **Superseded in part by TID-088 (2026-12-13).** Below `lg` the article is a bottom sheet (`article-sheet.md`): the hero starts at the sheet's top edge (`clamp(160px, 34dvh, 340px)`, no `safe-top +`), the Back disc is an X ("Close article") under a grabber, the haze is held through a 16 px grab strip, the swipe-right-back is replaced by swipe down, and section 8 below (slide-in, swipe-back, layering over a list that shifts left) is replaced by the sheet's open, close and drag. Card, kicker, title, meta, tags, body and the duplicate-image rules stand.
+
 > **Superseded in part by TID-084 (2026-12-05).** The round buttons are now `glass-ctl` in every state (the Back disc, and a glass pill around Open original), the glass layer is `glass-header` (a progressive blur with no border below lg), and the focus ring is drawn inside the control instead of with the 6 px halo. `.hero-btn` and `.hero-back` no longer exist. See `DESIGN_SYSTEM.md` section 15. The rest of this page stands.
 
 Story: TID-083 (owner request 2026-12-03: "For the news article view screen - can you stylise it a little more, with the article image, full width at the top. This one looks kind of cool."). Read with `../DESIGN_SYSTEM.md` (tokens, glass header section 7, images section 4.5), `../FLOWS.md` (2.6 Read an article, TID-055/058/069/070 slide and swipe-back, TID-075 glass header), `../../decisions/0019-preview-images-from-article-pages.md` and `0020-weak-preview-images.md` (image rules), and `topics.md` Part 3 (topic tags).

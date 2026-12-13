@@ -205,6 +205,8 @@ Done on **[Manage]**, which lists folders and feeds with health.
 
 ### 2.6 Read an article (TID-019)
 
+> **TID-088 (2026-12-13), below `lg`:** the article opens as a bottom sheet (slides up over the dimmed list, close X at the top left, grabber, swipe down to close, Escape, layered image and text motion). It replaces the sideways slide, the list's 30% parallax and the installed app's edge swipe-back described below; Previous / Next, history and the list's scroll restore are unchanged. Detail: `screens/article-sheet.md`. From `lg` nothing changes.
+
 1. **[List]** -> tap a row -> **[Article]** (route `/.../a/:entryId`). The article is marked read on open (if the setting is on) and the list row and counts update immediately (optimistic).
 2. Read. The bottom bar offers Previous, Mark as unread/read, Next. "Open original" is in the header. (TID-083, designed 2026-12-03: when the article has a usable image the screen opens with it as a full-width hero under the status bar, Back and Open original floating over it as round glass buttons, and the text in a rounded card overlapping the photo; the glass header fades in once the card reaches it. Without a usable image the screen is the plain layout. Detail in `screens/article-hero.md`.)
 3. -> Next: replaces the article in place (history stays `[list, article]`), scroll resets to top. At the end of the loaded list the Next button loads more; at the very end it is disabled.

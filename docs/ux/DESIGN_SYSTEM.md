@@ -23,6 +23,7 @@ Contents
 15. Glass header and controls (TID-084, TID-085)
 16. Hide rules (TID-079)
 17. Story cards (TID-086)
+18. Article sheet (TID-088)
 
 ---
 
@@ -454,6 +455,7 @@ Tap targets:
 | `rounded-sm` | 6px | Badges, code, small chips |
 | `rounded-md` | 10px | Buttons, inputs, list cards, images, toasts |
 | `rounded-lg` | 16px | Bottom sheets and dialogs (top corners on mobile) |
+| `1.75rem` (arbitrary) | 28px | The article sheet's top corners (TID-088), with the hero card and the drawer reveal. Not a `--radius-*` step |
 | `rounded-full` | 9999px | Unread dot, pills, avatar-like icon buttons |
 
 Drawer and sidebar edges are square (flush with the screen edge).
@@ -481,9 +483,11 @@ Motion explains where something came from; it is never decoration. Nothing anima
 | Base | 200 ms | Drawer slide, backdrop fade, toast in and out, folder expand |
 | Easing in | `ease-standard` `cubic-bezier(.2,0,0,1)` | Things appearing |
 | Easing out | `ease-exit` `cubic-bezier(.4,0,1,1)` | Things leaving (use 150 ms) |
+| Easing slide | `ease-ios` `cubic-bezier(.32,.72,0,1)` | Large surfaces that slide: the article sheet, the drawer reveal (300 ms). Defined in `index.css`; strongly front-loaded, so most of the travel happens in the first third |
 
 Specific behaviours:
 
+- Article sheet (TID-088, below lg): the sheet rises from the bottom edge over 300 ms with `--ease-ios` while the scrim fades in with it; the lead image trails it (40 ms delay, 300 ms, `--ease-standard`, 24 px) and the text arrives a beat later (60 ms delay, 280 ms, `--ease-standard`, 16 px and a fade), all done by 340 ms; transform and opacity only. Closing by button reverses it in 300 ms (text out first, 120 ms `--ease-exit`); a swipe down follows the finger. Reduced motion is a fade (200 ms in, 150 ms out). Full table in section 18.2.
 - Drawer and Filters panel (TID-075, reveal style, below lg): the page card translates by the panel's width (right for the drawer, left for Filters) over 300 ms with `--ease-ios`, rounding its revealing corners to 28 px, a shade fading to 0.7 and the fixed panel underneath parallaxing from 30% of its width; close is the reverse, same time and ease. From lg the Filters overlay keeps `translateX(100%)` to `0`, 200 ms, with the scrim fading 0 to 1, and its close is the reverse.
 - Glass (TID-075): `--c-glass` is the canvas (`--c-bg`) at 75% alpha, so the header, the status bar strip (theme-color) and the list read as one colour; headers use the `glass-header` layer (restyled in TID-084, section 15; the earlier `glass-bar` class is gone): from lg a gradient from solid canvas at the top edge (so it runs on from the status bar without a seam) to `--c-glass` at the bottom, with `backdrop-filter: blur(24px) saturate(1.6)`, and a solid `--c-bg` where it is unsupported. Revealed page card (owner request, 2026-12-04/05): it casts a faint soft shadow onto the panel at 40% of `--reveal-shadow-a` (0.28 light, 0.7 dark; 2px across, 16px down, 16px blur, so none of it shows above the page's top edge), with no hard edge line, like the Claude app's drawer (owner request 2026-12-12), scaled by openness. Its shade is `--c-reveal-shade`, the canvas at 75% in light (the page washes out lighter) and black at 60% in dark (it darkens), at up to 0.7 opacity. Modal sheets keep `--c-scrim`. TID-085 note: the header layer now washes with `--c-glass-wash` (0.45) and controls fill with `--c-glass-ctl`; see section 15.
 - Reveal panels (TID-075 follow-up): the drawer and the Filters panel use `bg-canvas`, matching the status bar strip and the page, so an open sidebar reads as one colour.
@@ -782,6 +786,7 @@ Screen detail is in `screens/article-hero.md`. This section lists only what the 
 
 - **One new non-colour token**, `--hero-img-filter`, beside `--img-filter` in both theme blocks: `none` in light, `brightness(0.8)` in dark. It dims the hero photo, the largest bright area on any screen, more than the 0.9 used for inline images. It is not a `--c-` token, so the contrast script and `lint-tests/design-tokens.test.ts` do not read it.
 - **Radius.** The article card's top corners are `1.75rem` (28 px), the same value as the TID-075 drawer reveal corner. Used as an arbitrary value, not a new `--radius-*` step.
+- **TID-088 note (2026-12-13).** Below `lg` the article is a sheet that starts `safe-top + 12px` from the top, so the hero starts at the sheet's top edge (not under the status bar) and is `clamp(160px, 34dvh, 340px)` tall with no `safe-top +`; the top haze is `--c-glass` held through the 16 px grab strip, then fading over 3 rem. See section 18.
 - **Glass on a photo.** The existing `--c-glass` is reused for the round Back and Open original buttons and for the haze over the status-bar strip. TID-084 supersedes the button details: the buttons are `glass-ctl` at all times (no longer transparent when the header is collapsed), the Back disc no longer shifts 8 px, and the 6 px focus halo is replaced by the inset ring in section 15. Their contrast on the worst photo in each theme is computed in `screens/article-hero.md` section 10.3.
 - **Focus on a photo.** A control over an arbitrary image gets the global ring plus a 6 px canvas halo (`box-shadow: 0 0 0 6px var(--c-bg)`), so the ring has a known background on both sides. The `outline` stays for forced-colours mode.
 - **Motion.** The photo pinned while the card slides over it (a sticky "curtain") is the only scroll-linked effect in the app; it is CSS only and off under `prefers-reduced-motion`. The header glass, title and button fills fade over 200 ms (`--ease-standard`).
@@ -806,6 +811,8 @@ TID-085 (owner, after seeing TID-084 on an iPhone: "needs to be glassier", "a la
 | `--c-glass` | unchanged (canvas at 0.75) | unchanged | Only the hero's status-bar haze now. |
 
 ### 15.1 Layout (below lg)
+
+TID-088 (2026-12-13): on the article below `lg` the left disc is **X, "Close article"** (not Back), and the header sits under a 16 px grab strip with the grabber (section 18). Nothing else in this section changes.
 
 One row, `min-h-14` with 8 px above and below, 8 px between the shapes, on the 16 px gutters (so the frame is 60 px with no safe area, as before):
 
@@ -915,3 +922,135 @@ The `.scroll-row` utilities (hidden scrollbar, `overscroll-behavior-x: contain`)
 - Read state is shown by icon, weight and fill as well as colour. Never dim a read panel's text below `fg-muted`.
 - The focus ring on a panel is drawn inside it (`outline-offset: -3px`) so the scroller cannot clip it.
 - No motion is added. Snap is not animation.
+
+---
+
+## 18. Article sheet (TID-088)
+
+Screen detail is in `screens/article-sheet.md`; mock-ups in `reviews/tid-088-design/`. This section lists only what the system gains. **No new colour tokens** (section 2.2 and `index.css` are unchanged): the grabber is `--c-border-strong`, the scrim is `--c-scrim`, the edge is `--c-border`, the lift is `--sh-3`.
+
+### 18.1 Layout constants (not colour tokens)
+
+| Constant | Value | Notes |
+|---|---|---|
+| Sheet top | `calc(env(safe-area-inset-top) + 12px)` | px, so text zoom cannot change it. 8 px on a short landscape phone |
+| Sheet radius | `1.75rem`, top corners only | Same as the hero card |
+| Sheet width | full; from `md` `min(100%, 44rem)` centred | |
+| Sheet edge and lift | `border-top: 1px solid var(--c-border)`, `box-shadow: var(--sh-3)` | Level 3 (section 6) |
+| Grab strip | 16 px (12 px short landscape) | The top of the header frame; part of the drag zone, not a tap target |
+| Grabber | 36 x 5 px, `rounded-full`, `bg-line-strong`, `0 0 0 2px var(--c-bg)` halo, 5 px from the top | `aria-hidden`. 3.60:1 light, 4.60:1 dark on `--c-bg` |
+| Header | 16 px strip + 44 px controls + 8 px = 68 px | No safe-area padding inside the sheet |
+| Bottom overscan | the sheet's box reaches 16 px below the screen; the bar sits 16 px above its bottom | Covers the up-pull rubber band |
+| `--hdr-top` | `env(safe-area-inset-top)` by default; `16px` inside the sheet | What `.glass-header` and the hero haze use for "solid through the top strip" |
+
+### 18.2 Motion constants
+
+| Constant | Value |
+|---|---|
+| Open, sheet and scrim | 300 ms, `--ease-ios` (`SLIDE_MS`) |
+| Open, image | `translateY(24px)` to 0, 40 ms delay, 300 ms, `--ease-standard` |
+| Open, text | `translateY(16px)` and opacity 0 to rest, 60 ms delay, 280 ms, `--ease-standard` |
+| Open, total | 340 ms (ceiling 400 ms) |
+| Close by button, sheet and scrim | 300 ms, `--ease-ios` |
+| Close by button, text | to opacity 0 and `translateY(8px)`, 120 ms, `--ease-exit` |
+| Close by button, image | `translateY(-16px)`, 300 ms, `--ease-ios` |
+| Drag, image lag | `-min(20px, 0.08 * d)` |
+| Drag, scrim | `1 - min(1, d / H)` |
+| Commit | `d >= 0.25 * H`, or `v >= 0.5 px/ms` with `d >= 20px`; a release with `v <= -0.3 px/ms` cancels |
+| Commit settle | `clamp(remaining / max(v, 1 px/ms), 160, 300)` ms, `--ease-ios` |
+| Cancel settle | 300 ms, `--ease-ios` |
+| Rubber band up | `offset = -R * (1 - 1 / (1 + |d| / R))`, `R = 12px`; settle back 200 ms `--ease-standard` |
+| Article to article | content slides 32 px and fades, 180 ms; with no direction a cross-fade, 120 ms; the sheet does not move |
+| Reduced motion | opacity only: 200 ms in, 150 ms out; no translation, stagger or drag following |
+
+### 18.3 Reference CSS (add to `index.css` after the hero rules)
+
+```css
+/* TID-088: the article as a bottom sheet below lg. docs/ux/screens/article-sheet.md. */
+:root {
+  --hdr-top: env(safe-area-inset-top);
+}
+@layer components {
+  .sheet {
+    --hdr-top: 16px;
+    position: fixed;
+    z-index: 31;
+    inset: calc(env(safe-area-inset-top) + 12px) 0 -16px 0; /* 16px overscan under the screen */
+    margin-inline: auto;
+    max-width: 44rem;
+    overflow: hidden;
+    background-color: var(--c-bg);
+    border-top: 1px solid var(--c-border);
+    border-radius: 1.75rem 1.75rem 0 0;
+    box-shadow: var(--sh-3);
+  }
+  .sheet-grabber {
+    width: 36px;
+    height: 5px;
+    margin: 5px auto 0;
+    border-radius: 9999px;
+    background: var(--c-border-strong);
+    box-shadow: 0 0 0 2px var(--c-bg);
+    pointer-events: none;
+  }
+  .sheet-scroller {
+    position: absolute;
+    inset: 0 0 calc(var(--bar-h, 0px) + 16px) 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+  .sheet-bar {
+    bottom: 16px;
+  }
+  /* The hero starts at the sheet's top edge; its picture is overscanned 24px at the top so the
+     image can trail the rising sheet without showing the placeholder. */
+  .sheet .hero {
+    height: clamp(160px, 34dvh, 340px);
+  }
+  .sheet .hero-img {
+    position: absolute;
+    top: -24px;
+    height: calc(100% + 24px);
+  }
+  .sheet .hero::after {
+    height: 4rem;
+    background: linear-gradient(to bottom, var(--c-glass) var(--hdr-top), transparent);
+  }
+  /* While anything moves, drop the backdrop blurs (Safari smears them inside a moving, clipped box). */
+  .sheet[data-moving] .glass-ctl {
+    background-color: var(--c-bg);
+  }
+  .sheet[data-moving] .glass-ctl,
+  .sheet[data-moving] .glass-header {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  /* Reduced motion: a fade, which the global 0.01ms rule would otherwise cancel (section 7.1). */
+  .sheet-fade {
+    transition: opacity 200ms var(--ease-standard);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sheet-fade {
+      transition-duration: 200ms !important;
+    }
+    .sheet-fade[data-leaving] {
+      transition-duration: 150ms !important;
+    }
+  }
+}
+@media (forced-colors: active) {
+  .sheet-grabber {
+    background: ButtonText;
+  }
+}
+```
+
+The `.hero*` rules in section 14 are unchanged outside the sheet; inside `.sheet` the rules above win.
+
+### 18.4 Rules
+
+- Offsets and fades are on three elements only: the sheet, the hero image, the content wrapper. `transform` and `opacity` only; never animate `filter`, `clip-path`, `box-shadow` or a backdrop filter.
+- `will-change: transform` only while moving, then removed. Clear every inline transform and transition when a motion ends.
+- Below `lg` the article's left disc is X ("Close article"); from `lg` it stays Back (section 15.1).
+- A sheet is modal: `role="dialog"`, `aria-modal`, everything else inert, focus trapped, Escape closes.
+- Never wait on `transitionend`: use a timer no longer than the duration (section 7.1).
