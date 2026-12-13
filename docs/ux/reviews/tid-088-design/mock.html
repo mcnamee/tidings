@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>TID-088 article sheet mock</title>
+<!--
+  Static mock-up for docs/ux/screens/article-sheet.md. Real tokens from DESIGN_SYSTEM.md section 2.2 and the glass
+  rules from section 15, on a 375 x 812 phone with a 47 px notch and 34 px home indicator (--safe-top, --safe-bot).
+  Frames (?frame=): list, open, midopen, middrag, nohero, scrolled. The mid-open and mid-drag frames compute their
+  offsets from the numbers in the spec (section 9), with the real --ease-ios and --ease-standard curves, so the frame
+  is what the spec says at that instant. The finger dot in mid-drag is a mock-up annotation, not UI.
+  The photos are generated stand-ins (img/*.jpg), not real feed images. Rendered by capture.cjs.
+-->
+<style>
+:root,[data-theme='light']{--c-bg:#f6f5f1;--c-surface:#fff;--c-raised:#fff;--c-sunken:#ecebe5;--c-border:#dad7cf;--c-border-strong:#858077;--c-text:#1d1c1a;--c-text-muted:#5b574f;--c-accent:#2750c4;--c-accent-subtle:#e4eafa;--c-on-accent-subtle:#1b3a99;--c-focus:#1a47c0;--c-scrim:rgb(20 19 17 / .45);--c-glass:rgb(246 245 241 / .75);--c-glass-ctl:rgb(246 245 241 / .5);--c-glass-wash:rgb(246 245 241 / .45);--c-glass-rim:rgb(255 255 255 / .7);--c-glass-hi:rgb(255 255 255 / .75);--sh-glass:0 0 0 .5px rgb(29 28 26 / .08),0 4px 12px rgb(29 28 26 / .06),0 1px 2px rgb(29 28 26 / .05);--sh-3:0 16px 40px rgb(29 28 26 / .2),0 4px 10px rgb(29 28 26 / .1);--img-filter:none;--hero-img-filter:none}
+[data-theme='dark']{--c-bg:#131417;--c-surface:#1b1c20;--c-raised:#25262b;--c-sunken:#0f1012;--c-border:#2e3036;--c-border-strong:#7c7f88;--c-text:#dddcd7;--c-text-muted:#a3a29c;--c-accent:#8eaeff;--c-accent-subtle:#1f2a4a;--c-on-accent-subtle:#c3d3ff;--c-focus:#9db8ff;--c-scrim:rgb(0 0 0 / .6);--c-glass:rgb(19 20 23 / .75);--c-glass-ctl:rgb(19 20 23 / .6);--c-glass-wash:rgb(19 20 23 / .45);--c-glass-rim:rgb(255 255 255 / .2);--c-glass-hi:rgb(255 255 255 / .16);--sh-glass:0 0 0 .5px rgb(0 0 0 / .4),0 4px 12px rgb(0 0 0 / .3),0 1px 2px rgb(0 0 0 / .25);--sh-3:0 16px 40px rgb(0 0 0 / .6);--img-filter:brightness(.9);--hero-img-filter:brightness(.8)}
+*{box-sizing:border-box}
+html{color-scheme:light dark}
+body{margin:0;background:#8a8a8a;font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--c-text);width:max-content}
+.col{display:flex;flex-direction:column;gap:8px;padding:24px;width:423px}
+.cap{font:12px/16px ui-monospace,Menlo,monospace;color:#fff;width:375px;min-height:48px}
+
+/* ---- phone ---- */
+.phone{--rem:16px;--safe-top:47px;--safe-bot:34px;--dvh:8.12px;--gap:12px;--grab:16px;--hdr:68px;--bar-h:calc(3.5 * var(--rem) + var(--safe-bot));
+  width:375px;height:812px;position:relative;overflow:hidden;background:var(--c-bg);font-size:var(--rem)}
+.status{position:absolute;z-index:60;inset:0 0 auto 0;height:var(--safe-top);display:flex;align-items:flex-end;justify-content:space-between;padding:0 28px 8px 34px;font:600 15px/1 ui-sans-serif,system-ui;color:var(--c-text);pointer-events:none}
+.status svg{height:12px;fill:currentColor}
+.home{position:absolute;z-index:60;bottom:8px;left:50%;margin-left:-67px;width:134px;height:5px;border-radius:3px;background:var(--c-text);opacity:.9}
+
+/* ---- the list underneath (the real list, frozen) ---- */
+.under{position:absolute;inset:0;background:var(--c-bg);overflow:hidden}
+.uh{position:absolute;z-index:2;inset:0 0 auto 0;padding:var(--safe-top) 16px 0}
+.uh .gl{position:absolute;inset:0 0 auto 0;height:calc(var(--safe-top) + 2rem);background:linear-gradient(to bottom,var(--c-bg) 0,var(--c-bg) var(--safe-top),var(--c-glass-wash) 100%);-webkit-mask-image:linear-gradient(to bottom,#000 var(--safe-top),transparent 100%);mask-image:linear-gradient(to bottom,#000 var(--safe-top),transparent 100%)}
+.uh .row{position:relative;display:flex;align-items:center;gap:8px;min-height:56px;padding:8px 0}
+.rows{position:absolute;inset:calc(var(--safe-top) + 56px) 0 0 0;list-style:none;margin:0;padding:0}
+.rows li{display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid var(--c-border);background:var(--c-surface)}
+.rows .tx{flex:1;min-width:0}
+.rows h3{margin:0;font-size:16px;line-height:24px;font-weight:600;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.rows li.read h3{font-weight:400;color:var(--c-text-muted)}
+.rows .m{margin:4px 0 0;font-size:14px;line-height:20px;color:var(--c-text-muted)}
+.rows .th{width:88px;height:88px;border-radius:10px;flex:none;object-fit:cover;background:var(--c-sunken);filter:var(--img-filter)}
+.rows .dot{display:inline-block;width:8px;height:8px;border-radius:99px;background:var(--c-accent);margin-right:6px}
+
+/* ---- glass (DESIGN_SYSTEM section 15) ---- */
+.glass-ctl{border-radius:9999px;background-color:var(--c-glass-ctl);-webkit-backdrop-filter:blur(28px) saturate(1.8);backdrop-filter:blur(28px) saturate(1.8);box-shadow:inset 0 0 0 1px var(--c-glass-rim),inset 0 1px 1px var(--c-glass-hi),var(--sh-glass)}
+.btn{width:44px;height:44px;flex:none;display:grid;place-items:center;color:var(--c-text)}
+.btn svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.pill{min-height:44px;min-width:0;flex:1;display:flex;align-items:center;justify-content:center;padding:4px 14px;text-align:center;font-size:16px;line-height:1.2;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill small{display:block;font-size:12px;line-height:16px;font-weight:400;color:var(--c-text-muted)}
+
+/* ---- scrim ---- */
+.scrim{position:absolute;z-index:30;inset:0;background:var(--c-scrim);pointer-events:none}
+
+/* ---- THE SHEET (the spec's reference CSS) ---- */
+.sheet{position:absolute;z-index:31;left:0;right:0;top:calc(var(--safe-top) + var(--gap));bottom:0;overflow:hidden;background:var(--c-bg);
+  border-top:1px solid var(--c-border);border-radius:1.75rem 1.75rem 0 0;box-shadow:var(--sh-3);will-change:transform}
+.grab{position:absolute;z-index:4;inset:0 0 auto 0;height:var(--grab);display:flex;justify-content:center;align-items:flex-start;padding-top:5px}
+.grabber{width:36px;height:5px;border-radius:9999px;background:var(--c-border-strong);box-shadow:0 0 0 2px var(--c-bg)}
+.hdr{position:absolute;z-index:3;inset:0 0 auto 0;padding:var(--grab) 16px 0;height:var(--hdr)}
+.hdr .gl{position:absolute;inset:0 0 auto 0;height:calc(var(--grab) + 2rem);background:linear-gradient(to bottom,var(--c-bg) 0,var(--c-bg) var(--grab),var(--c-glass-wash) 100%);-webkit-backdrop-filter:blur(28px) saturate(1.5);backdrop-filter:blur(28px) saturate(1.5);-webkit-mask-image:linear-gradient(to bottom,#000 var(--grab),color-mix(in srgb,#000 70%,transparent) calc(var(--grab) + .6rem),color-mix(in srgb,#000 30%,transparent) calc(var(--grab) + 1.2rem),transparent 100%);mask-image:linear-gradient(to bottom,#000 var(--grab),color-mix(in srgb,#000 70%,transparent) calc(var(--grab) + .6rem),color-mix(in srgb,#000 30%,transparent) calc(var(--grab) + 1.2rem),transparent 100%);transition:opacity .2s}
+.hdr[data-hero='expanded'] .gl{opacity:0}
+.hdr .row{position:relative;display:flex;align-items:center;gap:8px;height:44px}
+.hdr[data-hero='expanded'] .pill{opacity:0}
+.scroller{position:absolute;inset:0 0 var(--bar-h) 0;overflow:hidden}
+.scroller.plain{padding-top:var(--hdr)}
+.hero{position:relative;height:clamp(160px,calc(34 * var(--dvh)),340px);min-height:calc(var(--hdr) + 3rem);overflow:hidden;background:var(--c-sunken)}
+.hero-img{position:absolute;left:0;top:-24px;width:100%;height:calc(100% + 24px);object-fit:cover;object-position:50% 30%;filter:var(--hero-img-filter);display:block}
+.hero::after{content:'';position:absolute;inset:0 0 auto 0;height:4rem;background:linear-gradient(to bottom,var(--c-glass) var(--grab),transparent);pointer-events:none}
+.card{position:relative;z-index:1;background:var(--c-bg)}
+.card.hc{margin-top:-1.75rem;border-top:1px solid var(--c-border);border-radius:1.75rem 1.75rem 0 0}
+.in{padding:1.5rem 16px 2rem}
+.plain .in{padding-top:1rem}
+.kicker{margin:0;font-size:12px;line-height:16px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--c-accent)}
+h2.t{margin:8px 0 0;font-size:28px;line-height:1.2;font-weight:700}
+.date{margin:12px 0 0;font-size:14px;line-height:20px;color:var(--c-text-muted)}
+.by{margin:2px 0 0;font-size:14px;line-height:20px;font-weight:500}
+ul.tags{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+ul.tags li{border:1px solid var(--c-border);border-radius:999px;padding:2px 8px;font-size:12px;line-height:16px;color:var(--c-text-muted)}
+.prose{margin-top:24px;font-size:18px;line-height:1.65;overflow-wrap:anywhere}
+.prose p{margin:0}.prose p+p{margin-top:1em}
+.bar{position:absolute;z-index:3;inset:auto 0 0 0;background:var(--c-surface);border-top:1px solid var(--c-border);padding:0 16px var(--safe-bot);display:flex;align-items:center;min-height:var(--bar-h)}
+.bar>*{min-height:44px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:500}
+.bar .st{width:56px;flex:none}.bar .st svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.bar .mid{flex:1}
+.finger{position:absolute;z-index:70;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:99px;background:rgb(128 128 128 / .45);border:2px solid rgb(255 255 255 / .8)}
+</style>
+</head>
+<body>
+<script>
+const IC = {
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  ext: '<path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  menu: '<path d="M4 8.5h16M4 15.5h10.4"/>',
+  prev: '<path d="M15 18l-6-6 6-6"/>',
+  next: '<path d="M9 18l6-6-6-6"/>',
+};
+const svg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
+const STATUS = `<div class="status"><span>9:41</span><span style="display:flex;gap:6px;align-items:center">
+<svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+<svg viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="16" height="8" rx="2"/><rect x="24" y="4" width="2" height="4" rx="1" opacity=".5"/></svg></span></div><div class="home"></div>`;
+
+/* cubic-bezier solver: the real curves. */
+function bez(x1, y1, x2, y2) {
+  return (x) => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    let t = x;
+    for (let i = 0; i < 24; i++) {
+      const cx = 3 * x1 * t * (1 - t) ** 2 + 3 * x2 * t * t * (1 - t) + t ** 3;
+      const d = 3 * x1 * (1 - t) ** 2 + 6 * (x2 - x1) * t * (1 - t) + 3 * (1 - x2) * t * t;
+      if (Math.abs(cx - x) < 1e-5) break;
+      t -= (cx - x) / (d || 1);
+      t = Math.min(1, Math.max(0, t));
+    }
+    return 3 * y1 * t * (1 - t) ** 2 + 3 * y2 * t * t * (1 - t) + t ** 3;
+  };
+}
+const EASE_IOS = bez(0.32, 0.72, 0, 1);
+const EASE_STD = bez(0.2, 0, 0, 1);
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+
+const LIST = [
+  ['Why the freelance life may get easier', 'The Long Read', '2h', 'sunset', 0],
+  ['Verstappen takes pole in Abu Dhabi as rivals struggle for pace on the final day of the season', 'Autosport', '3h', 'bright', 0],
+  ['A quieter way to run a small server at home', 'Ars Technica', '4h', 'night', 0],
+  ['Council approves the new cycle route after two years of argument', 'City Desk', '5h', 'sunset', 0],
+  ['Ten things the new compiler does that the old one did not', 'Hacker Blog', '6h', 'bright', 1],
+  ['What the winter storms mean for the grid', 'The Weekly', '7h', 'night', 1],
+  ['Notes on a slow morning in the hills', 'Field Notes', '9h', 'sunset', 1],
+];
+const listHTML = () => `<div class="under" data-testid="list-underlay">
+  <ul class="rows">${LIST.map(([t, f, a, img, r]) => `<li class="${r ? 'read' : ''}"><div class="tx"><h3>${t}</h3><p class="m">${r ? '' : '<span class="dot"></span>'}${f} · ${a}</p></div><img class="th" alt="" src="img/${img}.jpg"></li>`).join('')}</ul>
+  <header class="uh"><div class="gl"></div><div class="row"><span class="btn glass-ctl">${svg('menu')}</span><div class="pill glass-ctl"><span>All articles<small>8 unread</small></span></div><span class="btn glass-ctl" style="visibility:hidden"></span></div></header></div>`;
+
+const P = [
+  'With the number of self-employed people expected to climb, more organisations are starting to embrace remote work as the default, and the habits that grew up around it are hardening into policy.',
+  'The shift has been gradual. Teams that once needed a shared office now coordinate across a dozen time zones, and the tools have caught up with the way people actually work.',
+  'Managers report that output is steady, though the cost of onboarding new staff has risen. Several firms say they now pay for a yearly in-person week instead of a lease.',
+  'Expect more asynchronous work and fewer standing meetings. The open question is what happens to the junior roles that used to be learned by sitting next to someone.',
+  'Not everyone is convinced. Some argue the savings are overstated once travel, equipment and the new tooling are counted, and that creative work still benefits from a room.',
+];
+
+/* o: { y (px the sheet is pushed down), scrim (0..1), hero, lag (px, + = image lower than the sheet), lift (px), fade (0..1), scroll (px), mode } */
+function frame(o) {
+  const hero = o.hero !== false;
+  const mode = hero ? (o.scroll > 0 ? 'collapsed' : 'expanded') : 'none';
+  const heroEl = hero ? `<div class="hero" aria-hidden="true"><img class="hero-img" alt="" src="img/${o.img || 'sunset'}.jpg" style="transform:translateY(${o.lag || 0}px)"></div>` : '';
+  const content = `<div style="opacity:${o.fade ?? 1};transform:translateY(${o.lift || 0}px)"><div class="in">
+    <p class="kicker">The Long Read</p><h2 class="t">Why the freelance life may get easier</h2>
+    <p class="date">Dec 13, 2026, 10:40 AM</p><p class="by">By Ted Milano</p>
+    <ul class="tags" aria-label="Topics"><li>Work</li><li>Economy</li></ul>
+    <div class="prose">${P.map((p) => `<p>${p}</p>`).join('')}</div></div></div>`;
+  return `<div class="phone">
+    ${listHTML()}
+    ${o.noSheet ? '' : `<div class="scrim" style="opacity:${o.scrim ?? 1}"></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="Article" style="transform:translateY(${o.y || 0}px)">
+      <div class="grab" aria-hidden="true"><span class="grabber"></span></div>
+      <div class="hdr" data-hero="${mode}"><div class="gl"></div><div class="row">
+        <span class="btn glass-ctl" aria-label="Close article">${svg('x')}</span>
+        <div class="pill glass-ctl">All articles</div>
+        <span class="btn glass-ctl" aria-label="Open original">${svg('ext')}</span></div></div>
+      <div class="scroller ${hero ? '' : 'plain'}"><article style="transform:translateY(${-(o.scroll || 0)}px)">${heroEl}<div class="card ${hero ? 'hc' : 'plain'}">${content}</div></article></div>
+      <div class="bar"><span class="st">${svg('prev')}</span><span class="mid">Mark as unread</span><span class="st">${svg('next')}</span></div>
+    </div>`}
+    ${STATUS}${o.finger ? `<div class="finger" style="left:${o.finger[0]}px;top:${o.finger[1]}px"></div>` : ''}
+  </div>`;
+}
+
+const SHEET_H = 812 - 47 - 12; // 753
+const q = new URLSearchParams(location.search);
+const f = q.get('frame') || 'open';
+let o, cap;
+if (f === 'list') {
+  o = { noSheet: true };
+  cap = 'list, before opening: unread count and rows as the user left them';
+} else if (f === 'open') {
+  o = {};
+  cap = 'open at rest: sheet top y 59 (47 + 12), radius 28, scrim 0.45 / 0.6, image and text at rest';
+} else if (f === 'nohero') {
+  o = { hero: false };
+  cap = 'open at rest, article with no image: grabber and header sit on canvas, text from y 127';
+} else if (f === 'scrolled') {
+  o = { scroll: 330 };
+  cap = 'scrolled 330 px: header glass has faded in under the grabber; the sheet frame does not move';
+} else if (f === 'midopen') {
+  const t = 90; // ms into the open
+  const sheetP = EASE_IOS(clamp01(t / 300)); // sheet: 300 ms, ease-ios
+  const imgP = EASE_STD(clamp01((t - 40) / 300)); // image: 40 ms delay, 300 ms, ease-standard
+  const txtP = EASE_STD(clamp01((t - 60) / 280)); // text: 60 ms delay, 280 ms, ease-standard
+  const y = Math.round((1 - sheetP) * (SHEET_H + 12));
+  const lag = Math.round(24 * (1 - imgP) * 10) / 10;
+  const lift = Math.round(16 * (1 - txtP) * 10) / 10;
+  o = { y, scrim: sheetP, lag, lift, fade: Math.round(txtP * 100) / 100 };
+  cap = `mid-open, t = ${t} ms: sheet ${Math.round(sheetP * 100)}% up (y +${y}), scrim ${sheetP.toFixed(2)}, image ${lag}px behind the sheet, text ${Math.round(txtP * 100)}% faded in and ${lift}px low`;
+} else if (f === 'middrag') {
+  const d = 240;
+  const p = d / SHEET_H;
+  const lag = -Math.round(Math.min(20, 0.08 * d) * 10) / 10;
+  o = { y: d, scrim: 1 - p, lag, finger: [187.5, 59 + d + 22] };
+  cap = `mid-drag, finger ${d} px down (progress ${p.toFixed(2)}, below the 0.25 commit line is not yet reached by ${Math.round(0.25 * SHEET_H - d)} px): scrim ${(1 - p).toFixed(2)}, image ${-lag}px behind (up), text unchanged`;
+}
+document.body.innerHTML = `<div class="col" data-frame="${f}">${frame(o)}<div class="cap">${cap}</div></div>`;
+if (f === 'middrag') {
+  // The commit line is 0.25 of the sheet, so at 240 px (0.32) the release would commit.
+  document.querySelector('.cap').textContent = `mid-drag, finger 240 px down (progress 0.32, past the 0.25 commit line, so a release now closes): scrim ${(1 - 240 / SHEET_H).toFixed(2)}, image 19.2 px behind (up), text unchanged`;
+}
+</script>
+</body>
+</html>
