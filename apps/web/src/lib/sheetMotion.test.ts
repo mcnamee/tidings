@@ -12,7 +12,6 @@ import {
   releaseDecision,
   releaseSpeed,
   rubberBand,
-  scrimOpacity,
   sheetOffset,
   transitionTo,
 } from './sheetMotion';
@@ -60,14 +59,6 @@ describe('following the finger (spec 7.2, 7.3)', () => {
 
   it('the slope at rest is 1: it feels attached', () => {
     expect(rubberBand(-0.01)).toBeCloseTo(-0.01, 4);
-  });
-
-  it('the scrim is 1 - d/H, full going up and gone at the bottom', () => {
-    expect(scrimOpacity(0, 753)).toBe(1);
-    expect(scrimOpacity(-30, 753)).toBe(1);
-    expect(scrimOpacity(188.25, 753)).toBeCloseTo(0.75, 10);
-    expect(scrimOpacity(753, 753)).toBe(0);
-    expect(scrimOpacity(2000, 753)).toBe(0);
   });
 
   it('the image trails the sheet upward by 8% of the travel, at most 20 px, and not going up', () => {

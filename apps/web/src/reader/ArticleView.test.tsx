@@ -137,7 +137,7 @@ afterEach(() => {
 });
 
 describe('AC1: the article', () => {
-  it('shows title, feed, author, date and content, and Open original opens a new tab safely', async () => {
+  it('shows title, feed, author, date and content, and the title opens the original in a new tab safely', async () => {
     const user = userEvent.setup();
     renderApp('/all');
     await user.click(await screen.findByRole('link', { name: /Title 2/ }));
@@ -149,11 +149,26 @@ describe('AC1: the article', () => {
     expect(within(article).getByText(/2026/)).toBeInTheDocument();
     expect(await within(article).findByText('Body of 2')).toBeInTheDocument();
 
-    const original = screen.getByRole('link', { name: 'Open original' });
+    const original = within(article).getByRole('link', { name: 'Title 2' });
     expect(original).toHaveAttribute('href', 'https://example.com/post/2');
     expect(original).toHaveAttribute('target', '_blank');
     expect(original.getAttribute('rel')).toMatch(/noopener/);
     expect(original.getAttribute('rel')).toMatch(/noreferrer/);
+    // Below lg the header action is Share, not Open original.
+    expect(screen.queryByRole('link', { name: 'Open original' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Share article' })).toBeInTheDocument();
+  });
+
+  it('from lg up the header keeps Open original (a new tab, noopener) and has no Share', async () => {
+    installMatchMedia({ 'min-width: 1024px': true });
+    const user = userEvent.setup();
+    renderApp('/all');
+    await user.click(await screen.findByRole('link', { name: /Title 2/ }));
+    const original = await screen.findByRole('link', { name: 'Open original' });
+    expect(original).toHaveAttribute('href', 'https://example.com/post/2');
+    expect(original).toHaveAttribute('target', '_blank');
+    expect(original.getAttribute('rel')).toMatch(/noopener/);
+    expect(screen.queryByRole('button', { name: 'Share article' })).toBeNull();
   });
 
   it('shows the assigned topics as plain tags under the date, and none when untagged', async () => {
@@ -173,11 +188,23 @@ describe('AC1: the article', () => {
     expect(screen.queryByRole('list', { name: 'Topics' })).toBeNull();
   });
 
-  it('an entry with no URL has no Open original, and one with no content says so', async () => {
+  it('an entry with no URL has no Share or Open original, and one with no content says so', async () => {
     api.set('GET /api/entries/1', { body: entry(1, { url: null, contentHtml: null }) });
     renderApp('/all/a/1');
     expect(await screen.findByText('This article has no content here.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Open original' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Share article' })).toBeNull();
+    expect(screen.queryByText(/Tap the title/)).toBeNull();
+  });
+
+  it('an article with a URL but no content points at the title', async () => {
+    api.set('GET /api/entries/1', { body: entry(1, { contentHtml: null }) });
+    renderApp('/all/a/1');
+    expect(
+      await screen.findByText(
+        'This article has no content here. Tap the title to read it on the website.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('a missing article says so, with no retry', async () => {
@@ -515,6 +542,7 @@ describe('TID-066: engagement signals', () => {
   });
 
   it('Open original sends a click', async () => {
+    installMatchMedia({ 'min-width: 1024px': true });
     const user = userEvent.setup();
     renderApp('/all');
     await user.click(await screen.findByRole('link', { name: /Title 1/ }));
@@ -532,8 +560,72 @@ describe('TID-066: engagement signals', () => {
     await waitFor(() => expect(engagement()).toHaveLength(1));
     expect(toastStore.getSnapshot()).toBeNull();
     api.set('POST /api/entries/1/engagement', { body: { recorded: true } });
-    await user.click(await screen.findByRole('link', { name: 'Open original' }));
+    await user.click(await screen.findByRole('link', { name: 'Title 1' }));
     await waitFor(() => expect(engagement()).toHaveLength(2));
+    expect(toastStore.getSnapshot()).toBeNull();
+  });
+});
+
+// Owner decision 2026-12-14: below lg the header's action is Share, with the article's own URL.
+describe('Share (below lg)', () => {
+  const setNav = (props: Record<string, unknown>) => {
+    for (const [k, v] of Object.entries(props)) {
+      Object.defineProperty(navigator, k, { value: v, configurable: true, writable: true });
+    }
+  };
+  // userEvent.setup() installs its own clipboard, so the navigator is set after it.
+  const opened = async (nav: Record<string, unknown>) => {
+    const user = userEvent.setup();
+    setNav(nav);
+    renderApp('/all');
+    await user.click(await screen.findByRole('link', { name: /Title 1/ }));
+    return { user, share: await screen.findByRole('button', { name: 'Share article' }) };
+  };
+  afterEach(() => {
+    toastStore.dismiss();
+    delete (navigator as unknown as Record<string, unknown>).share;
+    delete (navigator as unknown as Record<string, unknown>).clipboard;
+  });
+
+  it('shares the title and the original URL, never a Tidings URL', async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    const { user, share: button } = await opened({ share });
+    await user.click(button);
+    expect(share).toHaveBeenCalledWith({ title: 'Title 1', url: 'https://example.com/post/1' });
+    expect(toastStore.getSnapshot()).toBeNull();
+  });
+
+  it('a cancelled share (AbortError) does nothing more', async () => {
+    const share = vi.fn().mockRejectedValue(new DOMException('cancelled', 'AbortError'));
+    const writeText = vi.fn();
+    const { user, share: button } = await opened({ share, clipboard: { writeText } });
+    await user.click(button);
+    await waitFor(() => expect(share).toHaveBeenCalled());
+    expect(writeText).not.toHaveBeenCalled();
+    expect(toastStore.getSnapshot()).toBeNull();
+  });
+
+  it('without navigator.share it copies the URL and says so', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const { user, share: button } = await opened({ clipboard: { writeText } });
+    await user.click(button);
+    await waitFor(() => expect(toastStore.getSnapshot()?.message).toBe('Link copied'));
+    expect(writeText).toHaveBeenCalledWith('https://example.com/post/1');
+  });
+
+  it('if copying fails too, it opens the original in a new tab', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const { user, share: button } = await opened({
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+    });
+    await user.click(button);
+    await waitFor(() =>
+      expect(open).toHaveBeenCalledWith(
+        'https://example.com/post/1',
+        '_blank',
+        'noopener,noreferrer',
+      ),
+    );
     expect(toastStore.getSnapshot()).toBeNull();
   });
 });
@@ -571,9 +663,9 @@ describe('TID-083: article hero', () => {
     load(1200, 630);
     expect(hero).toHaveAttribute('data-state', 'shown');
     expect(document.querySelector('.hero-card')).toHaveAttribute('data-hero', 'shown');
-    // TID-084 / TID-088: the Close (X) disc below lg, and Open original sits in the header's glass pill.
+    // TID-084 / TID-088: the Close (X) disc below lg, and Share sits in the header's glass pill.
     expect(screen.getByRole('button', { name: 'Close article' })).toHaveClass('glass-ctl');
-    expect(screen.getByRole('link', { name: 'Open original' }).parentElement).toHaveClass(
+    expect(screen.getByRole('button', { name: 'Share article' }).parentElement).toHaveClass(
       'glass-ctl',
     );
   });

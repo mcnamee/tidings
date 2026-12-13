@@ -176,8 +176,8 @@ test.describe('TID-083 phone: the hero', () => {
     const text = (await page.getByRole('article').innerText()).replace(/\s+/g, ' ');
     expect(text.toUpperCase().indexOf('THE LONG READ')).toBeLessThan(text.indexOf('Hero article'));
     expect(text.indexOf('Hero article')).toBeLessThan(text.indexOf('By Ted Milano'));
-    // A direct link shows the skeleton first, so the header's title fades out: wait for the end.
-    await expect(headerFrame(page).locator('.hero-title')).toHaveCSS('opacity', '0');
+    // TID-088 follow-up: below lg the header has no title pill at all.
+    await expect(headerFrame(page).locator('.hero-title')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^(Back|Close article)$/ })).toHaveCSS(
       'background-color',
       /0\.(5|6)\)$/,
@@ -185,15 +185,15 @@ test.describe('TID-083 phone: the hero', () => {
     await shot(page, testInfo.project.name, 'image');
   });
 
-  test('AC2: Back and Open original are 44px round glass controls (TID-084: the disc and the pill) with a visible focus ring', async ({
+  test('AC2: Close and Share are 44px round glass controls (TID-084: the disc and the pill) with a visible focus ring', async ({
     page,
   }, testInfo) => {
     mobileOnly(testInfo.project.name);
     await openArticle(page, 9831);
     await heroShown(page);
-    // Back is a glass disc; Open original is the one item of the header's glass pill, so the
-    // glass (and the blur) is on the pill and the link is a plain round 44px target inside it.
-    const link = page.getByRole('link', { name: 'Open original' });
+    // Close is a glass disc; Share is the one item of the header's glass pill, so the
+    // glass (and the blur) is on the pill and the button is a plain round 44px target inside it.
+    const link = page.getByRole('button', { name: 'Share article' });
     const linkBox = (await link.boundingBox())!;
     expect(linkBox.width).toBeGreaterThanOrEqual(43.5);
     expect(linkBox.height).toBeGreaterThanOrEqual(43.5);
@@ -285,10 +285,8 @@ test.describe('TID-083 phone: the hero', () => {
     await openArticle(page, 9831);
     await heroShown(page);
     const glass = headerFrame(page).locator('.hero-glass');
-    const title = headerFrame(page).locator('.hero-title');
     await expect(headerFrame(page)).toHaveAttribute('data-hero', 'expanded');
     await expect(glass).toHaveCSS('opacity', '0');
-    await expect(title).toHaveCSS('opacity', '0');
     await expect(hero(page)).toHaveCSS('position', 'sticky');
     // Part of the way: the card is still below the header, the photo has not moved.
     await scrollSheet(page, 120);
@@ -299,7 +297,6 @@ test.describe('TID-083 phone: the hero', () => {
     await scrollSheet(page, 400);
     await expect(headerFrame(page)).toHaveAttribute('data-hero', 'collapsed');
     await expect(glass).toHaveCSS('opacity', '1');
-    await expect(title).toHaveCSS('opacity', '1');
     await expect(page.getByRole('button', { name: /^(Back|Close article)$/ })).toHaveCSS(
       'background-color',
       /0\.(5|6)\)$/,
@@ -473,7 +470,7 @@ test.describe('TID-083 phone: the hero', () => {
     const back = (await page
       .getByRole('button', { name: /^(Back|Close article)$/ })
       .boundingBox())!;
-    const open = (await page.getByRole('link', { name: 'Open original' }).boundingBox())!;
+    const open = (await page.getByRole('button', { name: 'Share article' }).boundingBox())!;
     expect(back.x + back.width).toBeLessThanOrEqual(open.x);
     expect(open.x + open.width).toBeLessThanOrEqual(375);
     // The title is below the buttons' row, not under them.

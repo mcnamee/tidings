@@ -929,6 +929,10 @@ The `.scroll-row` utilities (hidden scrollbar, `overscroll-behavior-x: contain`)
 
 Screen detail is in `screens/article-sheet.md`; mock-ups in `reviews/tid-088-design/`. This section lists only what the system gains. **No new colour tokens** (section 2.2 and `index.css` are unchanged): the grabber is `--c-border-strong`, the scrim is `--c-scrim`, the edge is `--c-border`, the lift is `--sh-3`.
 
+> **Owner decisions 2026-12-14 (below `lg` only).** No title pill in the sheet header (the `h1` is screen-reader-only); the top-right button is **Share** (`Share` icon, "Share article", `navigator.share` with the original URL, copy-and-toast fallback) instead of Open original; **no scrim** (the list is not dimmed, `article-scrim` is removed, nothing but the sheet fades); the sheet is lifted by a faint upward shadow instead. Where 18.1 to 18.4 below mention the scrim, `--sh-3` or the sheet's `--c-border` edge, the following wins.
+
+New shadow token (`index.css`, a shadow, not a colour token, so the colour tables in section 2 are unchanged): `--sh-sheet`, light `0 -8px 28px rgb(29 28 26 / 0.12), 0 -1px 4px rgb(29 28 26 / 0.06)`; dark `0 -1px 0 rgb(255 255 255 / 0.1), 0 -8px 28px rgb(0 0 0 / 0.55), 0 -1px 4px rgb(0 0 0 / 0.4)` (the first layer is the faint lighter line, because a shadow barely shows on a dark list). Every layer has a negative y offset, so none of it shows below the top edge. The sheet's rule is `border-top: 1px solid var(--c-border); box-shadow: var(--sh-sheet)`.
+
 ### 18.1 Layout constants (not colour tokens)
 
 | Constant | Value | Notes |
@@ -936,7 +940,7 @@ Screen detail is in `screens/article-sheet.md`; mock-ups in `reviews/tid-088-des
 | Sheet top | `calc(env(safe-area-inset-top) + 12px)` | px, so text zoom cannot change it. 8 px on a short landscape phone |
 | Sheet radius | `1.75rem`, top corners only | Same as the hero card |
 | Sheet width | full; from `md` `min(100%, 44rem)` centred | |
-| Sheet edge and lift | `border-top: 1px solid var(--c-border)`, `box-shadow: var(--sh-3)` | Level 3 (section 6) |
+| Sheet edge and lift | `border-top: 1px solid var(--c-border)`, `box-shadow: var(--sh-sheet)` | Faint, upward only; replaces level 3 and the scrim (2026-12-14) |
 | Grab strip | 16 px (12 px short landscape) | The top of the header frame; part of the drag zone, not a tap target |
 | Grabber | 36 x 5 px, `rounded-full`, `bg-line-strong`, `0 0 0 2px var(--c-bg)` halo, 5 px from the top | `aria-hidden`. 3.60:1 light, 4.60:1 dark on `--c-bg` |
 | Header | 16 px strip + 44 px controls + 8 px = 68 px | No safe-area padding inside the sheet |
@@ -947,15 +951,15 @@ Screen detail is in `screens/article-sheet.md`; mock-ups in `reviews/tid-088-des
 
 | Constant | Value |
 |---|---|
-| Open, sheet and scrim | 300 ms, `--ease-ios` (`SLIDE_MS`) |
+| Open, sheet | 300 ms, `--ease-ios` (`SLIDE_MS`) |
 | Open, image | `translateY(24px)` to 0, 40 ms delay, 300 ms, `--ease-standard` |
 | Open, text | `translateY(16px)` and opacity 0 to rest, 60 ms delay, 280 ms, `--ease-standard` |
 | Open, total | 340 ms (ceiling 400 ms) |
-| Close by button, sheet and scrim | 300 ms, `--ease-ios` |
+| Close by button, sheet | 300 ms, `--ease-ios` |
 | Close by button, text | to opacity 0 and `translateY(8px)`, 120 ms, `--ease-exit` |
 | Close by button, image | `translateY(-16px)`, 300 ms, `--ease-ios` |
 | Drag, image lag | `-min(20px, 0.08 * d)` |
-| Drag, scrim | `1 - min(1, d / H)` |
+| Drag, scrim | none (removed 2026-12-14) |
 | Commit | `d >= 0.25 * H`, or `v >= 0.5 px/ms` with `d >= 20px`; a release with `v <= -0.3 px/ms` cancels |
 | Commit settle | `clamp(remaining / max(v, 1 px/ms), 160, 300)` ms, `--ease-ios` |
 | Cancel settle | 300 ms, `--ease-ios` |
@@ -982,7 +986,7 @@ Screen detail is in `screens/article-sheet.md`; mock-ups in `reviews/tid-088-des
     background-color: var(--c-bg);
     border-top: 1px solid var(--c-border);
     border-radius: 1.75rem 1.75rem 0 0;
-    box-shadow: var(--sh-3);
+    box-shadow: var(--sh-sheet);
   }
   .sheet-grabber {
     width: 36px;
@@ -1051,6 +1055,7 @@ The `.hero*` rules in section 14 are unchanged outside the sheet; inside `.sheet
 
 - Offsets and fades are on three elements only: the sheet, the hero image, the content wrapper. `transform` and `opacity` only; never animate `filter`, `clip-path`, `box-shadow` or a backdrop filter.
 - `will-change: transform` only while moving, then removed. Clear every inline transform and transition when a motion ends.
+- Below `lg` the header has no title pill and its right button is Share, not Open original; there is no scrim (2026-12-14).
 - Below `lg` the article's left disc is X ("Close article"); from `lg` it stays Back (section 15.1).
 - A sheet is modal: `role="dialog"`, `aria-modal`, everything else inert, focus trapped, Escape closes.
 - Never wait on `transitionend`: use a timer no longer than the duration (section 7.1).

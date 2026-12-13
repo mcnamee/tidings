@@ -4,12 +4,18 @@ Story: TID-088 (owner request 2026-12-13: on a phone the article should open as 
 
 This changes how the article **opens, closes and is framed** below `lg` (1024 px). It changes no API, no worker code and no data, adds no request, and the free-tier budget is untouched. Desktop (`lg` and up) is unchanged (decision 12).
 
+> **Owner decisions 2026-12-14 (after testing the installed app on an iPhone; these supersede anything below that says otherwise; below `lg` only, desktop unchanged).**
+>
+> 1. **No title pill.** The header is the grabber, the X at the top left and one button at the top right. The list's name is no longer drawn below `lg` (before scrolling it showed "All articles" over the hero image, which was wrong too). The `h1` stays in the page as screen-reader-only text and remains the focus target after the open, so focus order and announcements are unchanged.
+> 2. **Share replaces Open original** at the top right: a 44 px button named "Share article" with the Lucide `Share` icon (box with an up arrow, the iOS shape), shown only when the entry has a URL. It calls `navigator.share({ title, url })` with the article's **original URL** (never a Tidings URL). A cancel (`AbortError`) is silent. Without `navigator.share` it copies the URL and shows the toast "Link copied"; if copying fails too it opens the original in a new tab. The article title is still a link to the original (TID-054), so the original stays one tap away; the empty-content message now says "Tap the title to read it on the website."
+> 3. **No scrim, no dimming.** The list behind keeps its normal background (the owner disliked three bands at the top: light status bar, grey list, light sheet). The `article-scrim` element is gone. The sheet is separated from the list by a **soft, faint shadow along its top edge** (`--sh-sheet`, upward only, in the spirit of the drawer's `revealShadow`) over the existing 1 px `--c-border` edge. In dark, where shadows barely show, the shadow starts with a faint lighter line (10% white, 1 px) just above the edge. Nothing fades while opening, closing or dragging except the sheet itself (reduced motion fades the sheet only).
+
 Mock-ups (real tokens and the real glass CSS, 375 x 812, light and dark, deviceScaleFactor 2): `../reviews/tid-088-design/`. Source `mock.html`, render with `capture.cjs`, measured positions in `measurements.json`.
 
 | File (`375-{light,dark}-...png`) | Shows |
 |---|---|
 | `1-list` | The list as it is before the article opens |
-| `2-open` | The sheet at rest over the dimmed list, with a hero image |
+| `2-open` | The sheet at rest over the list, with a hero image (the mock-up predates 2026-12-14: it shows the scrim and the title pill; see the decisions above) |
 | `3-mid-open` | 90 ms into the open: sheet 85% up, image 14 px behind it, text 18% in and 13 px low |
 | `4-mid-drag` | A finger 240 px down the grabber: scrim fading, list showing through, image 19 px behind (up) |
 | `5-no-image` | At rest with no image: grabber and header on canvas |

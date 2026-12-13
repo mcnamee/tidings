@@ -7,7 +7,7 @@ import {
   useSearchParams,
 } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, ExternalLink, Loader2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Share } from 'lucide-react';
 import type { Entry, EntryListState, EntrySummary } from '@tidings/shared';
 import { ApiRequestError } from '../api';
 import { isUserOpen, stepState } from '../lib/articleNav';
@@ -51,6 +51,30 @@ const GUTTERS =
   'pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]';
 
 const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+/**
+ * Share (below lg): the system share sheet with the article's original URL, never a Tidings one. A
+ * cancel (AbortError) is not an error. Without `navigator.share` the URL is copied and a toast says
+ * so; if copying fails too, the original opens in a new tab (counted as a click-through).
+ */
+export async function shareArticle(url: string, title: string, entryId: string): Promise<void> {
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title, url });
+      return;
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      // Any other failure falls through to the copy.
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    toast.success('Link copied');
+  } catch {
+    window.open(url, '_blank', 'noopener,noreferrer');
+    sendEngagement(entryId, 'click');
+  }
+}
 
 /**
  * Where this article was opened from: the list's view, its ID and the path of the list itself (or of the
@@ -350,16 +374,29 @@ function ArticleScreen({
     <article className={phone ? '' : 'mx-auto max-w-2xl'}>
       {entry.url && (
         <HeaderActions>
-          <a
-            href={entry.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Open original"
-            {...clickThrough(entry.id)}
-            className="inline-flex size-11 items-center justify-center rounded-full text-fg active:bg-sunken"
-          >
-            <ExternalLink aria-hidden="true" className="size-6" strokeWidth={1.75} />
-          </a>
+          {isDesktop ? (
+            <a
+              href={entry.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Open original"
+              {...clickThrough(entry.id)}
+              className="inline-flex size-11 items-center justify-center rounded-full text-fg active:bg-sunken"
+            >
+              <ExternalLink aria-hidden="true" className="size-6" strokeWidth={1.75} />
+            </a>
+          ) : (
+            // Owner decision 2026-12-14: below lg the sheet's action is Share (the article's own URL).
+            // The title still opens the original.
+            <button
+              type="button"
+              aria-label="Share article"
+              onClick={() => void shareArticle(entry.url as string, title, entry.id)}
+              className="inline-flex size-11 items-center justify-center rounded-full text-fg active:bg-sunken"
+            >
+              <Share aria-hidden="true" className="size-6" strokeWidth={1.75} />
+            </button>
+          )}
         </HeaderActions>
       )}
       <BottomBar>
@@ -431,7 +468,7 @@ function ArticleScreen({
             className="mt-2 max-w-[65ch] break-words text-[1.75rem] font-bold leading-tight text-fg md:text-4xl"
           >
             {entry.url ? (
-              // TID-054: the title opens the original, like the header's Open original button.
+              // TID-054: the title opens the original, like the desktop header's Open original button.
               <a
                 href={entry.url}
                 target="_blank"
@@ -476,7 +513,7 @@ function ArticleScreen({
             ) : (
               <p className="text-base text-fg-muted">
                 This article has no content here.
-                {entry.url ? ' Use Open original to read it on the website.' : ''}
+                {entry.url ? ' Tap the title to read it on the website.' : ''}
               </p>
             )}
           </div>

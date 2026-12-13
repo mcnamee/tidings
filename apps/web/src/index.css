@@ -44,6 +44,8 @@
     0 1px 2px rgb(29 28 26 / 0.05);
   --sh-2: 0 8px 24px rgb(29 28 26 / 0.14), 0 2px 6px rgb(29 28 26 / 0.08);
   --sh-3: 0 16px 40px rgb(29 28 26 / 0.2), 0 4px 10px rgb(29 28 26 / 0.1);
+  /* TID-088: the article sheet over an undimmed list: a faint, soft shadow along its top edge only. */
+  --sh-sheet: 0 -8px 28px rgb(29 28 26 / 0.12), 0 -1px 4px rgb(29 28 26 / 0.06);
   --img-filter: none;
   --hero-img-filter: none;
   --reveal-shadow-a: 0.28;
@@ -85,6 +87,9 @@
     0 0 0 0.5px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.3), 0 1px 2px rgb(0 0 0 / 0.25);
   --sh-2: 0 8px 24px rgb(0 0 0 / 0.5);
   --sh-3: 0 16px 40px rgb(0 0 0 / 0.6);
+  /* Shadows barely show on a dark list, so the shadow starts with a faint lighter line just above the edge. */
+  --sh-sheet:
+    0 -1px 0 rgb(255 255 255 / 0.1), 0 -8px 28px rgb(0 0 0 / 0.55), 0 -1px 4px rgb(0 0 0 / 0.4);
   --img-filter: brightness(0.9);
   --hero-img-filter: brightness(0.8);
   --reveal-shadow-a: 0.7;
@@ -247,7 +252,7 @@
       background-color: var(--c-bg);
       border-top: 1px solid var(--c-border);
       border-radius: 1.75rem 1.75rem 0 0;
-      box-shadow: var(--sh-3);
+      box-shadow: var(--sh-sheet);
     }
     .sheet-grabber {
       position: absolute;
@@ -304,7 +309,7 @@
       }
     }
   }
-  /* Reduced motion: the sheet and its scrim fade (200 ms in, 150 ms out). The global rule below would
+  /* Reduced motion: the sheet fades (200 ms in, 150 ms out). The global rule below would
      make the fade a jump, so this class wins on specificity with !important (section 7.1). */
   .sheet-fade {
     transition: opacity 200ms var(--ease-standard);

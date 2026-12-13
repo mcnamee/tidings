@@ -29,7 +29,6 @@ import {
   OPEN_TOTAL_MS,
   placeAt,
   RUBBER_SETTLE_MS,
-  scrimOpacity,
   SHEET_MS,
   SHEET_OFFSCREEN_PX,
   SHEET_OVERSCAN_PX,
@@ -64,7 +63,8 @@ export interface StepState {
 /**
  * The article above its list (TID-055), and below 1024px an iOS-style bottom sheet (TID-088,
  * docs/ux/screens/article-sheet.md). The list stays mounted underneath, inert and aria-hidden,
- * frozen in place by AppShell, under a scrim that dims it (it is not scaled). The layer is
+ * frozen in place by AppShell, not dimmed (owner decision 2026-12-14: no scrim; a soft shadow along
+ * the sheet's top edge separates the two). The layer is
  * portalled next to the page so the page's transform never becomes its containing block.
  *
  * Below lg the sheet is one box: the grab strip and header, the scroller (`article-layer`, which
@@ -113,7 +113,6 @@ export function ArticleLayer({
 
   const sheetRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
-  const scrimRef = useRef<HTMLDivElement>(null);
 
   // TID-083: the phone hero (set by the article screen) and whether the card has reached the header.
   const [heroActive, setHeroActive] = useState(false);
@@ -230,12 +229,10 @@ export function ArticleLayer({
   /** Every inline motion property off, the moving marker and the fade class removed: the sheet is at rest. */
   const clearAll = () => {
     const sheet = sheetRef.current;
-    for (const el of [sheet, scrimRef.current, imageEl(), contentEl()]) clearMotion(el);
+    for (const el of [sheet, imageEl(), contentEl()]) clearMotion(el);
     sheet?.removeAttribute('data-moving');
-    for (const el of [sheet, scrimRef.current]) {
-      el?.classList.remove('sheet-fade');
-      el?.removeAttribute('data-leaving');
-    }
+    sheet?.classList.remove('sheet-fade');
+    sheet?.removeAttribute('data-leaving');
   };
   /** Marks the sheet as moving (the backdrop blurs go, the layers are promoted). */
   const startMoving = () => {
@@ -243,13 +240,12 @@ export function ArticleLayer({
     for (const el of [sheetRef.current, imageEl()]) if (el) el.style.willChange = 'transform';
   };
 
-  // Opened by a tap (PUSH, or REPLACE in the installed app): the sheet rises over the list while the
-  // scrim fades in, and the image and the text arrive a little behind it. Not for a direct link or
+  // Opened by a tap (PUSH, or REPLACE in the installed app): the sheet rises over the list (which
+  // is not dimmed), and the image and the text arrive a little behind it. Not for a direct link or
   // reload (POP): then the sheet is simply there.
   useLayoutEffect(() => {
     const sheet = sheetRef.current;
-    const scrim = scrimRef.current;
-    if (!root || isDesktop || !sheet || !scrim || !isListOpen(navType, location.state)) return;
+    if (!root || isDesktop || !sheet || !isListOpen(navType, location.state)) return;
     phase.current = 'opening';
     const finish = () => {
       phase.current = 'idle';
@@ -258,12 +254,10 @@ export function ArticleLayer({
     };
     if (prefersReducedMotion()) {
       // A fade, with its own class: the global reduced-motion rule would turn it into a jump.
-      for (const el of [sheet, scrim]) {
-        el.classList.add('sheet-fade');
-        el.style.opacity = '0';
-      }
+      sheet.classList.add('sheet-fade');
+      sheet.style.opacity = '0';
       void sheet.getBoundingClientRect();
-      for (const el of [sheet, scrim]) el.style.opacity = '';
+      sheet.style.opacity = '';
       later(finish, FADE_IN_MS);
       return;
     }
@@ -271,12 +265,10 @@ export function ArticleLayer({
     const content = contentEl();
     startMoving();
     placeAt(sheet, { transform: `translateY(calc(100% + ${SHEET_OFFSCREEN_PX}px))` });
-    placeAt(scrim, { opacity: '0' });
     placeAt(image, { transform: `translateY(${OPEN_IMAGE.from}px)` });
     placeAt(content, { transform: `translateY(${OPEN_CONTENT.from}px)`, opacity: '0' });
     void sheet.getBoundingClientRect(); // commit the start frame before the transitions
     transitionTo(sheet, { transform: 'translateY(0)' }, SHEET_MS, EASE_IOS);
-    transitionTo(scrim, { opacity: '1' }, SHEET_MS, EASE_IOS);
     transitionTo(
       image,
       { transform: 'translateY(0)' },
@@ -333,17 +325,14 @@ export function ArticleLayer({
   const close = () => {
     if (phase.current === 'closing' || phase.current === 'dragging') return;
     const sheet = sheetRef.current;
-    const scrim = scrimRef.current;
-    if (isDesktop || !sheet || !scrim) return navigateBack();
+    if (isDesktop || !sheet) return navigateBack();
     if (phase.current === 'opening') return closeNow();
     phase.current = 'closing';
     restoreFocus.current = true;
     if (prefersReducedMotion()) {
-      for (const el of [sheet, scrim]) {
-        el.classList.add('sheet-fade');
-        el.setAttribute('data-leaving', '');
-        el.style.opacity = '0';
-      }
+      sheet.classList.add('sheet-fade');
+      sheet.setAttribute('data-leaving', '');
+      sheet.style.opacity = '0';
       later(navigateBack, FADE_OUT_MS);
       return;
     }
@@ -354,7 +343,6 @@ export function ArticleLayer({
       SHEET_MS,
       EASE_IOS,
     );
-    transitionTo(scrim, { opacity: '0' }, SHEET_MS, EASE_IOS);
     transitionTo(
       contentEl(),
       { transform: `translateY(${CLOSE_CONTENT.to}px)`, opacity: '0' },
@@ -420,7 +408,6 @@ export function ArticleLayer({
     },
     onDrag: (d) => {
       placeAt(sheetRef.current, { transform: `translateY(${sheetOffset(d)}px)` });
-      placeAt(scrimRef.current, { opacity: String(scrimOpacity(d, sheetHeight())) });
       placeAt(imageEl(), { transform: `translateY(${imageOffset(d)}px)` });
     },
     onEnd: ({ d, v, commit, followed }) => {
@@ -436,18 +423,16 @@ export function ArticleLayer({
         const H = sheetHeight();
         const ms = commitDuration(H + SHEET_OFFSCREEN_PX - sheetOffset(d), v);
         transitionTo(sheet, { transform: `translateY(${H + SHEET_OFFSCREEN_PX}px)` }, ms, EASE_IOS);
-        transitionTo(scrimRef.current, { opacity: '0' }, ms, EASE_IOS);
         later(navigateBack, ms);
         return;
       }
-      // Cancel: sheet, scrim and image return together and every inline style is cleared. From an
+      // Cancel: sheet and image return together and every inline style is cleared. From an
       // up-pull (the rubber band) it settles in 200 ms.
       phase.current = 'settling';
       const up = d < 0;
       const ms = up ? RUBBER_SETTLE_MS : SHEET_MS;
       const ease = up ? EASE_STANDARD : EASE_IOS;
       transitionTo(sheet, { transform: 'translateY(0)' }, ms, ease);
-      transitionTo(scrimRef.current, { opacity: '1' }, ms, ease);
       transitionTo(imageEl(), { transform: 'translateY(0)' }, ms, ease);
       later(() => {
         phase.current = 'idle';
@@ -461,12 +446,6 @@ export function ArticleLayer({
   return createPortal(
     <ShellSlotsContext.Provider value={slots}>
       <HeroContext.Provider value={hero}>
-        <div
-          ref={scrimRef}
-          aria-hidden="true"
-          data-testid="article-scrim"
-          className={`pointer-events-none fixed inset-0 z-30 bg-scrim opacity-0 max-lg:opacity-100 ${left}`}
-        />
         <div
           ref={sheetRef}
           data-testid="article-sheet"
@@ -504,9 +483,15 @@ export function ArticleLayer({
                     <X aria-hidden="true" className="size-6" strokeWidth={1.75} />
                   )}
                 </button>
-                {/* TID-085: the list's name in a glass pill; the pill fades out with the hero. */}
+                {/* TID-085: from lg the list's name in a glass pill (it fades out with the hero). Below lg
+                    (owner decision 2026-12-14) there is no pill: the heading stays for screen readers and
+                    as the focus target on open, and the actions pill sits at the right edge. */}
                 <div
-                  className={`${GLASS_TITLE_PILL} hero-title glass-ctl glass-title flex min-h-11 min-w-0 flex-1 items-center justify-center px-[14px] py-1 text-center lg:justify-start lg:px-0 lg:text-left`}
+                  className={
+                    isDesktop
+                      ? `${GLASS_TITLE_PILL} hero-title glass-ctl glass-title flex min-h-11 min-w-0 flex-1 items-center justify-start px-0 py-1 text-left`
+                      : 'sr-only'
+                  }
                 >
                   <h1
                     ref={heading}
@@ -524,7 +509,7 @@ export function ArticleLayer({
                     )}
                   </h1>
                 </div>
-                <div ref={setHeaderActionsEl} className="glass-ctl flex items-center" />
+                <div ref={setHeaderActionsEl} className="glass-ctl ml-auto flex items-center" />
               </div>
             </header>
             <OfflineBanner />

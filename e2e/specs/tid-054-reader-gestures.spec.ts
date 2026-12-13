@@ -325,17 +325,13 @@ test.describe('TID-055: swipe gestures in the installed app', () => {
     await expect(page.getByTestId('article-sheet')).toHaveCSS('transform', 'none');
     await expect(under).toHaveCSS('transform', 'none');
 
-    // Mid-drag: the list shows through, and the scrim is lighter than at rest.
+    // Mid-drag: the list shows through, and (owner decision 2026-12-14) nothing dims it.
     const end = await holdDown(cdp, 300);
     const sheetY = await page
       .getByTestId('article-sheet')
       .evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m42);
     expect(sheetY).toBeGreaterThan(100);
-    const scrim = await page
-      .getByTestId('article-scrim')
-      .evaluate((e) => Number((e as HTMLElement).style.opacity));
-    expect(scrim).toBeGreaterThan(0);
-    expect(scrim).toBeLessThan(1);
+    await expect(page.getByTestId('article-scrim')).toHaveCount(0);
     await end();
 
     await expect(page).toHaveURL(/\/all(\?|$)/);

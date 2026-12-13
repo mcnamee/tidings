@@ -72,7 +72,6 @@ const shot = async (page: Page, project: string, name: string) => {
 };
 
 const sheet = (page: Page) => page.getByTestId('article-sheet');
-const scrim = (page: Page) => page.getByTestId('article-scrim');
 const scroller = (page: Page) => page.getByTestId('article-layer');
 const closeBtn = (page: Page) => page.getByRole('button', { name: 'Close article' });
 const hero = (page: Page) => page.getByTestId('article-hero');
@@ -175,8 +174,6 @@ const blockBrowserSwipeNav = (page: Page) =>
     );
   });
 
-const H = 800; // the sheet's visible height at 375 x 812: from y 12 to 812
-
 test.describe('TID-088 phone: the frame (AC 1 to 3, 16, 17)', () => {
   test('AC1/AC2/AC3: a dialog 12 px from the top, 28 px corners, grabber, X first in the tab order', async ({
     page,
@@ -195,13 +192,27 @@ test.describe('TID-088 phone: the frame (AC 1 to 3, 16, 17)', () => {
     await expect(sheet(page)).toHaveCSS('border-top-right-radius', '28px');
     await expect(sheet(page)).toHaveCSS('border-bottom-left-radius', '0px');
     await expect(sheet(page)).toHaveCSS('border-top-width', '1px');
-    // The list is still there behind it, dimmed by the scrim and not scaled.
+    // The list is still there behind it, not scaled and not dimmed (owner decision 2026-12-14: no
+    // scrim). A soft shadow along the sheet's top edge separates the two.
     const under = page.getByTestId('list-underlay');
     await expect(under).toHaveCSS('transform', 'none');
-    await expect(scrim(page)).toHaveCSS('opacity', '1');
-    const bg = await scrim(page).evaluate((e) => getComputedStyle(e).backgroundColor);
-    expect(bg).toMatch(testInfo.project.name.endsWith('dark') ? /0\.6\)$/ : /0\.45\)$/);
+    await expect(page.getByTestId('article-scrim')).toHaveCount(0);
     expect(await page.evaluate(() => document.elementFromPoint(187, 5)?.id ?? '')).toBe('');
+    const edge = await sheet(page).evaluate((e) => {
+      const cs = getComputedStyle(e);
+      return { shadow: cs.boxShadow, border: cs.borderTopColor };
+    });
+    // Every layer of the shadow is above the edge (negative y offset), and none is a dim wash.
+    expect(edge.shadow).not.toBe('none');
+    for (const layer of edge.shadow.split(/,(?![^(]*\))/)) {
+      const nums = layer
+        .replace(/rgba?\([^)]*\)/, '')
+        .trim()
+        .split(/\s+/)
+        .map(parseFloat);
+      expect(nums[1], layer).toBeLessThan(0);
+    }
+    expect(edge.border).not.toBe('rgba(0, 0, 0, 0)');
     // The grabber: 36 x 5, centred, 5 px below the sheet's top edge, --c-border-strong.
     const g = await rect(page, 'article-grabber');
     expect(g.w).toBe(36);
@@ -223,15 +234,27 @@ test.describe('TID-088 phone: the frame (AC 1 to 3, 16, 17)', () => {
       };
     });
     expect(colours.grabber).toBe(colours.strong);
-    // The X: a 44 px glass disc, named, first in the tab order; Open original stays.
+    // The X: a 44 px glass disc, named, first in the tab order; Share is the top-right button.
     const x = await closeBtn(page).boundingBox();
     expect(x!.width).toBeGreaterThanOrEqual(43.5);
     expect(x!.height).toBeGreaterThanOrEqual(43.5);
     await expect(closeBtn(page)).toHaveCSS('border-top-left-radius', '9999px');
-    await expect(page.getByRole('link', { name: 'Open original' })).toBeVisible();
+    const share = page.getByRole('button', { name: 'Share article' });
+    await expect(share).toBeVisible();
+    const sb = await share.boundingBox();
+    expect(sb!.width).toBeGreaterThanOrEqual(43.5);
+    expect(sb!.height).toBeGreaterThanOrEqual(43.5);
+    expect(sb!.x + sb!.width).toBeGreaterThan(375 - 24); // at the right edge
+    await expect(page.getByRole('link', { name: 'Open original' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
+    // No title pill: nothing but the X and Share between the grabber and the hero, and no list name on screen.
+    await expect(sheet(page).locator('header .glass-title')).toHaveCount(0);
+    // The list name is screen-reader-only text (Playwright counts a 1 px clipped box as visible).
+    const h1Box = (await page.getByRole('heading', { level: 1 }).locator('..').boundingBox())!;
+    expect(h1Box.width).toBeLessThanOrEqual(1);
+    expect(h1Box.height).toBeLessThanOrEqual(1);
     await shot(page, testInfo.project.name, 'open');
-    // Focus starts on the list name (h1) just after the X, so one step back lands on the X.
+    // Focus starts on the (screen-reader-only) list name just after the X, so one step back lands on the X.
     await page.keyboard.press('Shift+Tab');
     await expect(closeBtn(page)).toBeFocused();
     await expect(closeBtn(page)).toHaveCSS('outline-style', 'solid');
@@ -247,7 +270,7 @@ test.describe('TID-088 phone: the frame (AC 1 to 3, 16, 17)', () => {
   test('AC17: no style attribute left at rest, test IDs kept', async ({ page }, testInfo) => {
     mobileOnly(testInfo.project.name);
     await openSettled(page);
-    for (const id of ['article-sheet', 'article-scrim', 'article-grabber']) {
+    for (const id of ['article-sheet', 'article-grabber']) {
       expect(await page.getByTestId(id).getAttribute('style')).toBeFalsy();
     }
     for (const id of ['article-layer', 'article-scroll', 'article-content']) {
@@ -304,10 +327,52 @@ test.describe('TID-088 phone: the frame (AC 1 to 3, 16, 17)', () => {
     await expect(sheet(page)).toBeVisible();
     await expect(page).toHaveURL(/\/a\/9881/);
   });
+
+  test("Share: the top-right button shares the article's own URL, ignores a cancel, and falls back to copying", async ({
+    page,
+    context,
+  }, testInfo) => {
+    mobileOnly(testInfo.project.name);
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.addInitScript(() => {
+      const w = window as unknown as { __shared: unknown[]; __mode: string };
+      w.__shared = [];
+      w.__mode = 'ok';
+      Object.defineProperty(navigator, 'share', {
+        configurable: true,
+        value: (data: unknown) => {
+          w.__shared.push(data);
+          return w.__mode === 'cancel'
+            ? Promise.reject(new DOMException('cancelled', 'AbortError'))
+            : Promise.resolve();
+        },
+      });
+    });
+    await openSettled(page);
+    const share = page.getByRole('button', { name: 'Share article' });
+    await share.click();
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __shared: unknown[] }).__shared))
+      .toEqual([{ title: 'Hero article', url: 'https://example.com/a/9881' }]);
+    // A cancel is silent and the sheet stays.
+    await page.evaluate(() => ((window as unknown as { __mode: string }).__mode = 'cancel'));
+    await share.click();
+    await expect(page.getByRole('status').filter({ hasText: 'Link copied' })).toHaveCount(0);
+    await expect(sheet(page)).toBeVisible();
+    // No Web Share: the URL is copied and a toast says so.
+    await page.evaluate(() => Object.defineProperty(navigator, 'share', { value: undefined }));
+    await share.click();
+    await expect(page.getByText('Link copied')).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      'https://example.com/a/9881',
+    );
+    // The title still opens the original in a new tab.
+    await expect(titleOf(page).getByRole('link')).toHaveAttribute('target', '_blank');
+  });
 });
 
 test.describe('TID-088 phone: opening (AC 4, 5)', () => {
-  test('AC4/AC5: the sheet, scrim, image and text run the specified transitions, then leave nothing inline', async ({
+  test('AC4/AC5: the sheet, image and text run the specified transitions, then leave nothing inline', async ({
     page,
   }, testInfo) => {
     mobileOnly(testInfo.project.name);
@@ -337,7 +402,6 @@ test.describe('TID-088 phone: opening (AC 4, 5)', () => {
           const samples: {
             t: number;
             sheet: number;
-            scrim: number;
             image: number;
             text: number;
           }[] = [];
@@ -350,9 +414,6 @@ test.describe('TID-088 phone: opening (AC 4, 5)', () => {
             samples.push({
               t: performance.now() - t0,
               sheet: s,
-              scrim: Number(
-                getComputedStyle(document.querySelector('[data-testid=article-scrim]')!).opacity,
-              ),
               image: img - heroTop + 24, // the image's lag behind its box: 0 at rest
               text: Number(getComputedStyle(content).opacity),
             });
@@ -362,7 +423,6 @@ test.describe('TID-088 phone: opening (AC 4, 5)', () => {
           const hero = document.querySelector('.hero-img');
           (window as unknown as { __timing: unknown }).__timing = {
             sheet: t(sheetEl),
-            scrim: t(document.querySelector('[data-testid=article-scrim]')),
             image: t(hero),
             content: t(document.querySelector('[data-sheet-content]')),
           };
@@ -385,7 +445,7 @@ test.describe('TID-088 phone: opening (AC 4, 5)', () => {
         (
           window as unknown as {
             __motion: {
-              samples: { t: number; sheet: number; scrim: number; image: number; text: number }[];
+              samples: { t: number; sheet: number; image: number; text: number }[];
             };
           }
         ).__motion,
@@ -401,9 +461,9 @@ test.describe('TID-088 phone: opening (AC 4, 5)', () => {
       }, name);
     const ios = await ease('--ease-ios');
     const std = await ease('--ease-standard');
-    // Sheet and scrim: 300 ms, --ease-ios, no delay.
+    // Sheet: 300 ms, --ease-ios, no delay. Nothing else fades: there is no scrim.
     expect(timing.sheet).toEqual([{ prop: 'transform', duration: 300, delay: 0, easing: ios }]);
-    expect(timing.scrim).toEqual([{ prop: 'opacity', duration: 300, delay: 0, easing: ios }]);
+    await expect(page.getByTestId('article-scrim')).toHaveCount(0);
     // Image: 40 ms delay, 300 ms, --ease-standard (transform only). Content: 60 ms, 280 ms.
     expect(timing.image).toEqual([{ prop: 'transform', duration: 300, delay: 40, easing: std }]);
     const content = (timing.content as { prop: string; duration: number; delay: number }[])
@@ -426,7 +486,6 @@ test.describe('TID-088 phone: opening (AC 4, 5)', () => {
     for (const s of late) {
       expect(s.image).toBeCloseTo(0, 0);
       expect(s.text).toBe(1);
-      expect(s.scrim).toBe(1);
     }
     await settled(page);
     for (const sel of ['[data-testid=article-sheet]', '.hero-img', '[data-sheet-content]']) {
@@ -461,7 +520,7 @@ test.describe('TID-088 phone: opening (AC 4, 5)', () => {
     expect(await sheet(page).evaluate((e) => e.getAnimations().length)).toBe(0);
   });
 
-  test('AC10: with reduced motion the sheet and scrim fade in over 200 ms with no translation', async ({
+  test('AC10: with reduced motion the sheet fades in over 200 ms with no translation', async ({
     page,
   }, testInfo) => {
     mobileOnly(testInfo.project.name);
@@ -480,7 +539,6 @@ test.describe('TID-088 phone: opening (AC 4, 5)', () => {
             }));
           (window as unknown as { __rm: unknown }).__rm = {
             sheet: t(el),
-            scrim: t(document.querySelector('[data-testid=article-scrim]')!),
             top: el.getBoundingClientRect().top,
           };
         });
@@ -495,13 +553,12 @@ test.describe('TID-088 phone: opening (AC 4, 5)', () => {
       () =>
         (
           window as unknown as {
-            __rm: { sheet: unknown; scrim: unknown; top: number };
+            __rm: { sheet: unknown; top: number };
           }
         ).__rm,
     );
     expect(rm.top).toBe(12); // no translation: at rest from the first frame
     expect(rm.sheet).toEqual([{ prop: 'opacity', duration: 200 }]);
-    expect(rm.scrim).toEqual([{ prop: 'opacity', duration: 200 }]);
     await settled(page);
     await expect(sheet(page)).not.toHaveClass(/sheet-fade/);
   });
@@ -530,7 +587,7 @@ test.describe('TID-088 phone: closing (AC 5, 6, 11)', () => {
     expect(await page.evaluate(() => history.length)).toBe(before + 1);
     await settled(page);
     await closeBtn(page).click();
-    // The reverse: sheet and scrim go out over 300 ms, the text fades and drops in 120 ms.
+    // The reverse: the sheet goes out over 300 ms, the text fades and drops in 120 ms.
     const anims = await sheet(page).evaluate((e) =>
       e
         .getAnimations()
@@ -550,7 +607,7 @@ test.describe('TID-088 phone: closing (AC 5, 6, 11)', () => {
   }, testInfo) => {
     mobileOnly(testInfo.project.name);
     await openSettled(page);
-    await page.getByRole('link', { name: 'Open original' }).focus();
+    await page.getByRole('button', { name: 'Share article' }).focus();
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     const y = await sheetY(page);
@@ -642,7 +699,7 @@ test.describe('TID-088 phone: closing (AC 5, 6, 11)', () => {
 });
 
 test.describe('TID-088 phone: swipe down (AC 7 to 9, 12)', () => {
-  test('AC7/AC8: from the header at any scroll position the sheet follows the finger 1:1, the scrim 1 - d/H, the image trails up', async ({
+  test('AC7/AC8: from the header at any scroll position the sheet follows the finger 1:1, nothing dims, the image trails up', async ({
     page,
   }, testInfo) => {
     mobileOnly(testInfo.project.name);
@@ -658,8 +715,9 @@ test.describe('TID-088 phone: swipe down (AC 7 to 9, 12)', () => {
     const d = await sheetY(page);
     expect(d).toBeGreaterThanOrEqual(140);
     expect(d).toBeLessThanOrEqual(160);
-    const op = Number(await scrim(page).evaluate((e) => getComputedStyle(e).opacity));
-    expect(op).toBeCloseTo(1 - d / H, 1);
+    // The list behind keeps its normal look while the sheet moves: no tint anywhere.
+    await expect(page.getByTestId('article-scrim')).toHaveCount(0);
+    expect(await sheet(page).evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
     // The sheet's own box moved with it, and it has no transition while the finger is down.
     await expect(sheet(page)).toHaveAttribute('data-moving', '');
     expect(await sheet(page).evaluate((e) => (e as HTMLElement).style.transition)).toBe('');
@@ -668,7 +726,7 @@ test.describe('TID-088 phone: swipe down (AC 7 to 9, 12)', () => {
       .evaluate((e) => new DOMMatrixReadOnly(getComputedStyle(e).transform).m42);
     expect(Math.abs(lag - -Math.min(20, 0.08 * d))).toBeLessThanOrEqual(1);
     await shot(page, testInfo.project.name, 'mid-drag');
-    // The list shows through the dimmed gap and the document did not scroll.
+    // The list shows through the gap, undimmed, and the document did not scroll.
     expect(await scrollY(page)).toBe(0);
     expect(await scroller(page).evaluate((e) => e.scrollTop)).toBe(200);
     await wait(200);
@@ -708,8 +766,7 @@ test.describe('TID-088 phone: swipe down (AC 7 to 9, 12)', () => {
     expect(anims).toEqual(['transform:300']);
     await settled(page);
     expect(await sheetY(page)).toBe(0);
-    await expect(scrim(page)).toHaveCSS('opacity', '1');
-    expect(await scrim(page).evaluate((e) => (e as HTMLElement).style.cssText)).toBe('');
+    expect(await sheet(page).evaluate((e) => (e as HTMLElement).style.cssText)).toBe('');
     await expect(page).toHaveURL(/\/a\/9881/);
     await expect(sheet(page)).toBeVisible();
   });
@@ -898,15 +955,13 @@ test.describe('TID-088 phone: article to article, dialog, scroll (AC 13, 14)', (
     expect(
       await page.evaluate(() => {
         const el = document.querySelector('[data-testid=article-sheet]')!;
-        const sc = document.querySelector('[data-testid=article-scrim]')!;
         return {
           sheet: el.getAnimations().length,
-          scrim: sc.getAnimations().length,
           top: el.getBoundingClientRect().top,
           scrollTop: document.querySelector('[data-testid=article-layer]')!.scrollTop,
         };
       }),
-    ).toEqual({ sheet: 0, scrim: 0, top: 12, scrollTop: 0 });
+    ).toEqual({ sheet: 0, top: 12, scrollTop: 0 });
     // The header's hero state is right straight away: this article has no hero, so the glass is on.
     await expect(page.locator('[data-testid=article-sheet] > div').first()).not.toHaveAttribute(
       'data-hero',
@@ -934,7 +989,7 @@ test.describe('TID-088 phone: article to article, dialog, scroll (AC 13, 14)', (
     await expect(page.getByRole('link', { name: 'Skip to content' })).toHaveAttribute('inert', '');
     // The dialog is named by the article's title.
     await expect(page.getByRole('dialog')).toHaveAccessibleName('Hero article');
-    // Cycle: X, Open original, the title link, body links, Previous (disabled: skipped), Mark as read, Next, then X.
+    // Cycle: X, Share, the title link, body links, Previous (disabled: skipped), Mark as read, Next, then X.
     const order: string[] = [];
     await page.getByRole('heading', { level: 1 }).focus();
     for (let i = 0; i < 8; i++) {
@@ -1015,7 +1070,7 @@ test.describe('TID-088 phone: article to article, dialog, scroll (AC 13, 14)', (
 });
 
 test.describe('TID-088 desktop: unchanged (AC 3, 12)', () => {
-  test('from 1024 px the layer is the Back arrow beside the sidebar, with no dialog, grabber or scrim', async ({
+  test('from 1024 px the layer is the Back arrow beside the sidebar, with no dialog or grabber, and Open original instead of Share', async ({
     page,
   }, testInfo) => {
     desktopOnly(testInfo.project.name);
@@ -1025,7 +1080,10 @@ test.describe('TID-088 desktop: unchanged (AC 3, 12)', () => {
     await expect(closeBtn(page)).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByTestId('article-grabber')).toHaveCount(0);
-    await expect(scrim(page)).toHaveCSS('opacity', '0');
+    await expect(page.getByTestId('article-scrim')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Open original' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Share article' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible(); // the list-name pill stays on desktop
     const layer = await scroller(page).boundingBox();
     expect(layer!.x).toBe(288); // beside the 18rem sidebar
     await expect(page.getByTestId('article-scroll')).toBeVisible();

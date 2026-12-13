@@ -571,7 +571,7 @@ test.describe('article header', () => {
     const back = frame.getByRole('button', { name: /^(Back|Close article)$/ });
     expect((await size(back)).w).toBeGreaterThanOrEqual(43.5);
     expect((await style(back)).backdrop).toContain('blur');
-    const open = frame.getByRole('link', { name: 'Open original' });
+    const open = frame.getByRole('button', { name: 'Share article' });
     const p = open.locator('..');
     expect((await size(p)).h).toBeGreaterThanOrEqual(43.5);
     expect((await style(p)).backdrop).toContain('blur');
@@ -582,17 +582,15 @@ test.describe('article header', () => {
       }));
       for (const ratio of contrastsOver(m.bg, m.fg)) expect(ratio).toBeGreaterThanOrEqual(3);
     }
-    // The centre pill names the list, between the Back disc and Open original, with no overlap.
-    const title = frame.locator('.hero-title');
-    await expect(title).toHaveCSS('opacity', '1');
-    await expect(title.locator('h1')).toHaveText('All articles');
-    expect((await style(title)).backdrop).toContain('blur(28px)');
+    // TID-088 follow-up: no centre pill below lg (the list name is for screen readers only); the
+    // Share pill sits at the right edge, clear of the Close disc.
+    await expect(frame.locator('.hero-title')).toHaveCount(0);
+    await expect(frame.locator('h1')).toHaveText('All articles');
+    expect((await frame.locator('h1').locator('..').boundingBox())!.width).toBeLessThanOrEqual(1); // sr-only
     const bb = (await back.boundingBox())!;
-    const tb = (await title.boundingBox())!;
     const pb = (await p.boundingBox())!;
-    expect(Math.round(tb.x - (bb.x + bb.width))).toBe(8);
-    expect(Math.round(pb.x - (tb.x + tb.width))).toBe(8);
-    expect(tb.width).toBeGreaterThanOrEqual(120);
+    expect(pb.x).toBeGreaterThan(bb.x + bb.width);
+    expect(pb.x + pb.width).toBeGreaterThan(375 - 24);
     await shot(page, testInfo.project.name, 'article-no-image');
   });
 
@@ -605,10 +603,10 @@ test.describe('article header', () => {
     const frame = page.locator('[data-testid="article-sheet"] > div').first();
     await expect(frame).toHaveAttribute('data-hero', 'expanded');
     await expect(frame.locator('.glass-header')).toHaveCSS('opacity', '0');
-    await expect(frame.locator('.hero-title')).toHaveCSS('opacity', '0'); // nothing in the centre
+    await expect(frame.locator('.hero-title')).toHaveCount(0); // nothing in the centre
     for (const el of [
       frame.getByRole('button', { name: /^(Back|Close article)$/ }),
-      frame.getByRole('link', { name: 'Open original' }).locator('..'),
+      frame.getByRole('button', { name: 'Share article' }).locator('..'),
     ]) {
       expect((await style(el)).backdrop).toContain('blur');
       expect((await style(el)).bg).toMatch(GLASS_ALPHA);
@@ -617,7 +615,6 @@ test.describe('article header', () => {
     await page.getByTestId('article-layer').evaluate((el) => (el.scrollTop = 420));
     await expect(frame).toHaveAttribute('data-hero', 'collapsed');
     await expect(frame.locator('.glass-header')).toHaveCSS('opacity', '1');
-    await expect(frame.locator('.hero-title')).toHaveCSS('opacity', '1');
     await expect(frame.locator('header')).toHaveCSS('border-bottom-width', '0px');
     await shot(page, testInfo.project.name, 'article-collapsed');
   });

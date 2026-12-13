@@ -16,7 +16,7 @@ export const SHEET_OVERSCAN_PX = 16;
 /** Extra distance beyond the sheet's own height that puts it fully off screen (shadow included). */
 export const SHEET_OFFSCREEN_PX = 12;
 
-/** Open and close of the sheet and its scrim (`SLIDE_MS` of TID-058). */
+/** Open and close of the sheet (`SLIDE_MS` of TID-058). */
 export const SHEET_MS = 300;
 export const EASE_IOS = 'var(--ease-ios)';
 export const EASE_STANDARD = 'var(--ease-standard)';
@@ -69,12 +69,6 @@ export function sheetOffset(d: number): number {
   return d >= 0 ? d : rubberBand(d);
 }
 
-/** The scrim's opacity while dragging: it fades out as the sheet leaves, and stays full going up. */
-export function scrimOpacity(d: number, height: number): number {
-  if (d <= 0) return 1;
-  return 1 - Math.min(1, d / Math.max(1, height));
-}
-
 /** The image's translateY while dragging: it trails the sheet upward by 8% of the travel, up to 20 px. */
 export function imageOffset(d: number): number {
   if (d <= 0) return 0;
@@ -109,7 +103,7 @@ export function releaseSpeed(samples: readonly { t: number; y: number }[]): numb
 }
 
 // ---------------------------------------------------------------------------------------------
-// CSSOM helpers. Only transform and opacity are ever written, on the sheet, the scrim, the hero
+// CSSOM helpers. Only transform and opacity are ever written, on the sheet, the hero
 // image and the content wrapper.
 // ---------------------------------------------------------------------------------------------
 

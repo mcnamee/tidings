@@ -287,7 +287,7 @@ test('regression (TID-082): an article opened from results has no search layer o
     expect(inArticle, `x=187 y=${y}`).toBe(true);
   }
 
-  // The search layer is stacked strictly below the article's scrim and body, whatever it draws below the
+  // The search layer is stacked strictly below the article's body, whatever it draws below the
   // field (the offline banner is in its header): this is what let the old scope strip show over the body.
   const z = await page.evaluate(() => {
     const level = (id: string) =>
@@ -295,13 +295,10 @@ test('regression (TID-082): an article opened from results has no search layer o
     return {
       searchHeader: level('search-header'),
       searchScroll: level('search-scroll'),
-      articleScrim: level('article-scrim'),
       articleLayer: level('article-sheet'), // TID-088: the sheet carries the layer's stacking
     };
   });
-  expect(Math.max(z.searchHeader, z.searchScroll)).toBeLessThan(
-    Math.min(z.articleScrim, z.articleLayer),
-  );
+  expect(Math.max(z.searchHeader, z.searchScroll)).toBeLessThan(z.articleLayer);
   expect(Math.min(z.searchHeader, z.searchScroll)).toBeGreaterThan(20); // above the shell
 
   // Back: the same results, the same query, the same scroll.
