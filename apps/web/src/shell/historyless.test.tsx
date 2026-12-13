@@ -150,7 +150,7 @@ describe('TID-070: no history in the installed app', () => {
   it('Back goes to the parent list with replace and slides out first', async () => {
     renderApp('/all');
     const user = await openFirst();
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Close article' }));
     await waitFor(() => expect(screen.queryByTestId('article-layer')).toBeNull(), {
       timeout: 1500,
     });
@@ -165,7 +165,7 @@ describe('TID-070: no history in the installed app', () => {
     const user = await openFirst();
     await user.click(await screen.findByRole('button', { name: /Next/ }));
     await screen.findByText('Body 2');
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Close article' }));
     await waitFor(() => expect(path()).toBe('/all?state=unread'), { timeout: 1500 });
   });
 
@@ -178,7 +178,7 @@ describe('TID-070: no history in the installed app', () => {
     const user = await openFirst();
     expect(screen.getByTestId('list-underlay').querySelector('main')?.style.top).toBe('-420px');
     Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Close article' }));
     await waitFor(() => expect(screen.queryByTestId('article-layer')).toBeNull(), {
       timeout: 1500,
     });
@@ -193,7 +193,7 @@ describe('TID-070: no history in the installed app', () => {
     await user.click(await screen.findByRole('button', { name: /Next/ }));
     await screen.findByText('Body 2');
     await waitFor(() => expect(engagement()).toHaveLength(2));
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Close article' }));
     await waitFor(() => expect(screen.queryByTestId('article-layer')).toBeNull(), {
       timeout: 1500,
     });

@@ -1,4 +1,4 @@
-import { createContext, type MutableRefObject } from 'react';
+import { createContext, type MutableRefObject, type RefObject } from 'react';
 
 /**
  * TID-083: what the article screen tells its layer about the hero. The screen decides whether the
@@ -15,6 +15,8 @@ export interface HeroSlot {
   headerHeight: number;
   /** Set before the hero collapses, so the layer can keep the reader's text where it was. */
   anchor: MutableRefObject<{ el: HTMLElement; top: number } | null>;
+  /** TID-088: the box that scrolls the article below lg (the sheet's scroller, not the document). */
+  scroller: RefObject<HTMLElement | null>;
 }
 
 export const HeroContext = createContext<HeroSlot | null>(null);

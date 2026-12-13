@@ -10,10 +10,34 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate, useNavigationType } from 'react-router';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, X } from 'lucide-react';
 import { DESKTOP_QUERY, useMediaQuery } from '../lib/hooks';
 import { isListOpen, parentListPath } from '../lib/articleNav';
-import { isStandalone, prefersReducedMotion, settleTo, useSwipe } from '../lib/useSwipe';
+import {
+  CLOSE_CONTENT,
+  CLOSE_IMAGE_TO,
+  clearMotion,
+  commitDuration,
+  EASE_EXIT,
+  EASE_IOS,
+  EASE_STANDARD,
+  FADE_IN_MS,
+  FADE_OUT_MS,
+  imageOffset,
+  OPEN_CONTENT,
+  OPEN_IMAGE,
+  OPEN_TOTAL_MS,
+  placeAt,
+  RUBBER_SETTLE_MS,
+  scrimOpacity,
+  SHEET_MS,
+  SHEET_OFFSCREEN_PX,
+  SHEET_OVERSCAN_PX,
+  sheetOffset,
+  transitionTo,
+} from '../lib/sheetMotion';
+import { isStandalone, prefersReducedMotion, settleTo } from '../lib/useSwipe';
+import { useSheetDrag } from '../lib/useSheetDrag';
 import { GLASS_TITLE_PILL, GLASS_TITLE_WRAP } from '../shell/glassTitle';
 import { OfflineBanner } from '../shell/OfflineBanner';
 import { LayerContext, ShellSlotsContext, useChromeInsets } from '../shell/slots';
@@ -21,14 +45,16 @@ import { findRoute } from '../routes/table';
 import { useRouteTitle } from '../shell/useRouteTitle';
 import { HeroContext, type HeroSlot } from './heroContext';
 
-/** How far the list underneath is shifted left when the article is fully on top (parallax). */
-export const UNDERLAY_SHIFT = 0.3;
-/** The slide when an article opens or closes by tap (TID-058). */
-export const SLIDE_MS = 300;
-const SLIDE_EASE = 'var(--ease-ios)';
 /** Previous / Next: the new article's text slides in from this far away while fading in. */
 const STEP_PX = 32;
 const STEP_MS = 180;
+/** A replace with no direction (a link to another article) only cross-fades. */
+const CROSS_FADE_MS = 120;
+/** The id of the article's own title, which names the dialog. */
+export const ARTICLE_TITLE_ID = 'article-title';
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
 /** Where Previous / Next came from, passed in history state so the slide can face the right way. */
 export interface StepState {
@@ -36,23 +62,24 @@ export interface StepState {
 }
 
 /**
- * The article as a full-screen layer above its list (TID-055). The list stays mounted underneath
- * (inert and aria-hidden, frozen in place by AppShell), so the layer has its own header and bottom
- * bar, and swiping it away shows the list moving in from -30% and un-dimming. The layer is
- * portalled next to the page (not inside it) so the page's transform never becomes its containing
- * block.
+ * The article above its list (TID-055), and below 1024px an iOS-style bottom sheet (TID-088,
+ * docs/ux/screens/article-sheet.md). The list stays mounted underneath, inert and aria-hidden,
+ * frozen in place by AppShell, under a scrim that dims it (it is not scaled). The layer is
+ * portalled next to the page so the page's transform never becomes its containing block.
  *
- * TID-069: below 1024px the article is the document scroller (a status-bar tap scrolls it to the
- * top; the bounce is native). The header and bottom bar are `position: fixed` frames, the content
- * is in the flow, and a slide or swipe moves the three together (a transform on a common parent
- * would make the fixed bars scroll away). From 1024px the layer is a fixed box beside the sidebar
- * with `main` as its own scroller, as before.
+ * Below lg the sheet is one box: the grab strip and header, the scroller (`article-layer`, which
+ * scrolls the article, not the document) and the bottom bar all live inside it, so a single
+ * transform on the sheet moves them together. It opens by a tap with a rise (the image and the
+ * text trail it a little), closes by X, Escape or a swipe down (`useSheetDrag`), is a modal dialog
+ * (inert background, a Tab trap, Escape), and goes back to the list the way Back always did. From
+ * 1024px nothing of that applies: the layer is a fixed box beside the sidebar with `main` as its
+ * own scroller, a Back arrow, no grabber and no motion.
  */
 export function ArticleLayer({
   contentKey,
   children,
 }: {
-  /** The article's ID: a new article gets a fresh scroll container, so it starts at the top. */
+  /** The article's ID: a new article starts at the top. */
   contentKey: string;
   children: ReactNode;
 }) {
@@ -84,6 +111,10 @@ export function ArticleLayer({
     [headerActionsEl, bottomBarEl],
   );
 
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const layerRef = useRef<HTMLDivElement>(null);
+  const scrimRef = useRef<HTMLDivElement>(null);
+
   // TID-083: the phone hero (set by the article screen) and whether the card has reached the header.
   const [heroActive, setHeroActive] = useState(false);
   const [heroCollapsed, setHeroCollapsed] = useState(false);
@@ -95,32 +126,74 @@ export function ArticleLayer({
       setCollapsed: setHeroCollapsed,
       headerHeight,
       anchor: heroAnchor,
+      scroller: layerRef,
     }),
     [headerHeight],
   );
   // When the hero collapses after the reader has scrolled, the content moves up by its height: move
-  // the page the same amount so the text under the reader's eyes stays put.
+  // the scroller the same amount so the text under the reader's eyes stays put.
   useLayoutEffect(() => {
     const a = heroAnchor.current;
     if (heroActive || !a) return;
     heroAnchor.current = null;
     const moved = a.el.getBoundingClientRect().top - a.top;
-    if (moved !== 0 && window.scrollY > 0) window.scrollBy(0, moved);
+    const scroller = layerRef.current;
+    if (moved !== 0 && scroller && scroller.scrollTop > 0) scroller.scrollBy(0, moved);
   }, [heroActive]);
 
   const heading = useRef<HTMLHeadingElement>(null);
   const timers = useRef<number[]>([]);
-  // A slide in either direction is under way: the Back button must not start another.
-  const sliding = useRef<'in' | 'out' | null>(null);
+  const later = (fn: () => void, ms: number) => {
+    timers.current.push(window.setTimeout(fn, ms));
+  };
+  const stopTimers = () => {
+    timers.current.forEach(window.clearTimeout);
+    timers.current = [];
+  };
+  /**
+   * idle: at rest. opening / closing: a timed motion is under way. dragging: a finger is down.
+   * settling: a cancelled drag is returning. Only `idle` may start a drag.
+   */
+  const phase = useRef<'idle' | 'opening' | 'closing' | 'dragging' | 'settling'>('idle');
   const focusHeading = () => heading.current?.focus({ preventScroll: true });
   // Opening an article, and Previous/Next, put focus on the heading; Back and reload do not. When
-  // the layer slides in, focus waits for the slide to end (see the enter effect below).
+  // the sheet rises, focus waits for the end of the motion (see the open effect below).
   useEffect(() => {
     if (!root || navType === 'POP') return;
-    if (sliding.current !== 'in') focusHeading();
+    if (phase.current !== 'opening') focusHeading();
     // On each new article, once the layer has somewhere to mount.
   }, [!!root, location.pathname]);
-  useEffect(() => () => timers.current.forEach(window.clearTimeout), []);
+
+  // Focus goes back to the row that opened the article when the sheet is closed by the reader
+  // (X, Escape, swipe), if it is still there, otherwise to the list's heading.
+  const opener = useRef<HTMLElement | null>(null);
+  const restoreFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!root) return;
+    const active = document.activeElement;
+    opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
+    // Once, when the layer first mounts.
+  }, [!!root]);
+  const pathAtOpen = useRef(location.pathname);
+  useEffect(
+    () => () => {
+      stopTimers();
+      if (!restoreFocus.current) return;
+      const list = underlay?.current;
+      // The list is inert until React has put it back, so wait a tick.
+      window.setTimeout(() => {
+        const row = opener.current;
+        if (row && row.isConnected && list?.contains(row) && !row.closest('[inert]')) {
+          return row.focus({ preventScroll: true });
+        }
+        const link = [...(list?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? [])].find(
+          (a) => a.pathname === pathAtOpen.current,
+        );
+        (link ?? list?.querySelector<HTMLElement>('h1'))?.focus({ preventScroll: true });
+      }, 0);
+    },
+    [],
+  );
 
   // 'default' is the key of the first entry in a tab: nothing of the app's own to go back to.
   const hasAppHistory = location.key !== 'default';
@@ -137,8 +210,6 @@ export function ArticleLayer({
     else navigate(route.parent ?? '/all');
   };
 
-  const layerRef = useRef<HTMLDivElement>(null);
-  const scrimRef = useRef<HTMLDivElement>(null);
   useChromeInsets(layerRef, headerFrame, bottomBarEl, true);
   useLayoutEffect(() => {
     if (!headerFrame) return;
@@ -148,157 +219,240 @@ export function ArticleLayer({
     observer?.observe(headerFrame);
     return () => observer?.disconnect();
   }, [headerFrame]);
-  const width = () => window.innerWidth;
-  /** The content, the header frame and the bar frame move as one (see above). */
-  const parts = () => [layerRef.current, headerRef.current, barRef.current];
-  const place = (p: number) => {
-    for (const el of parts()) {
-      if (!el) continue;
-      el.style.transition = '';
-      el.style.transform = `translateX(${p * width()}px)`;
-    }
-    const under = underlay?.current;
-    if (under) {
-      under.style.transition = '';
-      under.style.transform = `translateX(${-UNDERLAY_SHIFT * width() * (1 - p)}px)`;
-    }
-    if (scrimRef.current) {
-      scrimRef.current.style.transition = '';
-      scrimRef.current.style.opacity = String(1 - p);
-    }
-  };
-  const clearUnder = () => {
-    const under = underlay?.current;
-    if (under) {
-      under.style.transition = '';
-      under.style.transform = '';
-    }
-  };
-  // The swipe moved the page under us: always put it back when the layer goes.
-  useEffect(() => clearUnder, [underlay]);
 
-  // The slide is a visual transition, not a gesture: it plays in the browser too. Not on the
-  // desktop layout (the layer covers a column beside the sidebar, which the list's parallax would
-  // slide under), not for a direct link or reload (POP), and not with reduced motion.
-  const canSlide = () => !!layerRef.current && !isDesktop && !prefersReducedMotion();
-  const clearSlide = () => {
-    for (const el of parts()) {
-      if (!el) continue;
-      el.style.transition = '';
-      el.style.transform = '';
+  // ---- The sheet's motion (below lg only) ---------------------------------------------------
+
+  const imageEl = () => sheetRef.current?.querySelector<HTMLElement>('.hero-img') ?? null;
+  const contentEl = () =>
+    sheetRef.current?.querySelector<HTMLElement>('[data-sheet-content]') ?? null;
+  /** The visible height of the sheet (the box reaches `SHEET_OVERSCAN_PX` below the screen). */
+  const sheetHeight = () => Math.max(1, (sheetRef.current?.offsetHeight ?? 0) - SHEET_OVERSCAN_PX);
+  /** Every inline motion property off, the moving marker and the fade class removed: the sheet is at rest. */
+  const clearAll = () => {
+    const sheet = sheetRef.current;
+    for (const el of [sheet, scrimRef.current, imageEl(), contentEl()]) clearMotion(el);
+    sheet?.removeAttribute('data-moving');
+    for (const el of [sheet, scrimRef.current]) {
+      el?.classList.remove('sheet-fade');
+      el?.removeAttribute('data-leaving');
     }
-    if (scrimRef.current) {
-      scrimRef.current.style.transition = '';
-      scrimRef.current.style.opacity = '';
-    }
-    clearUnder();
   };
-  /** Moves layer, list and scrim together from `from` to `to` progress (1 = article off to the right). */
-  const slide = (from: number, to: number, done: () => void) => {
-    place(from);
-    void layerRef.current?.getBoundingClientRect(); // commit the start before the transition
-    const w = width();
-    if (underlay?.current) {
-      settleTo(
-        underlay.current,
-        { transform: `translateX(${-UNDERLAY_SHIFT * w * (1 - to)}px)` },
-        undefined,
-        SLIDE_MS,
-        SLIDE_EASE,
-      );
-    }
-    settleTo(
-      scrimRef.current,
-      { transform: '', opacity: String(1 - to) },
-      undefined,
-      SLIDE_MS,
-      SLIDE_EASE,
-    );
-    const moved = { transform: `translateX(${to * w}px)` };
-    settleTo(headerRef.current, moved, undefined, SLIDE_MS, SLIDE_EASE);
-    settleTo(barRef.current, moved, undefined, SLIDE_MS, SLIDE_EASE);
-    timers.current.push(settleTo(layerRef.current, moved, done, SLIDE_MS, SLIDE_EASE));
+  /** Marks the sheet as moving (the backdrop blurs go, the layers are promoted). */
+  const startMoving = () => {
+    sheetRef.current?.setAttribute('data-moving', '');
+    for (const el of [sheetRef.current, imageEl()]) if (el) el.style.willChange = 'transform';
   };
 
-  // Opened by a tap (PUSH, or REPLACE in the installed app): slide in from the right while the list shifts left and the scrim fades in.
+  // Opened by a tap (PUSH, or REPLACE in the installed app): the sheet rises over the list while the
+  // scrim fades in, and the image and the text arrive a little behind it. Not for a direct link or
+  // reload (POP): then the sheet is simply there.
   useLayoutEffect(() => {
-    if (!root || !isListOpen(navType, location.state) || !canSlide()) return;
-    sliding.current = 'in';
-    slide(1, 0, () => {
-      sliding.current = null;
-      clearSlide();
+    const sheet = sheetRef.current;
+    const scrim = scrimRef.current;
+    if (!root || isDesktop || !sheet || !scrim || !isListOpen(navType, location.state)) return;
+    phase.current = 'opening';
+    const finish = () => {
+      phase.current = 'idle';
+      clearAll();
       focusHeading();
-    });
+    };
+    if (prefersReducedMotion()) {
+      // A fade, with its own class: the global reduced-motion rule would turn it into a jump.
+      for (const el of [sheet, scrim]) {
+        el.classList.add('sheet-fade');
+        el.style.opacity = '0';
+      }
+      void sheet.getBoundingClientRect();
+      for (const el of [sheet, scrim]) el.style.opacity = '';
+      later(finish, FADE_IN_MS);
+      return;
+    }
+    const image = imageEl();
+    const content = contentEl();
+    startMoving();
+    placeAt(sheet, { transform: `translateY(calc(100% + ${SHEET_OFFSCREEN_PX}px))` });
+    placeAt(scrim, { opacity: '0' });
+    placeAt(image, { transform: `translateY(${OPEN_IMAGE.from}px)` });
+    placeAt(content, { transform: `translateY(${OPEN_CONTENT.from}px)`, opacity: '0' });
+    void sheet.getBoundingClientRect(); // commit the start frame before the transitions
+    transitionTo(sheet, { transform: 'translateY(0)' }, SHEET_MS, EASE_IOS);
+    transitionTo(scrim, { opacity: '1' }, SHEET_MS, EASE_IOS);
+    transitionTo(
+      image,
+      { transform: 'translateY(0)' },
+      OPEN_IMAGE.ms,
+      EASE_STANDARD,
+      OPEN_IMAGE.delay,
+    );
+    transitionTo(
+      content,
+      { transform: 'translateY(0)', opacity: '1' },
+      OPEN_CONTENT.ms,
+      EASE_STANDARD,
+      OPEN_CONTENT.delay,
+    );
+    later(finish, OPEN_TOTAL_MS);
     // Once, when the layer first mounts.
   }, [!!root]);
 
-  // Previous / Next replace the entry: the new article's text slides in from the side it came from.
+  // Previous / Next replace the entry: the new article's text slides in from the side it came from;
+  // a replace with no direction cross-fades. The sheet itself does not move. Below lg the sheet's
+  // scroller (not the document) goes back to the top.
   const main = useRef<HTMLElement>(null);
   const shown = useRef(contentKey);
   useLayoutEffect(() => {
     if (shown.current === contentKey) return;
     shown.current = contentKey;
-    // Below lg the document scrolls the article: the next one starts at the top.
-    if (!isDesktop) window.scrollTo(0, 0);
+    if (!isDesktop && layerRef.current) layerRef.current.scrollTop = 0;
     const el = main.current;
+    if (!el || navType !== 'REPLACE' || isDesktop || prefersReducedMotion()) return;
     const dir = (location.state as StepState | null)?.step;
-    if (!el || navType !== 'REPLACE' || dir === undefined || !canSlide()) return;
     el.style.transition = '';
-    el.style.transform = `translateX(${dir * STEP_PX}px)`;
     el.style.opacity = '0';
+    if (dir === undefined) {
+      el.style.transform = '';
+      void el.getBoundingClientRect();
+      later(() => clearMotion(el), CROSS_FADE_MS);
+      transitionTo(el, { opacity: '1' }, CROSS_FADE_MS, EASE_STANDARD);
+      return;
+    }
+    el.style.transform = `translateX(${dir * STEP_PX}px)`;
     void el.getBoundingClientRect();
-    timers.current.push(
-      settleTo(el, { transform: '', opacity: '' }, undefined, STEP_MS, SLIDE_EASE),
-    );
+    timers.current.push(settleTo(el, { transform: '', opacity: '' }, undefined, STEP_MS, EASE_IOS));
   }, [contentKey]);
 
-  // The Back button plays the slide in reverse, then goes back (the swipe has already slid by the
-  // time it commits, so it calls navigateBack directly).
-  const goBack = () => {
-    if (sliding.current === 'out') return;
-    if (sliding.current === 'in' || !canSlide()) {
-      timers.current.forEach(window.clearTimeout);
-      sliding.current = null;
-      return navigateBack();
-    }
-    sliding.current = 'out';
-    slide(0, 1, navigateBack);
+  /** Closes at once, with no reverse motion: the sheet was still opening, or there is nothing to animate. */
+  const closeNow = () => {
+    stopTimers();
+    clearAll();
+    phase.current = 'closing';
+    restoreFocus.current = true;
+    navigateBack();
   };
-
-  useSwipe({
-    enabled: standalone && !isDesktop && !!root,
-    direction: 'right',
-    // Wide code blocks and tables scroll sideways; a swipe there is theirs.
-    ignoreWithin: 'pre, table',
-    extent: width,
-    commitAt: 0.35,
-    onDrag: place,
-    onCommit: () => {
-      sliding.current = 'out'; // the swipe finishes the slide itself
-      if (!layerRef.current?.style.transform) return navigateBack(); // reduced motion: no drag
-      const rest = { transform: 'translateX(0)' };
-      const away = { transform: `translateX(${width()}px)` };
-      settleTo(scrimRef.current, { transform: '', opacity: '0' });
-      if (underlay?.current) settleTo(underlay.current, rest);
-      settleTo(headerRef.current, away);
-      settleTo(barRef.current, away);
-      settleTo(layerRef.current, away, navigateBack);
-    },
-    onCancel: () => {
-      settleTo(scrimRef.current, { transform: '', opacity: '1' });
-      if (underlay?.current) {
-        settleTo(
-          underlay.current,
-          { transform: `translateX(${-UNDERLAY_SHIFT * width()}px)` },
-          clearUnder,
-        );
+  /** X, Escape (and the Back arrow on desktop): the open in reverse, then back (spec 5.1). */
+  const close = () => {
+    if (phase.current === 'closing' || phase.current === 'dragging') return;
+    const sheet = sheetRef.current;
+    const scrim = scrimRef.current;
+    if (isDesktop || !sheet || !scrim) return navigateBack();
+    if (phase.current === 'opening') return closeNow();
+    phase.current = 'closing';
+    restoreFocus.current = true;
+    if (prefersReducedMotion()) {
+      for (const el of [sheet, scrim]) {
+        el.classList.add('sheet-fade');
+        el.setAttribute('data-leaving', '');
+        el.style.opacity = '0';
       }
-      settleTo(headerRef.current, { transform: 'translateX(0)' });
-      settleTo(barRef.current, { transform: 'translateX(0)' });
-      settleTo(layerRef.current, { transform: 'translateX(0)' }, () => {
-        clearSlide();
-        if (scrimRef.current) scrimRef.current.style.opacity = '';
-      });
+      later(navigateBack, FADE_OUT_MS);
+      return;
+    }
+    startMoving();
+    transitionTo(
+      sheet,
+      { transform: `translateY(calc(100% + ${SHEET_OFFSCREEN_PX}px))` },
+      SHEET_MS,
+      EASE_IOS,
+    );
+    transitionTo(scrim, { opacity: '0' }, SHEET_MS, EASE_IOS);
+    transitionTo(
+      contentEl(),
+      { transform: `translateY(${CLOSE_CONTENT.to}px)`, opacity: '0' },
+      CLOSE_CONTENT.ms,
+      EASE_EXIT,
+    );
+    transitionTo(imageEl(), { transform: `translateY(${CLOSE_IMAGE_TO}px)` }, SHEET_MS, EASE_IOS);
+    later(navigateBack, SHEET_MS);
+  };
+  // The listeners below are bound once; they always call the latest closure.
+  const closeRef = useRef(close);
+  closeRef.current = close;
+
+  // Escape closes with focus anywhere (not while an IME is composing); Tab and Shift+Tab cycle
+  // inside the sheet. Below lg only: from lg the layer is not a dialog.
+  useEffect(() => {
+    if (!root || isDesktop) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (e.isComposing || e.defaultPrevented) return;
+        e.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const sheet = sheetRef.current;
+      if (!sheet) return;
+      const stops = [...sheet.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (el) => !el.closest('[inert], [aria-hidden="true"]'),
+      );
+      const first = stops[0];
+      const last = stops[stops.length - 1];
+      if (!first || !last) return;
+      const active = document.activeElement;
+      const inside = !!active && sheet.contains(active);
+      if (e.shiftKey ? !inside || active === first : !inside || active === last) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [!!root, isDesktop]);
+
+  // Swipe down: from the grab strip and header at any time, from the body only when it is scrolled
+  // to the top, never from the bottom bar (spec 7.1).
+  const startsDrag = (target: EventTarget | null) => {
+    if (phase.current !== 'idle' || !(target instanceof Node)) return false;
+    if (barRef.current?.contains(target)) return false;
+    if (headerRef.current?.contains(target)) return true;
+    const scroller = layerRef.current;
+    return !!scroller?.contains(target) && scroller.scrollTop <= 0;
+  };
+  useSheetDrag({
+    enabled: !isDesktop && !!root,
+    target: sheetRef,
+    shouldStart: startsDrag,
+    height: sheetHeight,
+    onStart: () => {
+      phase.current = 'dragging';
+      stopTimers();
+      startMoving();
+    },
+    onDrag: (d) => {
+      placeAt(sheetRef.current, { transform: `translateY(${sheetOffset(d)}px)` });
+      placeAt(scrimRef.current, { opacity: String(scrimOpacity(d, sheetHeight())) });
+      placeAt(imageEl(), { transform: `translateY(${imageOffset(d)}px)` });
+    },
+    onEnd: ({ d, v, commit, followed }) => {
+      const sheet = sheetRef.current;
+      if (!followed) {
+        // Reduced motion: nothing followed the finger; a release that commits fades the sheet out.
+        if (commit) close();
+        return;
+      }
+      if (commit) {
+        phase.current = 'closing';
+        restoreFocus.current = true;
+        const H = sheetHeight();
+        const ms = commitDuration(H + SHEET_OFFSCREEN_PX - sheetOffset(d), v);
+        transitionTo(sheet, { transform: `translateY(${H + SHEET_OFFSCREEN_PX}px)` }, ms, EASE_IOS);
+        transitionTo(scrimRef.current, { opacity: '0' }, ms, EASE_IOS);
+        later(navigateBack, ms);
+        return;
+      }
+      // Cancel: sheet, scrim and image return together and every inline style is cleared. From an
+      // up-pull (the rubber band) it settles in 200 ms.
+      phase.current = 'settling';
+      const up = d < 0;
+      const ms = up ? RUBBER_SETTLE_MS : SHEET_MS;
+      const ease = up ? EASE_STANDARD : EASE_IOS;
+      transitionTo(sheet, { transform: 'translateY(0)' }, ms, ease);
+      transitionTo(scrimRef.current, { opacity: '1' }, ms, ease);
+      transitionTo(imageEl(), { transform: 'translateY(0)' }, ms, ease);
+      later(() => {
+        phase.current = 'idle';
+        clearAll();
+      }, ms);
     },
   });
 
@@ -311,72 +465,93 @@ export function ArticleLayer({
           ref={scrimRef}
           aria-hidden="true"
           data-testid="article-scrim"
-          className={`pointer-events-none fixed inset-0 z-30 bg-scrim opacity-0 ${left}`}
+          className={`pointer-events-none fixed inset-0 z-30 bg-scrim opacity-0 max-lg:opacity-100 ${left}`}
         />
         <div
-          ref={setHeaderFrame}
-          data-hero={phoneHero ? (heroCollapsed ? 'collapsed' : 'expanded') : undefined}
-          className={`fixed inset-x-0 top-0 z-[31] flex-none touch-pan-y ${left}`}
+          ref={sheetRef}
+          data-testid="article-sheet"
+          {...(isDesktop
+            ? {}
+            : {
+                role: 'dialog',
+                'aria-modal': true,
+                'aria-label': 'Article',
+                'aria-labelledby': ARTICLE_TITLE_ID,
+              })}
+          className="sheet lg:contents"
         >
-          <header className="relative pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)]">
-            {/* The glass is its own layer so the hero can fade it without fading the controls. */}
-            <div aria-hidden="true" className="hero-glass glass-header" />
-            <div className="relative flex min-h-14 items-center gap-2 py-2 lg:mx-auto lg:max-w-2xl">
-              <button
-                type="button"
-                aria-label="Back"
-                onClick={goBack}
-                className="glass-ctl inline-flex size-11 shrink-0 items-center justify-center text-fg active:bg-sunken"
-              >
-                <ArrowLeft aria-hidden="true" className="size-6" />
-              </button>
-              {/* TID-085: the list's name in a glass pill; the pill fades out with the hero. */}
-              <div
-                className={`${GLASS_TITLE_PILL} hero-title glass-ctl glass-title flex min-h-11 min-w-0 flex-1 items-center justify-center px-[14px] py-1 text-center lg:justify-start lg:px-0 lg:text-left`}
-              >
-                <h1
-                  ref={heading}
-                  tabIndex={-1}
-                  {...(title.heading === null
-                    ? { 'aria-busy': true, 'aria-label': 'Loading' }
-                    : {})}
-                  className={`max-w-full truncate text-base font-bold leading-tight text-fg lg:text-lg lg:font-semibold ${GLASS_TITLE_WRAP}`}
-                >
-                  {title.heading ?? (
-                    <span
-                      aria-hidden="true"
-                      className="block h-6 w-32 animate-skeleton rounded-md bg-sunken"
-                    />
-                  )}
-                </h1>
-              </div>
-              <div ref={setHeaderActionsEl} className="glass-ctl flex items-center" />
-            </div>
-          </header>
-          <OfflineBanner />
-        </div>
-        <div
-          ref={layerRef}
-          data-testid="article-layer"
-          className={`relative z-30 min-h-dvh touch-pan-y bg-canvas max-lg:pb-[var(--bar-h,0px)] ${phoneHero ? '' : 'max-lg:pt-[var(--header-h,4rem)]'} lg:fixed lg:inset-x-0 lg:bottom-[var(--bar-h,0px)] lg:top-[var(--header-h,4rem)] lg:flex lg:min-h-0 lg:flex-col ${left}`}
-        >
-          <main
-            key={contentKey}
-            ref={main}
-            id="main"
-            tabIndex={-1}
-            data-testid="article-scroll"
-            className={`lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain ${phoneHero ? '' : 'py-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]'}`}
+          <div
+            ref={setHeaderFrame}
+            data-hero={phoneHero ? (heroCollapsed ? 'collapsed' : 'expanded') : undefined}
+            className={`z-[2] flex-none max-lg:absolute max-lg:inset-x-0 max-lg:top-0 lg:fixed lg:inset-x-0 lg:top-0 lg:z-[31] ${left}`}
           >
-            {/* With the hero the screen is full-bleed: the card carries the gutters and the width. */}
-            <div className={phoneHero ? '' : 'mx-auto max-w-2xl'}>{children}</div>
-          </main>
+            <header className="relative pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] max-lg:pt-[var(--sheet-grab,16px)] lg:pt-[env(safe-area-inset-top)]">
+              {/* The glass is its own layer so the hero can fade it without fading the controls. */}
+              <div aria-hidden="true" className="hero-glass glass-header" />
+              {!isDesktop && (
+                <div aria-hidden="true" data-testid="article-grabber" className="sheet-grabber" />
+              )}
+              <div className="relative flex items-center gap-2 max-lg:pb-2 lg:mx-auto lg:min-h-14 lg:max-w-2xl lg:py-2">
+                <button
+                  type="button"
+                  aria-label={isDesktop ? 'Back' : 'Close article'}
+                  onClick={close}
+                  className="glass-ctl inline-flex size-11 shrink-0 items-center justify-center text-fg active:bg-sunken"
+                >
+                  {isDesktop ? (
+                    <ArrowLeft aria-hidden="true" className="size-6" />
+                  ) : (
+                    <X aria-hidden="true" className="size-6" strokeWidth={1.75} />
+                  )}
+                </button>
+                {/* TID-085: the list's name in a glass pill; the pill fades out with the hero. */}
+                <div
+                  className={`${GLASS_TITLE_PILL} hero-title glass-ctl glass-title flex min-h-11 min-w-0 flex-1 items-center justify-center px-[14px] py-1 text-center lg:justify-start lg:px-0 lg:text-left`}
+                >
+                  <h1
+                    ref={heading}
+                    tabIndex={-1}
+                    {...(title.heading === null
+                      ? { 'aria-busy': true, 'aria-label': 'Loading' }
+                      : {})}
+                    className={`max-w-full truncate text-base font-bold leading-tight text-fg lg:text-lg lg:font-semibold ${GLASS_TITLE_WRAP}`}
+                  >
+                    {title.heading ?? (
+                      <span
+                        aria-hidden="true"
+                        className="block h-6 w-32 animate-skeleton rounded-md bg-sunken"
+                      />
+                    )}
+                  </h1>
+                </div>
+                <div ref={setHeaderActionsEl} className="glass-ctl flex items-center" />
+              </div>
+            </header>
+            <OfflineBanner />
+          </div>
+          <div
+            ref={layerRef}
+            data-testid="article-layer"
+            className={`sheet-scroller bg-canvas lg:fixed lg:inset-x-0 lg:bottom-[var(--bar-h,0px)] lg:top-[var(--header-h,4rem)] lg:z-30 lg:flex lg:min-h-0 lg:flex-col ${phoneHero ? '' : 'max-lg:pt-[var(--header-h,4rem)]'} ${left}`}
+          >
+            <main
+              key={contentKey}
+              ref={main}
+              id="main"
+              tabIndex={-1}
+              data-testid="article-scroll"
+              className={`lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain ${phoneHero ? '' : 'py-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]'}`}
+            >
+              {/* With the hero the screen is full-bleed: the card carries the gutters and the width. */}
+              <div className={phoneHero ? '' : 'mx-auto max-w-2xl'}>{children}</div>
+            </main>
+          </div>
+          <div
+            id="bottom-bar"
+            ref={setBar}
+            className={`sheet-bar z-[2] flex-none border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] empty:hidden max-lg:absolute max-lg:inset-x-0 lg:fixed lg:inset-x-0 lg:bottom-0 lg:z-[31] ${left}`}
+          />
         </div>
-        <div
-          id="bottom-bar"
-          ref={setBar}
-          className={`fixed inset-x-0 bottom-0 z-[31] flex-none border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] empty:hidden ${left}`}
-        />
       </HeroContext.Provider>
     </ShellSlotsContext.Provider>,
     root,

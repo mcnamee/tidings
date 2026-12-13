@@ -571,8 +571,8 @@ describe('TID-083: article hero', () => {
     load(1200, 630);
     expect(hero).toHaveAttribute('data-state', 'shown');
     expect(document.querySelector('.hero-card')).toHaveAttribute('data-hero', 'shown');
-    // TID-084: Back is a glass disc, and Open original sits in the header's glass pill.
-    expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('glass-ctl');
+    // TID-084 / TID-088: the Close (X) disc below lg, and Open original sits in the header's glass pill.
+    expect(screen.getByRole('button', { name: 'Close article' })).toHaveClass('glass-ctl');
     expect(screen.getByRole('link', { name: 'Open original' }).parentElement).toHaveClass(
       'glass-ctl',
     );
@@ -585,7 +585,7 @@ describe('TID-083: article hero', () => {
     expect(screen.queryByTestId('article-hero')).toBeNull();
     expect(header()).toBeNull();
     expect(document.querySelector('.hero-card')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('glass-ctl');
+    expect(screen.getByRole('button', { name: 'Close article' })).toHaveClass('glass-ctl');
     // Opened again in this session: decided before paint, no hero box at all.
     cleanup();
     api.set('GET /api/entries/1', { body: entry(1, { imageUrl: url }) });

@@ -351,7 +351,7 @@ export function AppShell() {
           <div>
             <a
               href="#main"
-              inert={pageInert}
+              inert={pageInert || (covered && !isDesktop)}
               className="absolute left-4 top-2 z-50 -translate-y-24 rounded-md bg-accent px-4 py-3 font-medium text-accent-fg focus:translate-y-0"
             >
               Skip to content

@@ -69,8 +69,11 @@ export function BottomBar({ children }: { children: ReactNode }) {
     if (!bottomBar || inactive) return;
     const root = document.documentElement;
     const publish = () => {
-      const inset = parseFloat(getComputedStyle(bottomBar).paddingBottom) || 0;
-      root.style.setProperty('--bottom-offset', `${bottomBar.offsetHeight - inset}px`);
+      const style = getComputedStyle(bottomBar);
+      const inset = parseFloat(style.paddingBottom) || 0;
+      // TID-088: the article sheet's bar sits 16px above the screen's bottom edge; the toast clears it too.
+      const lift = style.position === 'absolute' ? parseFloat(style.bottom) || 0 : 0;
+      root.style.setProperty('--bottom-offset', `${bottomBar.offsetHeight - inset + lift}px`);
     };
     publish();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish);

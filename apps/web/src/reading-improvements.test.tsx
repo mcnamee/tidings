@@ -365,28 +365,23 @@ describe('TID-055: swipe gestures in the installed app', () => {
     expect(drawer()).not.toBeNull();
   });
 
-  it('on an article a left-edge swipe past 35% goes back like the Back button', async () => {
+  // TID-088: the article's swipe-right-back is gone (swipe down replaces it, see ArticleSheet.test.tsx).
+  it('on an article a left-edge swipe does not close it, in the installed app', async () => {
     standalone();
-    renderApp('/all/a/2');
-    await screen.findByRole('link', { name: 'Title 2' });
-    swipe(10, [30, 200, 400]); // 370 of 1024 px is 36%
-    await waitFor(() => expect(path()).toBe('/all'));
-  });
-
-  it('on an article a short swipe snaps back and stays; a browser tab never swipes', async () => {
-    standalone();
-    renderApp('/all/a/2');
-    await screen.findByRole('link', { name: 'Title 2' });
-    swipe(10, [30, 50, 70, 90, 110]); // slow and short: 100 px of 1024
-    await new Promise((r) => setTimeout(r, 300));
-    expect(path()).toBe('/all/a/2');
-  });
-
-  it('does not swipe back on an article in a browser tab', async () => {
     renderApp('/all/a/2');
     await screen.findByRole('link', { name: 'Title 2' });
     swipe(10, [30, 200, 400, 600]);
-    await new Promise((r) => setTimeout(r, 300));
+    await new Promise((r) => setTimeout(r, 400));
+    expect(path()).toBe('/all/a/2');
+    expect(screen.getByTestId('article-sheet').style.transform).toBe('');
+    expect(screen.getByTestId('list-underlay').style.transform).toBe('');
+  });
+
+  it('does not swipe back on an article in a browser tab either', async () => {
+    renderApp('/all/a/2');
+    await screen.findByRole('link', { name: 'Title 2' });
+    swipe(10, [30, 200, 400, 600]);
+    await new Promise((r) => setTimeout(r, 400));
     expect(path()).toBe('/all/a/2');
   });
 });

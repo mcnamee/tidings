@@ -11,8 +11,8 @@ import { installFakeApi, type FakeApi } from '../test-api';
 import { installMatchMedia } from '../test-utils';
 
 // TID-055: the swipe gestures on a phone in the installed app. The article is a layer above its
-// list (the list stays mounted, inert and hidden, and moves with the finger); the drawer keeps
-// the same element from the first peek through to open, and through a swipe-close.
+// list (the list stays mounted, inert and hidden; TID-088 made it a sheet, see ArticleSheet.test.tsx);
+// the drawer keeps the same element from the first peek through to open, and through a swipe-close.
 
 const NOW = Date.parse('2026-11-17T12:00:00Z');
 const entry = (id: number): Entry => ({
@@ -75,7 +75,6 @@ const fire = (type: string, x: number, target: EventTarget = document, y = 300) 
       }),
     );
   });
-const path = () => screen.getByTestId('path').textContent;
 
 beforeEach(() => {
   localStorage.clear();
@@ -101,7 +100,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('article layer (swipe back)', () => {
+describe('article layer (the list underneath)', () => {
   async function openArticle() {
     const user = userEvent.setup();
     renderApp('/all');
@@ -117,58 +116,20 @@ describe('article layer (swipe back)', () => {
     expect(under.querySelector('ul')).not.toBeNull();
     expect(under).not.toContainElement(layer);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: 'Back' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Close article' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(document.querySelectorAll('#main')).toHaveLength(1);
-  });
-
-  it('shows the list moving and un-dimming while the article is dragged, then commits', async () => {
-    const layer = await openArticle();
-    const under = screen.getByTestId('list-underlay');
-    const list = under.querySelector('ul');
-    fire('pointerdown', 5);
-    fire('pointermove', 20); // locks the direction
-    fire('pointermove', 120);
-    expect(layer.style.transform).toBe('translateX(100px)');
-    expect(under.style.transform).toMatch(/^translateX\(-\d/);
-    const dx = parseFloat(under.style.transform.slice(11));
-    expect(dx).toBeGreaterThan(-0.3 * 375);
-    expect(dx).toBeLessThan(0);
-    const scrim = Number(screen.getByTestId('article-scrim').style.opacity);
-    expect(scrim).toBeGreaterThan(0);
-    expect(scrim).toBeLessThan(1);
-
-    fire('pointermove', 300);
-    fire('pointerup', 300);
-    await waitFor(() => expect(path()).toBe('/all?state=unread'), { timeout: 1000 });
-    expect(screen.queryByTestId('article-layer')).toBeNull();
-    // The same list, in place, with the page put back.
-    expect(screen.getByTestId('list-underlay').querySelector('ul')).toBe(list);
-    expect(under.style.transform).toBe('');
-    expect(under).not.toHaveAttribute('inert');
-  });
-
-  it('slides back on cancel and leaves the history alone', async () => {
-    const layer = await openArticle();
-    const under = screen.getByTestId('list-underlay');
-    fire('pointerdown', 5);
-    fire('pointermove', 20);
-    fire('pointermove', 30);
-    expect(layer.style.transform).toMatch(/^translateX/);
-    fire('pointerup', 30);
-    await waitFor(() => expect(layer.style.transform).toBe(''), { timeout: 1000 });
-    expect(under.style.transform).toBe('');
-    expect(path()).toMatch(/^\/all\/a\/1/);
-    expect(screen.getByTestId('article-layer')).toBe(layer);
   });
 
   it('starts each article at the top of its own scroll container', async () => {
     const user = userEvent.setup();
     await openArticle();
-    const first = screen.getByTestId('article-scroll');
+    // TID-088: below lg the sheet's scroller (not the document) scrolls the article.
+    const first = screen.getByTestId('article-layer');
     first.scrollTop = 300;
     await user.click(await screen.findByRole('button', { name: 'Next' }));
     await screen.findByRole('heading', { level: 2, name: 'Title 2' });
-    expect(screen.getByTestId('article-scroll').scrollTop).toBe(0);
+    expect(screen.getByTestId('article-layer').scrollTop).toBe(0);
   });
 });
 

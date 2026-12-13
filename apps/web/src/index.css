@@ -147,6 +147,12 @@
   }
 }
 
+/* TID-088: the height of the solid strip at the top of a header's glass: the status bar's safe area,
+   or the sheet's 16px grab strip inside the article sheet (`.sheet` sets it). */
+:root {
+  --hdr-top: env(safe-area-inset-top);
+}
+
 /* Article typography: section 4.4. */
 :root {
   --article-size: 1.125rem;
@@ -190,8 +196,8 @@
     content: '';
     position: absolute;
     inset: 0 0 auto 0;
-    height: calc(env(safe-area-inset-top) + 4rem);
-    background: linear-gradient(to bottom, var(--c-glass) env(safe-area-inset-top), transparent);
+    height: calc(var(--hdr-top) + 4rem);
+    background: linear-gradient(to bottom, var(--c-glass) var(--hdr-top), transparent);
     pointer-events: none;
   }
   .hero-card {
@@ -220,6 +226,94 @@
   [data-hero='expanded'] .hero-glass,
   [data-hero='expanded'] .hero-title {
     opacity: 0;
+  }
+  /* TID-088: the article as a bottom sheet below lg (docs/ux/screens/article-sheet.md, DESIGN_SYSTEM
+     section 18). The sheet is one box: grab strip and header, the scroller and the bottom bar are inside
+     it, so one transform moves them together. From lg none of this applies (the layer is a fixed box
+     beside the sidebar, and the sheet element is `display: contents`). */
+  @media (max-width: 63.999rem) {
+    .sheet {
+      --sheet-gap: 12px;
+      --sheet-grab: 16px;
+      --hdr-top: var(--sheet-grab);
+      position: fixed;
+      z-index: 31;
+      /* 16px overscan below the screen, so an up-pull never shows the list under the bar. */
+      inset: calc(env(safe-area-inset-top) + var(--sheet-gap)) 0 -16px 0;
+      margin-inline: auto;
+      max-width: 44rem;
+      overflow: hidden;
+      background-color: var(--c-bg);
+      border-top: 1px solid var(--c-border);
+      border-radius: 1.75rem 1.75rem 0 0;
+      box-shadow: var(--sh-3);
+    }
+    .sheet-grabber {
+      position: absolute;
+      top: 5px;
+      left: 50%;
+      width: 36px;
+      height: 5px;
+      margin-left: -18px;
+      border-radius: 9999px;
+      background: var(--c-border-strong);
+      box-shadow: 0 0 0 2px var(--c-bg);
+      pointer-events: none;
+    }
+    .sheet-scroller {
+      position: absolute;
+      inset: 0 0 calc(var(--bar-h, 0px) + 16px) 0;
+      overflow-y: auto;
+      overscroll-behavior-y: contain;
+    }
+    .sheet-bar {
+      bottom: 16px;
+    }
+    /* The hero starts at the sheet's top edge; its picture is overscanned 24px at the top so the image
+       can trail the rising sheet without showing the placeholder. */
+    .sheet .hero {
+      height: clamp(160px, 34dvh, 340px);
+    }
+    .sheet .hero::after {
+      height: 4rem;
+    }
+    .sheet .hero-img {
+      position: absolute;
+      top: -24px;
+      height: calc(100% + 24px);
+    }
+    /* While anything moves, drop the backdrop blurs (Safari smears them inside a moving, clipped box). */
+    .sheet[data-moving] .glass-ctl {
+      background-color: var(--c-bg);
+    }
+    .sheet[data-moving] .glass-ctl,
+    .sheet[data-moving] .glass-header {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    /* A short landscape phone: less gap, a slimmer grab strip. */
+    @media (orientation: landscape) and (max-height: 32rem) {
+      .sheet {
+        --sheet-gap: 8px;
+        --sheet-grab: 12px;
+      }
+      .sheet-grabber {
+        top: 3px;
+      }
+    }
+  }
+  /* Reduced motion: the sheet and its scrim fade (200 ms in, 150 ms out). The global rule below would
+     make the fade a jump, so this class wins on specificity with !important (section 7.1). */
+  .sheet-fade {
+    transition: opacity 200ms var(--ease-standard);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sheet-fade {
+      transition-duration: 200ms !important;
+    }
+    .sheet-fade[data-leaving] {
+      transition-duration: 150ms !important;
+    }
   }
   .article-prose {
     font-family: var(--font-sans);
@@ -352,6 +446,12 @@
     min-block-size: 2.75rem;
     display: flex;
     align-items: center;
+  }
+}
+
+@media (forced-colors: active) {
+  .sheet-grabber {
+    background: ButtonText;
   }
 }
 
@@ -523,26 +623,26 @@ html.scroll-locked {
        controls; they carry their own glass. */
     .glass-header {
       inset: 0 0 auto 0;
-      height: calc(env(safe-area-inset-top) + 2rem);
+      height: calc(var(--hdr-top) + 2rem);
       border-bottom: 0;
       background-image: linear-gradient(
         to bottom,
         var(--c-bg) 0,
-        var(--c-bg) env(safe-area-inset-top),
+        var(--c-bg) var(--hdr-top),
         var(--c-glass-wash) 100%
       );
       -webkit-mask-image: linear-gradient(
         to bottom,
-        #000 env(safe-area-inset-top),
-        color-mix(in srgb, #000 70%, transparent) calc(env(safe-area-inset-top) + 0.6rem),
-        color-mix(in srgb, #000 30%, transparent) calc(env(safe-area-inset-top) + 1.2rem),
+        #000 var(--hdr-top),
+        color-mix(in srgb, #000 70%, transparent) calc(var(--hdr-top) + 0.6rem),
+        color-mix(in srgb, #000 30%, transparent) calc(var(--hdr-top) + 1.2rem),
         transparent 100%
       );
       mask-image: linear-gradient(
         to bottom,
-        #000 env(safe-area-inset-top),
-        color-mix(in srgb, #000 70%, transparent) calc(env(safe-area-inset-top) + 0.6rem),
-        color-mix(in srgb, #000 30%, transparent) calc(env(safe-area-inset-top) + 1.2rem),
+        #000 var(--hdr-top),
+        color-mix(in srgb, #000 70%, transparent) calc(var(--hdr-top) + 0.6rem),
+        color-mix(in srgb, #000 30%, transparent) calc(var(--hdr-top) + 1.2rem),
         transparent 100%
       );
     }

@@ -35,7 +35,7 @@ import { toast } from '../lib/toast';
 import { BottomBar, HeaderActions } from '../shell/slots';
 import { ArticleContent } from './ArticleContent';
 import { ArticleHero, type HeroState } from './ArticleHero';
-import { ArticleLayer } from './ArticleLayer';
+import { ARTICLE_TITLE_ID, ArticleLayer } from './ArticleLayer';
 import { HeroContext } from './heroContext';
 
 const BAR_BUTTON =
@@ -255,6 +255,7 @@ function ArticleScreen({
   const setCollapsed = heroSlot?.setCollapsed;
   const headerHeight = heroSlot?.headerHeight ?? 0;
   const anchor = heroSlot?.anchor;
+  const scroller = heroSlot?.scroller;
   // Tell the layer before the first paint, so the header and padding are right at once.
   useLayoutEffect(() => {
     if (!phone || !setActive || !setCollapsed) return;
@@ -266,7 +267,8 @@ function ArticleScreen({
   }, [phone, setActive, setCollapsed]);
   // The header's glass fades in when the card's top edge reaches the header's bottom edge. A 1px
   // sentinel and an observer, no scroll listener. `top < headerHeight` (not isIntersecting alone:
-  // a sentinel below the fold is not intersecting either).
+  // a sentinel below the fold is not intersecting either). TID-088: the sheet's scroller is the
+  // observer's root and the top is measured from the root's own top edge, which is the sheet's.
   useEffect(() => {
     const el = sentinel.current;
     if (!phone || !el || !setCollapsed || headerHeight <= 0) return;
@@ -274,17 +276,19 @@ function ArticleScreen({
     const observer = new IntersectionObserver(
       (records) => {
         const last = records[records.length - 1];
-        if (last) setCollapsed(last.boundingClientRect.top < headerHeight);
+        if (last) {
+          setCollapsed(last.boundingClientRect.top - (last.rootBounds?.top ?? 0) < headerHeight);
+        }
       },
-      { rootMargin: `-${headerHeight}px 0px 0px 0px` },
+      { root: scroller?.current ?? null, rootMargin: `-${headerHeight}px 0px 0px 0px` },
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [phone, headerHeight, setCollapsed]);
+  }, [phone, headerHeight, setCollapsed, scroller]);
   const collapseHero = () => {
     // Collapsing moves the text up; the layer scrolls by the difference so a reader who has
     // already scrolled keeps their place.
-    if (phone && anchor && card.current && window.scrollY > 0) {
+    if (phone && anchor && card.current && (scroller?.current?.scrollTop ?? 0) > 0) {
       anchor.current = { el: card.current, top: card.current.getBoundingClientRect().top };
     }
     setHeroState('collapsed');
@@ -317,8 +321,8 @@ function ArticleScreen({
   if (detail.isError && !loaded) {
     const gone = detail.error instanceof ApiRequestError && detail.error.status === 404;
     return (
-      <div className="px-2 py-10 text-center">
-        <h2 className="text-lg font-semibold text-fg">
+      <div data-sheet-content className="px-2 py-10 text-center">
+        <h2 id={ARTICLE_TITLE_ID} className="text-lg font-semibold text-fg">
           {gone ? "We couldn't find that article." : 'Something went wrong on our side.'}
         </h2>
         {!gone && (
@@ -333,7 +337,13 @@ function ArticleScreen({
       </div>
     );
   }
-  if (!entry) return <Skeleton />;
+  if (!entry) {
+    return (
+      <div data-sheet-content>
+        <Skeleton />
+      </div>
+    );
+  }
 
   const title = entry.title?.trim() || 'Untitled article';
   return (
@@ -402,7 +412,7 @@ function ArticleScreen({
         {phone && (
           <div ref={sentinel} aria-hidden="true" className="absolute inset-x-0 top-0 h-px" />
         )}
-        <div className={phone ? 'mx-auto max-w-2xl' : undefined}>
+        <div data-sheet-content className={phone ? 'mx-auto max-w-2xl' : undefined}>
           {layout === 'desktop' && heroState !== 'collapsed' && imageUrl && (
             <ArticleHero
               url={imageUrl}
@@ -416,7 +426,10 @@ function ArticleScreen({
           <p className="break-words text-xs font-semibold uppercase tracking-[0.08em] text-accent">
             {entry.feedTitle}
           </p>
-          <h2 className="mt-2 max-w-[65ch] break-words text-[1.75rem] font-bold leading-tight text-fg md:text-4xl">
+          <h2
+            id={ARTICLE_TITLE_ID}
+            className="mt-2 max-w-[65ch] break-words text-[1.75rem] font-bold leading-tight text-fg md:text-4xl"
+          >
             {entry.url ? (
               // TID-054: the title opens the original, like the header's Open original button.
               <a
