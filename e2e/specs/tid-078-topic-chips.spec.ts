@@ -164,7 +164,7 @@ test('Settings, Topics: choose topics, put them in order by keyboard and by drag
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
   }
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: /^(Back|Close article)$/ }).click();
   await expect(page).toHaveURL('/settings');
   await expect(page.getByTestId('topics-summary')).toHaveText(
     '3 chosen: UK politics, Formula 1, AI',
@@ -231,7 +231,7 @@ test('chips filter All articles, the URL and header follow, and opening an artic
   expect(target).not.toBeNull();
   await story(page, target!).click();
   await expect(page).toHaveURL(/\/all\/a\/\d+\?state=unread&topic=formula-1$/);
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: /^(Back|Close article)$/ }).click();
   await expect(page).toHaveURL('/all?topic=formula-1');
   await expect(chip(page, 'Formula 1')).toHaveAttribute('aria-pressed', 'true');
   await expect(story(page, 'F1 story 1')).toHaveCount(1);
@@ -377,7 +377,7 @@ test('owner sequence, article read in one topic view: All does not show it after
   // Open it (it is marked read), then Back to the AI list.
   await story(page, 'AI story 1').click();
   await expect(page).toHaveURL(/\/all\/a\/\d+\?state=unread&topic=ai$/);
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: /^(Back|Close article)$/ }).click();
   await expect(page).toHaveURL('/all?topic=ai');
   await chip(page, 'All topics').click();
   await expect(page).toHaveURL('/all');

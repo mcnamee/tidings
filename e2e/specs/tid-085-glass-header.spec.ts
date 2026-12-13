@@ -537,7 +537,7 @@ test.describe('settings and manage', () => {
 
     // A sub-page: Back is the disc, and with no actions there is no pill at all.
     await page.goto('/manage/add');
-    const back = page.getByRole('button', { name: 'Back' });
+    const back = page.getByRole('button', { name: /^(Back|Close article)$/ });
     await expect(back).toBeVisible();
     const css = await style(back);
     expect(css.radius).toBe('9999px');
@@ -560,7 +560,7 @@ test.describe('article header', () => {
     mobileOnly(testInfo.project.name);
     await page.goto('/all/a/9862?state=all');
     await expect(page.getByRole('article')).toBeVisible();
-    const frame = page.locator('[data-testid="article-scrim"] + div');
+    const frame = page.locator('[data-testid="article-sheet"] > div').first();
     const glass = frame.locator('.glass-header');
     await expect(glass).toHaveCSS('opacity', '1');
     const g = await style(glass);
@@ -568,7 +568,7 @@ test.describe('article header', () => {
     expect(g.borderBottom).toBe('0px');
     expect(g.mask).toMatch(/linear-gradient/);
     await expect(frame.locator('header')).toHaveCSS('border-bottom-width', '0px');
-    const back = frame.getByRole('button', { name: 'Back' });
+    const back = frame.getByRole('button', { name: /^(Back|Close article)$/ });
     expect((await size(back)).w).toBeGreaterThanOrEqual(43.5);
     expect((await style(back)).backdrop).toContain('blur');
     const open = frame.getByRole('link', { name: 'Open original' });
@@ -602,18 +602,19 @@ test.describe('article header', () => {
     mobileOnly(testInfo.project.name);
     await page.goto('/all/a/9861?state=all');
     await expect(page.getByTestId('article-hero')).toHaveAttribute('data-state', 'shown');
-    const frame = page.locator('[data-testid="article-scrim"] + div');
+    const frame = page.locator('[data-testid="article-sheet"] > div').first();
     await expect(frame).toHaveAttribute('data-hero', 'expanded');
     await expect(frame.locator('.glass-header')).toHaveCSS('opacity', '0');
     await expect(frame.locator('.hero-title')).toHaveCSS('opacity', '0'); // nothing in the centre
     for (const el of [
-      frame.getByRole('button', { name: 'Back' }),
+      frame.getByRole('button', { name: /^(Back|Close article)$/ }),
       frame.getByRole('link', { name: 'Open original' }).locator('..'),
     ]) {
       expect((await style(el)).backdrop).toContain('blur');
       expect((await style(el)).bg).toMatch(GLASS_ALPHA);
     }
-    await scrollTo(page, 420);
+    // TID-088: the sheet's own scroller scrolls.
+    await page.getByTestId('article-layer').evaluate((el) => (el.scrollTop = 420));
     await expect(frame).toHaveAttribute('data-hero', 'collapsed');
     await expect(frame.locator('.glass-header')).toHaveCSS('opacity', '1');
     await expect(frame.locator('.hero-title')).toHaveCSS('opacity', '1');
@@ -640,7 +641,7 @@ test.describe('search header', () => {
     expect(g.backdrop).toContain('blur(28px)');
     expect(g.borderBottom).toBe('0px');
     await expect(sh.locator('header')).toHaveCSS('border-bottom-width', '0px');
-    const back = sh.getByRole('button', { name: 'Back' });
+    const back = sh.getByRole('button', { name: /^(Back|Close article)$/ });
     expect((await size(back)).w).toBeGreaterThanOrEqual(43.5);
     expect((await size(back)).h).toBeGreaterThanOrEqual(43.5);
     const b = await style(back);

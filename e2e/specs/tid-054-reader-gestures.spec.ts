@@ -53,6 +53,20 @@ async function swipe(cdp: CDPSession, x0: number, x1: number, y = 400, steps = 1
 }
 
 /** Puts a finger down at x0 and drags to x1, then holds. Returns the release. */
+/** A downward pull from the sheet's header (y 40) to `toY`. Resolves with the finger still down. */
+async function holdDown(cdp: CDPSession, toY: number, steps = 20) {
+  const pt = (y: number) => [{ x: 187, y }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(40) });
+  for (let i = 1; i <= steps; i++) {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: pt(40 + ((toY - 40) * i) / steps),
+    });
+    await new Promise((r) => setTimeout(r, 16));
+  }
+  await new Promise((r) => setTimeout(r, 150));
+  return () => cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
 async function hold(cdp: CDPSession, x0: number, x1: number, y = 400, steps = 12) {
   const pt = (x: number) => [{ x, y }];
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(x0) });
@@ -65,6 +79,10 @@ async function hold(cdp: CDPSession, x0: number, x1: number, y = 400, steps = 12
   }
   await new Promise((r) => setTimeout(r, 150));
   return () => cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+async function pullDown(cdp: CDPSession, toY: number, steps = 24) {
+  const lift = await holdDown(cdp, toY, steps);
+  await lift();
 }
 
 test.describe('TID-054: the title opens the original', () => {
@@ -176,7 +194,7 @@ test.describe('TID-055: swipe gestures in the installed app', () => {
     await expect(page.getByRole('dialog', { name: 'Navigation' })).toHaveCount(0);
   });
 
-  test('on an article an edge swipe past 35% goes back one step to the list', async ({
+  test('on an article a pull down past a quarter goes back one step to the list', async ({
     page,
   }, testInfo) => {
     mobileOnly(testInfo.project.name);
@@ -184,16 +202,18 @@ test.describe('TID-055: swipe gestures in the installed app', () => {
     await page.goto('/all');
     await page.locator('a[href^="/all/a/9502"]').click();
     await expect(page.getByRole('article')).toBeVisible();
+    await page.waitForTimeout(500); // the open motion ends first: a pull during it is ignored
     const cdp = await page.context().newCDPSession(page);
 
-    await swipe(cdp, 46, 120, 400, 20); // 20%: snaps back
+    // TID-088: the edge swipe-back is gone; the sheet is dismissed by pulling it down.
+    await pullDown(cdp, 140, 8); // short: springs back
     await expect(page).toHaveURL(/\/all\/a\/9502/);
     await expect(page.getByRole('article')).toBeVisible();
+    await page.waitForTimeout(400);
 
-    await swipe(cdp, 46, 240); // 52%
+    await pullDown(cdp, 360); // past a quarter of the height
     await expect(page).toHaveURL(/\/all(\?|$)/);
     await expect(page.getByRole('heading', { level: 2, name: 'Row 3', exact: true })).toBeVisible();
-    // The page is back in place, not left off to the side.
     await expect(page.locator('main')).toBeInViewport();
   });
 
@@ -269,7 +289,7 @@ test.describe('TID-055: swipe gestures in the installed app', () => {
       expect(lefts[i]!).toBeLessThanOrEqual(lefts[i - 1]! + 0.5);
   });
 
-  test('swipe back from an article shows the list underneath, then lands on it unmoved', async ({
+  test('pulling an article down shows the list underneath, then lands on it unmoved', async ({
     page,
   }, testInfo) => {
     mobileOnly(testInfo.project.name);
@@ -291,31 +311,26 @@ test.describe('TID-055: swipe gestures in the installed app', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     const under = page.getByTestId('list-underlay');
     await expect(under).toHaveAttribute('inert', '');
-    // TID-069: the article is the document scroller (at the top); the list is frozen under it.
+    // TID-069: the list is frozen under the article (the sheet scrolls itself).
     expect(await scrollY(page)).toBe(0);
     await expect(page.getByTestId('main-scroll')).toHaveCSS('top', `-${y}px`);
+    await page.waitForTimeout(500); // the open motion ends first: a pull during it is ignored
     const cdp = await page.context().newCDPSession(page);
 
-    // Cancel: the article slides back, the list returns underneath.
-    const cancel = await hold(cdp, 46, 100, 400, 20);
+    // Cancel: the sheet springs back, the list stays under it.
+    const cancel = await holdDown(cdp, 100);
     await expect(under).toBeInViewport();
-    expect(await under.evaluate((e) => (e as HTMLElement).style.transform)).toMatch(
-      /translateX\(-/,
-    );
     await cancel();
     await expect(page.getByRole('article')).toBeVisible();
-    await expect(page.getByTestId('article-layer')).toHaveCSS('transform', 'none');
+    await expect(page.getByTestId('article-sheet')).toHaveCSS('transform', 'none');
     await expect(under).toHaveCSS('transform', 'none');
 
-    // Mid-drag: the list is visible beneath, shifted left, and the scrim is lighter than at rest.
-    const end = await hold(cdp, 46, 240);
-    const layerX = await page
-      .getByTestId('article-layer')
-      .evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41);
-    const underX = await under.evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41);
-    expect(layerX).toBeGreaterThan(100);
-    expect(underX).toBeLessThan(0);
-    expect(underX).toBeGreaterThan(-0.3 * 375);
+    // Mid-drag: the list shows through, and the scrim is lighter than at rest.
+    const end = await holdDown(cdp, 300);
+    const sheetY = await page
+      .getByTestId('article-sheet')
+      .evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m42);
+    expect(sheetY).toBeGreaterThan(100);
     const scrim = await page
       .getByTestId('article-scrim')
       .evaluate((e) => Number((e as HTMLElement).style.opacity));

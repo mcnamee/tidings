@@ -151,13 +151,19 @@ test('the owner scenario: Hamilton in the Formula 1 folder, open a result, Back'
   await page.getByRole('link', { name: new RegExp(WIN) }).click();
   await expect(page).toHaveURL(/\/folders\/f1\/search\/a\/9801\?q=hamilton$/);
   await expect(page.getByText('Body of the win report')).toBeVisible();
-  await page.getByRole('button', { name: 'Back' }).last().click();
+  await page
+    .getByRole('button', { name: /^(Back|Close article)$/ })
+    .last()
+    .click();
   await expect(page).toHaveURL('/folders/f1/search?q=hamilton');
   await expect.poll(async () => (await resultTitles(page)).length).toBe(2);
   await expect(field(page, 'Formula 1')).toHaveValue('hamilton');
 
   // Back from the search layer returns to the F1 folder list, not to All articles.
-  await page.getByRole('button', { name: 'Back' }).first().click();
+  await page
+    .getByRole('button', { name: /^(Back|Close article)$/ })
+    .first()
+    .click();
   await expect(page).toHaveURL('/folders/f1');
   await expect(searchButton(page, 'Formula 1')).toBeFocused();
   await expect(page.getByRole('heading', { level: 2, name: WIN })).toBeVisible();
@@ -181,7 +187,10 @@ test('no matches says to try other words, with no way to widen; a one-character 
   await expect.poll(() => resultTitles(page)).toEqual([FERRARI]);
   await page.getByRole('link', { name: new RegExp(FERRARI) }).click();
   await expect(page.getByText('Body of the Ferrari report')).toBeVisible();
-  await page.getByRole('button', { name: 'Back' }).last().click();
+  await page
+    .getByRole('button', { name: /^(Back|Close article)$/ })
+    .last()
+    .click();
   await page.getByRole('button', { name: 'Clear search' }).click();
   await expect(page.getByRole('heading', { name: 'Recent' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'ferrari', exact: true })).toBeVisible();
@@ -249,7 +258,7 @@ test('regression (TID-082): an article opened from results has no search layer o
   // Nothing of the search layer is on top of the article: probe a grid from the top edge to the body.
   // The article's own header is the last Back button's header.
   const headerBottom = await page
-    .getByRole('button', { name: 'Back' })
+    .getByRole('button', { name: /^(Back|Close article)$/ })
     .last()
     .evaluate((el) => el.closest('header')!.getBoundingClientRect().bottom);
   expect(headerBottom).toBeGreaterThan(40);
@@ -287,7 +296,7 @@ test('regression (TID-082): an article opened from results has no search layer o
       searchHeader: level('search-header'),
       searchScroll: level('search-scroll'),
       articleScrim: level('article-scrim'),
-      articleLayer: level('article-layer'),
+      articleLayer: level('article-sheet'), // TID-088: the sheet carries the layer's stacking
     };
   });
   expect(Math.max(z.searchHeader, z.searchScroll)).toBeLessThan(
@@ -296,7 +305,10 @@ test('regression (TID-082): an article opened from results has no search layer o
   expect(Math.min(z.searchHeader, z.searchScroll)).toBeGreaterThan(20); // above the shell
 
   // Back: the same results, the same query, the same scroll.
-  await page.getByRole('button', { name: 'Back' }).last().click();
+  await page
+    .getByRole('button', { name: /^(Back|Close article)$/ })
+    .last()
+    .click();
   await expect(page).toHaveURL('/folders/f1/search?q=paddock');
   await expect(field(page, 'Formula 1')).toHaveValue('paddock');
   await expect.poll(async () => (await resultTitles(page)).length).toBe(PADDOCK_COUNT);
@@ -382,9 +394,15 @@ test('in the installed app search leaves no history: enter, type, open, Back, Ba
   await expect.poll(() => resultTitles(page)).toEqual([WIN, POLE]);
   await page.getByRole('link', { name: new RegExp(WIN) }).click();
   await expect(page.getByText('Body of the win report')).toBeVisible();
-  await page.getByRole('button', { name: 'Back' }).last().click();
+  await page
+    .getByRole('button', { name: /^(Back|Close article)$/ })
+    .last()
+    .click();
   await expect(page).toHaveURL('/folders/f1/search?q=hamilton');
-  await page.getByRole('button', { name: 'Back' }).first().click();
+  await page
+    .getByRole('button', { name: /^(Back|Close article)$/ })
+    .first()
+    .click();
   await expect(page).toHaveURL('/folders/f1');
   expect(await page.evaluate(() => window.history.length)).toBe(before);
 });

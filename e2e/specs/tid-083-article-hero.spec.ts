@@ -103,7 +103,18 @@ const shot = async (page: Page, project: string, name: string) => {
 };
 
 const hero = (page: Page) => page.getByTestId('article-hero');
-const headerFrame = (page: Page) => page.locator('[data-testid="article-scrim"] + div');
+// TID-088: below lg the article is a bottom sheet: its box starts 12 px from the top (plus its 1 px
+// hairline), and the sheet's own scroller scrolls, not the document.
+const SHEET_TOP = 13;
+const headerFrame = (page: Page) => page.locator('[data-testid="article-sheet"] > div').first();
+const scrollSheet = async (page: Page, y: number) => {
+  await page.getByTestId('article-layer').evaluate((el, to) => (el.scrollTop = to), y);
+  await page.evaluate(
+    () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+  );
+};
+const sheetScroll = (page: Page) =>
+  page.getByTestId('article-layer').evaluate((el) => el.scrollTop);
 const titleOf = (page: Page) => page.getByRole('article').getByRole('heading', { level: 2 });
 
 async function openArticle(page: Page, id: number) {
@@ -119,13 +130,14 @@ async function heroShown(page: Page) {
 const top = async (page: Page, testId: string) => (await page.getByTestId(testId).boundingBox())!.y;
 const titleTop = async (page: Page) => (await titleOf(page).boundingBox())!.y;
 
-async function swipe(cdp: CDPSession, x0: number, x1: number, y = 400, steps = 12) {
-  const pt = (x: number) => [{ x, y }];
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(x0) });
+/** A downward pull on the sheet's header, resting a moment before the finger lifts (no flick). */
+async function pullDown(cdp: CDPSession, toY: number, steps = 24) {
+  const pt = (y: number) => [{ x: 187, y }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(40) });
   for (let i = 1; i <= steps; i++) {
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchMove',
-      touchPoints: pt(x0 + ((x1 - x0) * i) / steps),
+      touchPoints: pt(40 + ((toY - 40) * i) / steps),
     });
     await new Promise((r) => setTimeout(r, 16));
   }
@@ -142,13 +154,13 @@ test.describe('TID-083 phone: the hero', () => {
     await heroShown(page);
     const box = (await hero(page).boundingBox())!;
     expect(box.x).toBe(0);
-    expect(box.y).toBe(0);
+    expect(box.y).toBe(SHEET_TOP);
     expect(box.width).toBe(375);
     // 34dvh of an 812 px screen, no safe-area inset in desktop Chrome.
     expect(Math.abs(box.height - 0.34 * 812)).toBeLessThanOrEqual(2);
     const card = page.locator('.hero-card');
     const cardBox = (await card.boundingBox())!;
-    expect(Math.abs(cardBox.y - (box.height - 28))).toBeLessThanOrEqual(1);
+    expect(Math.abs(cardBox.y - box.y - (box.height - 28))).toBeLessThanOrEqual(1);
     await expect(card).toHaveCSS('border-top-left-radius', '28px');
     await expect(card).toHaveCSS('border-top-right-radius', '28px');
     await expect(card).toHaveCSS('border-bottom-left-radius', '0px');
@@ -166,7 +178,7 @@ test.describe('TID-083 phone: the hero', () => {
     expect(text.indexOf('Hero article')).toBeLessThan(text.indexOf('By Ted Milano'));
     // A direct link shows the skeleton first, so the header's title fades out: wait for the end.
     await expect(headerFrame(page).locator('.hero-title')).toHaveCSS('opacity', '0');
-    await expect(page.getByRole('button', { name: 'Back' })).toHaveCSS(
+    await expect(page.getByRole('button', { name: /^(Back|Close article)$/ })).toHaveCSS(
       'background-color',
       /0\.(5|6)\)$/,
     );
@@ -189,7 +201,10 @@ test.describe('TID-083 phone: the hero', () => {
     expect(
       await link.evaluate((e) => parseFloat(getComputedStyle(e).borderTopLeftRadius)),
     ).toBeGreaterThanOrEqual(22);
-    for (const loc of [page.getByRole('button', { name: 'Back' }), link.locator('..')]) {
+    for (const loc of [
+      page.getByRole('button', { name: /^(Back|Close article)$/ }),
+      link.locator('..'),
+    ]) {
       const b = (await loc.boundingBox())!;
       expect(b.width).toBeGreaterThanOrEqual(43.5);
       expect(b.height).toBeGreaterThanOrEqual(43.5);
@@ -203,7 +218,7 @@ test.describe('TID-083 phone: the hero', () => {
     }
     // Keyboard: Tab sets the keyboard modality, then the control shows the ring and its halo.
     await page.keyboard.press('Tab');
-    for (const loc of [page.getByRole('button', { name: 'Back' }), link]) {
+    for (const loc of [page.getByRole('button', { name: /^(Back|Close article)$/ }), link]) {
       await loc.focus();
       await expect(loc).toBeFocused();
       await expect(loc).toHaveCSS('outline-style', 'solid');
@@ -226,14 +241,16 @@ test.describe('TID-083 phone: the hero', () => {
       await expect
         .poll(() =>
           page
-            .getByRole('button', { name: 'Back' })
+            .getByRole('button', { name: /^(Back|Close article)$/ })
             .evaluate((e) => getComputedStyle(e).backgroundColor),
         )
         .toMatch(/0\.(5|6)\)$/);
-      const m = await page.getByRole('button', { name: 'Back' }).evaluate((e) => ({
-        bg: getComputedStyle(e).backgroundColor,
-        fg: getComputedStyle(e.querySelector('svg')!).color,
-      }));
+      const m = await page
+        .getByRole('button', { name: /^(Back|Close article)$/ })
+        .evaluate((e) => ({
+          bg: getComputedStyle(e).backgroundColor,
+          fg: getComputedStyle(e.querySelector('svg')!).color,
+        }));
       const rgba = (s: string) => {
         const n = (s.match(/[\d.]+/g) ?? []).map(Number);
         return { c: n.slice(0, 3), a: n[3] ?? 1 };
@@ -274,21 +291,21 @@ test.describe('TID-083 phone: the hero', () => {
     await expect(title).toHaveCSS('opacity', '0');
     await expect(hero(page)).toHaveCSS('position', 'sticky');
     // Part of the way: the card is still below the header, the photo has not moved.
-    await scrollTo(page, 120);
+    await scrollSheet(page, 120);
     await expect(headerFrame(page)).toHaveAttribute('data-hero', 'expanded');
-    expect(await top(page, 'article-hero')).toBe(0);
+    expect(await top(page, 'article-hero')).toBe(SHEET_TOP);
     // Past the card's top edge reaching the header: glass layer and title in. The discs and the
     // pill are glass in both states (TID-084).
-    await scrollTo(page, 400);
+    await scrollSheet(page, 400);
     await expect(headerFrame(page)).toHaveAttribute('data-hero', 'collapsed');
     await expect(glass).toHaveCSS('opacity', '1');
     await expect(title).toHaveCSS('opacity', '1');
-    await expect(page.getByRole('button', { name: 'Back' })).toHaveCSS(
+    await expect(page.getByRole('button', { name: /^(Back|Close article)$/ })).toHaveCSS(
       'background-color',
       /0\.(5|6)\)$/,
     );
     await shot(page, testInfo.project.name, 'scrolled');
-    await scrollTo(page, 0);
+    await scrollSheet(page, 0);
     await expect(headerFrame(page)).toHaveAttribute('data-hero', 'expanded');
     await expect(glass).toHaveCSS('opacity', '0');
   });
@@ -301,9 +318,9 @@ test.describe('TID-083 phone: the hero', () => {
     await openArticle(page, 9831);
     await heroShown(page);
     await expect(hero(page)).toHaveCSS('position', 'relative');
-    await scrollTo(page, 150);
-    expect(Math.round(await top(page, 'article-hero'))).toBe(-150);
-    await scrollTo(page, 400);
+    await scrollSheet(page, 150);
+    expect(Math.round(await top(page, 'article-hero'))).toBe(SHEET_TOP - 150);
+    await scrollSheet(page, 400);
     await expect(headerFrame(page)).toHaveAttribute('data-hero', 'collapsed');
     const d = await headerFrame(page)
       .locator('.hero-glass')
@@ -320,9 +337,13 @@ test.describe('TID-083 phone: the hero', () => {
     await expect(hero(page)).toHaveCount(0);
     await expect(headerFrame(page)).not.toHaveAttribute('data-hero', /.*/);
     await expect(headerFrame(page).locator('.hero-glass')).toHaveCSS('opacity', '1');
-    await expect(page.getByRole('button', { name: 'Back' })).toHaveClass(/glass-ctl/);
+    await expect(page.getByRole('button', { name: /^(Back|Close article)$/ })).toHaveClass(
+      /glass-ctl/,
+    );
     const plainTop = await titleTop(page);
-    const plainBack = (await page.getByRole('button', { name: 'Back' }).boundingBox())!;
+    const plainBack = (await page
+      .getByRole('button', { name: /^(Back|Close article)$/ })
+      .boundingBox())!;
     await shot(page, testInfo.project.name, 'no-image');
     for (const id of [9833, 9834]) {
       await openArticle(page, id);
@@ -332,7 +353,9 @@ test.describe('TID-083 phone: the hero', () => {
       await expect(page.getByRole('article').locator('img')).toHaveCount(0);
       await expect(headerFrame(page)).not.toHaveAttribute('data-hero', /.*/);
       expect(Math.abs((await titleTop(page)) - plainTop)).toBeLessThanOrEqual(1);
-      const back = (await page.getByRole('button', { name: 'Back' }).boundingBox())!;
+      const back = (await page
+        .getByRole('button', { name: /^(Back|Close article)$/ })
+        .boundingBox())!;
       expect(back.x).toBe(plainBack.x);
       expect(back.y).toBe(plainBack.y);
     }
@@ -353,7 +376,7 @@ test.describe('TID-083 phone: the hero', () => {
     for (const t of ['Small image article', 'Broken image article']) {
       await opened(t);
       await expect(hero(page)).toHaveCount(0);
-      await page.getByRole('button', { name: 'Back' }).click();
+      await page.getByRole('button', { name: /^(Back|Close article)$/ }).click();
       await expect(page.getByTestId('article-layer')).toHaveCount(0);
     }
     // Second time, in the same session (no reload): both are remembered, so the hero box is never
@@ -368,7 +391,7 @@ test.describe('TID-083 phone: the hero', () => {
     for (const t of ['Small image article', 'Broken image article']) {
       await opened(t);
       await page.waitForTimeout(300);
-      await page.getByRole('button', { name: 'Back' }).click();
+      await page.getByRole('button', { name: /^(Back|Close article)$/ }).click();
       await expect(page.getByTestId('article-layer')).toHaveCount(0);
     }
     expect(
@@ -415,17 +438,17 @@ test.describe('TID-083 phone: the hero', () => {
     mobileOnly(testInfo.project.name);
     await openArticle(page, 9831);
     await heroShown(page);
-    await scrollTo(page, 400);
+    await scrollSheet(page, 400);
     await expect(headerFrame(page)).toHaveAttribute('data-hero', 'collapsed');
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(titleOf(page)).toHaveText('Plain article');
     await expect(hero(page)).toHaveCount(0);
-    expect(await scrollY(page)).toBe(0);
+    expect(await sheetScroll(page)).toBe(0);
     await expect(headerFrame(page)).not.toHaveAttribute('data-hero', /.*/);
     await page.getByRole('button', { name: 'Previous' }).click();
     await expect(titleOf(page)).toHaveText('Hero article');
     await heroShown(page);
-    expect(await scrollY(page)).toBe(0);
+    expect(await sheetScroll(page)).toBe(0);
     await expect(headerFrame(page)).toHaveAttribute('data-hero', 'expanded');
   });
 
@@ -439,12 +462,17 @@ test.describe('TID-083 phone: the hero', () => {
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '200%';
     });
-    await expect(page.getByRole('button', { name: 'Back' })).toHaveCSS('width', '88px');
+    await expect(page.getByRole('button', { name: /^(Back|Close article)$/ })).toHaveCSS(
+      'width',
+      '88px',
+    );
     expect(Math.abs((await hero(page).boundingBox())!.height - normal)).toBeLessThanOrEqual(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
-    const back = (await page.getByRole('button', { name: 'Back' }).boundingBox())!;
+    const back = (await page
+      .getByRole('button', { name: /^(Back|Close article)$/ })
+      .boundingBox())!;
     const open = (await page.getByRole('link', { name: 'Open original' }).boundingBox())!;
     expect(back.x + back.width).toBeLessThanOrEqual(open.x);
     expect(open.x + open.width).toBeLessThanOrEqual(375);
@@ -474,9 +502,24 @@ test.describe('TID-083 phone: the hero', () => {
     const listRequests = goodRequests.length;
     await page.getByRole('heading', { level: 2, name: 'Hero article', exact: true }).click();
     await heroShown(page);
-    await scrollTo(page, 400);
+    await scrollSheet(page, 400);
     await page.waitForLoadState('networkidle');
     expect(goodRequests.length).toBe(listRequests);
+    // The open motion's inline styles (CSSOM) are gone once it has ended.
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Array.from(
+            document.querySelectorAll(
+              '[data-testid="article-hero"], [data-testid="article-hero"] *, .hero-card, .hero-card *, .hero-glass',
+            ),
+          )
+            .filter((e) => e.hasAttribute('style'))
+            .map((e) => `${e.tagName}.${e.className}[${e.getAttribute('style')}]`)
+            .join(' | '),
+        ),
+      )
+      .toBe('');
     const styled = await page.evaluate(() =>
       Array.from(
         document.querySelectorAll(
@@ -490,7 +533,7 @@ test.describe('TID-083 phone: the hero', () => {
     expect(violations).toEqual([]);
   });
 
-  test('AC7: the installed app: swipe back from a hero article returns to the list at its scroll', async ({
+  test('AC7: the installed app: a swipe down on a hero article returns to the list at its scroll', async ({
     page,
   }, testInfo) => {
     mobileOnly(testInfo.project.name);
@@ -518,9 +561,9 @@ test.describe('TID-083 phone: the hero', () => {
     // Opened from the list: the list's summary already has the image, so the hero box is there.
     await expect(hero(page)).toBeVisible();
     await heroShown(page);
-    await expect(page.getByTestId('article-layer')).toHaveCSS('transform', 'none');
+    await page.waitForTimeout(500); // the open motion ends first: a pull during it is ignored
     const cdp = await page.context().newCDPSession(page);
-    await swipe(cdp, 5, 300);
+    await pullDown(cdp, 340);
     await expect(page.getByTestId('article-layer')).toHaveCount(0);
     await expect(page).toHaveURL(/\/all(\?|$)/);
     expect(Math.abs((await scrollY(page)) - y)).toBeLessThanOrEqual(1);
@@ -549,7 +592,7 @@ test.describe('TID-083 phone: the hero', () => {
       });
     await page.locator(`a[href="${href}"]`).click();
     await heroShown(page);
-    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: /^(Back|Close article)$/ }).click();
     await expect(page.getByTestId('article-layer')).toHaveCount(0);
     expect(Math.abs((await scrollY(page)) - y)).toBeLessThanOrEqual(1);
   });
@@ -574,7 +617,9 @@ test.describe('TID-083 desktop: the lead image', () => {
     await expect(headerFrame(page)).not.toHaveAttribute('data-hero', /.*/);
     await expect(headerFrame(page).locator('.hero-glass')).toHaveCSS('opacity', '1');
     await expect(page.locator('.hero-card')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Back' })).toHaveClass(/glass-ctl/);
+    await expect(page.getByRole('button', { name: /^(Back|Close article)$/ })).toHaveClass(
+      /glass-ctl/,
+    );
     const header = (await page.getByRole('banner').first().boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
     if (SHOTS) {

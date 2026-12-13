@@ -718,7 +718,7 @@ test.describe('TID-006 routes and axe extras', () => {
   }) => {
     await page.goto('/manage/add');
     await expect(page).toHaveTitle('Add a feed - Tidings');
-    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: /^(Back|Close article)$/ }).click();
     await expect(page).toHaveURL(/\/manage$/);
     await expect(page).toHaveTitle('Manage feeds - Tidings');
   });

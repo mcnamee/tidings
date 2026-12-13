@@ -147,7 +147,7 @@ describe('CSSOM helpers', () => {
     expect(el.style.transition).toBe('');
     expect(el.style.transform).toBe('translateY(4px)');
     clearMotion(el);
-    expect(el.getAttribute('style') ?? '').toBe('');
+    expect(el.hasAttribute('style')).toBe(false); // not even an empty attribute
     expect(() => clearMotion(null)).not.toThrow();
   });
 });

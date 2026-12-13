@@ -158,7 +158,7 @@ test('AC7: Next and Previous replace, and Back returns to the list in one step',
   expect(pageErrors).toEqual([]);
   await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Previous' }).click();
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: /^(Back|Close article)$/ }).click();
   await expect(page).toHaveURL(/\/all$/);
   await expect(page.getByRole('link', { name: /Corpus/ })).toBeVisible();
 });
@@ -250,7 +250,7 @@ test('AC7: Back returns to the list at the same scroll position after Next and P
   await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Previous' }).click();
   await page.getByRole('button', { name: 'Previous' }).click();
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: /^(Back|Close article)$/ }).click();
   await expect(page).toHaveURL(/\/all$/);
   await expect(page.getByRole('link', { name: /Scroll row 25/ })).toBeVisible();
   await expect.poll(() => scrollY(page)).toBeGreaterThan(before - 150);

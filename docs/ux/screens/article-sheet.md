@@ -387,3 +387,28 @@ The layer is a fixed box beside the sidebar with `main` as its own scroller, a g
 3. **Close with a tap on the dimmed list beside the sheet at 768 px and wider?** *Recommend:* no (section 5): a stray tap would lose the reader's place.
 4. **Does VoiceOver's two-finger scrub close the dialog in iOS Safari?** *Recommend:* check on the device; if not, the X (named "Close article") is the route and no more work is needed.
 5. **Swipe-right-back was an installed-app feature the owner may use daily.** It is removed by the brief. *Recommend:* say so in the release notes and watch for the owner missing it; the swipe-down is its replacement. It can come back as an edge-only swipe later without touching this design.
+
+### 16.1 Owner decisions (2026-12-13)
+
+The owner accepted the recommended option for every question above that the build depended on. Recorded here and in `docs/PRODUCT_SPEC.md` section 16 (Q28 to Q30).
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Status-bar tap to scroll to the top is lost inside the sheet. | **Accepted.** No follow-up unless the owner misses it (then: a tap on the title pill scrolls to the top). |
+| 2 | Scale the list back like iOS? | **No, dim only.** The list is not transformed (its transform stays `none`). |
+| 3 | Swipe-right-back on mobile (question 5). | **Removed.** Swipe down replaces it. |
+
+Questions 3 and 4 stay as recommended: no tap-outside-to-close from 768 px, and VoiceOver's scrub gesture is checked on the real phone.
+
+### 16.2 Build notes (TID-088)
+
+Where the build chose a mechanism, or read the spec one way where two readings were possible.
+
+- **Gesture hook.** `lib/useSheetDrag.ts` (new) rather than a vertical axis on `useSwipe`: the drawer still uses `useSwipe` unchanged, and the sheet needs the signed travel, the release speed and a `shouldStart` guard that a horizontal edge swipe does not. It follows the same rules (touch events, a non-passive `touchmove` bound only while a candidate touch is tracked, `preventDefault` only after the lock, frames coalesced with `requestAnimationFrame`, no React state per frame).
+- **Pure rules** (commit, cancel, rubber band, offsets, timings) are in `lib/sheetMotion.ts` as constants and functions, unit-tested with the spec's numbers.
+- **Moving marker.** `[data-moving]` on the sheet (as the reference CSS in `DESIGN_SYSTEM.md` section 18.3), where section 8.4 of this page says `[data-sheet-moving]`: the CSS is the concrete one.
+- **Dialog name.** The sheet carries both `aria-labelledby="article-title"` (the card's title `h2`) and `aria-label="Article"`; while only the skeleton is showing there is no `#article-title`, and the name falls back to "Article".
+- **Release speed** counts the time since the last move: a finger that stops before it lifts has no speed, so a slow pull that rests past 25% commits and one that rests short does not become a flick.
+- **After a drag** the next click is swallowed for up to 400 ms, so a drag that began on the X or Open original does not also press it.
+- **Toast offset.** The bar sits 16 px above the screen's bottom inside the sheet, so `BottomBar` adds that lift to `--bottom-offset` and an Undo toast still clears it.
+

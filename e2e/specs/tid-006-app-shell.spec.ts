@@ -266,14 +266,14 @@ test.describe('TID-006 header Back (spec 11.2)', () => {
       await page.goto('/all');
       await followNavLink(page, testInfo.project.name, link);
       await expect(page).toHaveURL(new RegExp(`${sub}$`));
-      await page.getByRole('button', { name: 'Back' }).click();
+      await page.getByRole('button', { name: /^(Back|Close article)$/ }).click();
       await expect(page).toHaveURL(/\/all$/);
     });
 
     test(`AC8: ${sub} opened directly goes to /manage with replace`, async ({ page }) => {
       await page.goto(sub);
       const before = await page.evaluate(() => history.length);
-      await page.getByRole('button', { name: 'Back' }).click();
+      await page.getByRole('button', { name: /^(Back|Close article)$/ }).click();
       await expect(page).toHaveURL(/\/manage$/);
       // replace: the entry count is unchanged (a push would add one).
       expect(await page.evaluate(() => history.length)).toBe(before);
@@ -287,7 +287,7 @@ test.describe('TID-006 header Back (spec 11.2)', () => {
   ] as const) {
     test(`AC9: ${article} opened directly goes to ${list}`, async ({ page }) => {
       await page.goto(article);
-      await page.getByRole('button', { name: 'Back' }).click();
+      await page.getByRole('button', { name: /^(Back|Close article)$/ }).click();
       await expect(page).toHaveURL(new RegExp(`${list}$`));
     });
   }
@@ -297,7 +297,7 @@ test.describe('TID-006 header Back (spec 11.2)', () => {
     await pushInAppEntry(page, '/all');
     await pushInAppEntry(page, '/all/a/e1');
     await expect(page).toHaveURL(/\/all\/a\/e1$/);
-    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: /^(Back|Close article)$/ }).click();
     await expect(page).toHaveURL(/\/all$/);
   });
 });

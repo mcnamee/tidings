@@ -243,6 +243,7 @@
       margin-inline: auto;
       max-width: 44rem;
       overflow: hidden;
+      overscroll-behavior-x: none;
       background-color: var(--c-bg);
       border-top: 1px solid var(--c-border);
       border-radius: 1.75rem 1.75rem 0 0;
@@ -264,7 +265,8 @@
       position: absolute;
       inset: 0 0 calc(var(--bar-h, 0px) + 16px) 0;
       overflow-y: auto;
-      overscroll-behavior-y: contain;
+      overscroll-behavior: contain;
+      overscroll-behavior-x: none;
     }
     .sheet-bar {
       bottom: 16px;

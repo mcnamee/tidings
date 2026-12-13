@@ -150,4 +150,6 @@ export function clearMotion(el: HTMLElement | null): void {
   el.style.transform = '';
   el.style.opacity = '';
   el.style.willChange = '';
+  // An emptied style attribute still counts as one (the CSP-minded tests look for the attribute).
+  if (el.getAttribute('style') === '') el.removeAttribute('style');
 }

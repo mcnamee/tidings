@@ -83,7 +83,7 @@ test.describe('TID-069: the document scrolls, the bars stay put', () => {
     ).toBe('visible');
   });
 
-  test('an open article scrolls the document: header pinned, list frozen, Back restores the list exactly', async ({
+  test('an open article scrolls inside its sheet: header pinned, list frozen, X restores the list exactly', async ({
     page,
   }, testInfo) => {
     mobileOnly(testInfo.project.name);
@@ -106,12 +106,24 @@ test.describe('TID-069: the document scrolls, the bars stay put', () => {
     await expect(page.getByRole('article')).toBeVisible();
     await expect(page.getByTestId('article-layer')).toHaveCSS('transform', 'none');
     expect(await scrollY(page)).toBe(0);
-    await scrollTo(page, 500);
-    expect(await scrollY(page)).toBeGreaterThan(300);
-    expect(await headerTop(page)).toBe(0);
-    await expect(page.getByRole('button', { name: 'Back' })).toBeInViewport();
+    // TID-088: the sheet's own scroller scrolls (the document stays at 0); its header is pinned at the
+    // sheet's top, 12 to 13 px below the screen's.
+    await page.getByTestId('article-layer').evaluate((el) => (el.scrollTop = 500));
+    await expect
+      .poll(() => page.getByTestId('article-layer').evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(300);
+    expect(await scrollY(page)).toBe(0);
+    await page.waitForTimeout(500); // the sheet's open motion ends first
+    expect(
+      await page
+        .getByTestId('article-sheet')
+        .locator('> div')
+        .first()
+        .evaluate((el) => el.getBoundingClientRect().top),
+    ).toBeGreaterThanOrEqual(12);
+    await expect(page.getByRole('button', { name: /^(Back|Close article)$/ })).toBeInViewport();
 
-    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: /^(Back|Close article)$/ }).click();
     await expect(page.getByTestId('article-layer')).toHaveCount(0);
     await expect(page).toHaveURL(/\/all(\?|$)/);
     expect(Math.abs((await scrollY(page)) - y)).toBeLessThanOrEqual(1);

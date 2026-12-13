@@ -1,4 +1,4 @@
-import type { CDPSession, Page } from '@playwright/test';
+import type { CDPSession } from '@playwright/test';
 import { clearListData, seedListData } from '../support/list-data.ts';
 import { expect, signedInTest as test } from '../support/test.ts';
 import { scrollY } from '../support/scroll.ts';
@@ -35,31 +35,6 @@ const touch = (cdp: CDPSession, type: 'touchStart' | 'touchMove' | 'touchEnd', y
     touchPoints: y === undefined ? [] : [{ x: 200, y }],
   });
 
-/** Records the article layer's and the list's left edge on every frame. */
-async function sample(page: Page) {
-  await page.evaluate(() => {
-    const w = window as unknown as { __s: { layer: number | null; list: number }[] };
-    w.__s = [];
-    const tick = () => {
-      const layer = document.querySelector('[data-testid=article-layer]');
-      const list = document.querySelector('[data-testid=list-underlay]');
-      w.__s.push({
-        layer: layer ? layer.getBoundingClientRect().left : null,
-        list: list ? list.getBoundingClientRect().left : 0,
-      });
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  });
-}
-const samples = (page: Page) =>
-  page.evaluate(
-    () =>
-      (window as unknown as { __s: { layer: number | null; list: number }[] }).__s.filter(
-        (s) => s.layer !== null,
-      ) as { layer: number; list: number }[],
-  );
-
 test.describe('TID-058: pull down keeps the header pinned', () => {
   test('the header stays at the top while the list content stretches, then springs back', async ({
     page,
@@ -90,36 +65,8 @@ test.describe('TID-058: pull down keeps the header pinned', () => {
   });
 });
 
-test.describe('TID-058: the article slides in and out', () => {
-  test('opening animates the layer from off-screen right to 0 over a list that shifts left; Back reverses', async ({
-    page,
-  }, testInfo) => {
-    mobileOnly(testInfo.project.name);
-    await page.goto('/all');
-    await expect(page.getByRole('heading', { level: 2, name: 'Row 1', exact: true })).toBeVisible();
-    await sample(page);
-    await page.locator('a[href^="/all/a/9700"]').click();
-    await expect(page.getByTestId('article-layer')).toBeVisible();
-    await expect(page.getByRole('heading', { level: 1 })).toBeFocused({ timeout: 3000 });
-
-    const opened = await samples(page);
-    expect(opened.length).toBeGreaterThan(1);
-    expect(opened[0]!.layer).toBeGreaterThan(300); // starts off-screen right
-    expect(opened.at(-1)!.layer).toBe(0);
-    expect(Math.min(...opened.map((s) => s.list))).toBeGreaterThanOrEqual(-112.5); // parallax, at most 30%
-    expect(opened.at(-1)!.list).toBe(0);
-    expect(opened.map((s) => s.layer)).toEqual(
-      [...opened.map((s) => s.layer)].sort((a, b) => b - a),
-    );
-
-    await sample(page);
-    await page.getByRole('button', { name: 'Back' }).click();
-    await expect(page).toHaveURL(/\/all$/);
-    const closed = await samples(page);
-    expect(closed.at(-1)!.layer).toBeGreaterThan(300); // went off-screen right before the route changed
-    await expect(page.getByTestId('article-layer')).toHaveCount(0);
-  });
-
+test.describe('TID-058: the article opens with no slide from a direct link', () => {
+  // The slide in and out was replaced by the bottom sheet (TID-088): its motion is tested in tid-088-article-sheet.spec.ts.
   test('a direct link opens with no slide', async ({ page }, testInfo) => {
     mobileOnly(testInfo.project.name);
     await page.addInitScript(() => {

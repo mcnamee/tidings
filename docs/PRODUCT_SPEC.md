@@ -1676,6 +1676,9 @@ The user accepted every recommended default on 2026-11-16 and chose the hostname
 | Q21 | Search (TID-080): index every article currently held, in one go in the migration (about 4,000 rows written today, at most about 16,500 at the 30-day ceiling, once). | **Yes** (owner, 2026-11-30). The backfill is in `0014_search.sql`. Deploy early in the UTC day. |
 | Q22 | Search (TID-081): a "Related" section below the keyword matches, found by meaning with the embeddings. | **Yes** (owner, 2026-11-30), as a later story (TID-081). TID-080 draws no Related section and leaves a seam for it (§8.9). |
 | Q23 | Search: cap the rows search may read at 400,000 a day (8% of the free allowance). | **Yes** (owner, 2026-11-30). One constant, `SEARCH_DAILY_READS` in `packages/shared/src/index.ts`. At the measured 3 rows per matching entry the cap is about 130 typical searches or about 9 that match almost everything. |
+| Q28 | Article sheet (TID-088): the sheet scrolls inside itself, so iOS's status-bar tap to scroll to the top no longer works on an article. | **Accepted** (owner, 2026-12-13): the status-bar tap is lost inside the sheet. If it is missed, a follow-up can scroll to the top on a tap of the title pill. |
+| Q29 | Article sheet (TID-088): scale the list back like iOS when the sheet rises? | **No, dim only** (owner, 2026-12-13). A contained follow-up if the owner wants it after seeing it on the phone (`docs/ux/screens/article-sheet.md` section 2). |
+| Q30 | Article sheet (TID-088): keep the installed app's swipe-right-back on the article beside the new swipe down? | **No, removed on mobile** (owner, 2026-12-13): swipe down replaces it, with the X and Escape. It can return later as an edge-only swipe without touching this design. |
 
 ### 16.1 Open questions (pending the user)
 
