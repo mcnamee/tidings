@@ -192,27 +192,28 @@ describe('the frame (AC 1 to 3, 14, 16, 17)', () => {
 });
 
 describe('opening (AC 4, 5)', () => {
-  it('rises from below (no scrim), the image and the text trailing, then clears every style', async () => {
+  it('rises from below (no scrim) with the image locked to it and the card settling a beat later, then clears every style', async () => {
     const { row } = await openFirst([
       entry(1, { imageUrl: 'https://img.example.com/a.jpg' }),
       entry(2),
     ]);
     expect(row).toBeTruthy();
     const image = screen.getByTestId('article-hero-img');
-    const content = sheet().querySelector<HTMLElement>('[data-sheet-content]');
-    expect(content).not.toBeNull();
+    const card = sheet().querySelector<HTMLElement>('.hero-card');
+    expect(card).not.toBeNull();
     // At the first frame after the open starts: everything is at its end state with transitions set.
     expect(sheet().style.transition).toContain('transform 300ms');
     expect(sheet().style.transform).toBe('translateY(0px)');
     expect(sheet()).toHaveAttribute('data-moving');
-    expect(image.style.transition).toBe('transform 300ms var(--ease-standard) 40ms');
-    expect(content?.style.transition).toBe(
-      'transform 280ms var(--ease-standard) 60ms, opacity 280ms var(--ease-standard) 60ms',
-    );
-    // Focus waits for the motion to end (340 ms), then lands on the heading.
+    // The image has no motion of its own: it rides with the sheet.
+    expect(image.style.transition).toBe('');
+    expect(image.style.transform).toBe('');
+    expect(card?.style.transition).toBe('transform 300ms var(--ease-ios) 70ms');
+    expect(card?.style.transform).toBe('translateY(0px)');
+    // Focus waits for the motion to end (370 ms), then lands on the heading.
     expect(h1()).not.toHaveFocus();
     await waitFor(() => expect(h1()).toHaveFocus(), { timeout: 1500 });
-    for (const el of [sheet(), image, content as HTMLElement]) {
+    for (const el of [sheet(), image, card as HTMLElement]) {
       expect(el.style.transform).toBe('');
       expect(el.style.transition).toBe('');
       expect(el.style.opacity).toBe('');
@@ -221,7 +222,7 @@ describe('opening (AC 4, 5)', () => {
     expect(sheet()).not.toHaveAttribute('data-moving');
   });
 
-  it('the start frame is committed first: below the screen, image 24 px low, content 16 px low and clear', async () => {
+  it('the start frame is committed first: below the screen, card 40 px low, image untouched', async () => {
     load([entry(1, { imageUrl: 'https://img.example.com/a.jpg' })]);
     let start: Record<string, string> | null = null;
     // The sheet's layout is read once the start frame is in place: that is the commit.
@@ -234,7 +235,7 @@ describe('opening (AC 4, 5)', () => {
         start = {
           sheet: this.style.transform,
           image: q('.hero-img')?.style.transform ?? '',
-          content: `${q('[data-sheet-content]')?.style.transform}|${q('[data-sheet-content]')?.style.opacity}`,
+          card: q('.hero-card')?.style.transform ?? '',
           transition: this.style.transition,
         };
       }
@@ -246,17 +247,16 @@ describe('opening (AC 4, 5)', () => {
     await screen.findByTestId('article-sheet');
     expect(start).toEqual({
       sheet: 'translateY(calc(100% + 12px))',
-      image: 'translateY(24px)',
-      content: 'translateY(16px)|0',
+      image: '',
+      card: 'translateY(40px)',
       transition: '', // no transition yet: the frame is placed, then the transitions start
     });
   });
 
-  it('an article with no image still gets the content lift', async () => {
+  it('an article with no image has no layering: everything just moves with the sheet', async () => {
     await openFirst();
-    expect(sheet().querySelector<HTMLElement>('[data-sheet-content]')?.style.transition).toContain(
-      '60ms',
-    );
+    expect(sheet().querySelector<HTMLElement>('.hero-card')?.style.transition ?? '').toBe('');
+    expect(sheet().querySelector<HTMLElement>('.hero-card')?.style.transform ?? '').toBe('');
     expect(sheet().querySelector('.hero-img')).toBeNull();
   });
 
@@ -283,7 +283,7 @@ describe('opening (AC 4, 5)', () => {
     expect(sheet()).toHaveClass('sheet-fade');
     expect(sheet().style.transform).toBe('');
     expect(screen.getByTestId('article-hero-img').style.transform).toBe('');
-    expect(sheet().querySelector<HTMLElement>('[data-sheet-content]')?.style.transform).toBe('');
+    expect(sheet().querySelector<HTMLElement>('.hero-card')?.style.transform).toBe('');
     expect(sheet()).not.toHaveAttribute('data-moving');
     await waitFor(() => expect(h1()).toHaveFocus(), { timeout: 1500 });
     expect(sheet()).not.toHaveClass('sheet-fade');
@@ -300,11 +300,13 @@ describe('closing by X and Escape (AC 5, 6, 11)', () => {
     await user.click(screen.getByRole('button', { name: 'Close article' }));
     expect(sheet().style.transform).toBe('translateY(calc(100% + 12px))');
     expect(sheet().style.transition).toContain('300ms');
-    const content = sheet().querySelector<HTMLElement>('[data-sheet-content]');
-    expect(content?.style.transform).toBe('translateY(8px)');
-    expect(content?.style.opacity).toBe('0');
-    expect(content?.style.transition).toContain('120ms');
-    expect(screen.getByTestId('article-hero-img').style.transform).toBe('translateY(-16px)');
+    // The image leads with the sheet; the card trails it 60 ms late, 40 px higher, with no fade.
+    const card = sheet().querySelector<HTMLElement>('.hero-card');
+    expect(card?.style.transform).toBe('translateY(-40px)');
+    expect(card?.style.opacity).toBe('');
+    expect(card?.style.transition).toBe('transform 300ms var(--ease-ios) 60ms');
+    expect(screen.getByTestId('article-hero-img').style.transform).toBe('');
+    expect(screen.getByTestId('article-hero-img').style.transition).toBe('');
     expect(path()).toBe('/all/a/1?state=unread'); // the motion goes first
     await waitFor(() => expect(screen.queryByTestId('article-sheet')).toBeNull(), {
       timeout: 1500,
@@ -421,12 +423,16 @@ describe('swipe down (AC 7 to 9, 12)', () => {
   }
   const header = () => sheet().querySelector('header') as HTMLElement;
 
-  it('follows the finger 1:1 from the header: sheet, no dimming, and the image trailing upward', async () => {
+  it('follows the finger 1:1 from the header: sheet, no dimming, image locked, and the card lagging above it', async () => {
     await ready([entry(1, { imageUrl: 'https://img.example.com/a.jpg' }), entry(2)]);
     drag(header(), [100, 115, 215]); // locks at 115, travel 100
     expect(sheet().style.transform).toBe('translateY(100px)');
     expect(sheet().style.opacity).toBe('');
-    expect(screen.getByTestId('article-hero-img').style.transform).toBe('translateY(-8px)');
+    expect(screen.getByTestId('article-hero-img').style.transform).toBe('');
+    // 15% of 100 px: the card sits 15 px higher, easing in a beat late.
+    const card = sheet().querySelector<HTMLElement>('.hero-card');
+    expect(card?.style.transform).toBe('translateY(-15px)');
+    expect(card?.style.transition).toBe('transform 90ms ease-out');
     expect(sheet().style.transition).toBe('');
     expect(sheet()).toHaveAttribute('data-moving');
     touch('touchcancel', 215, document);
@@ -466,7 +472,11 @@ describe('swipe down (AC 7 to 9, 12)', () => {
     expect(sheet().style.transform).toBe('translateY(0px)');
     expect(sheet().style.transition).toContain('300ms');
     await waitFor(() => expect(sheet().style.transform).toBe(''), { timeout: 1000 });
-    for (const el of [sheet(), screen.getByTestId('article-hero-img')]) {
+    for (const el of [
+      sheet(),
+      screen.getByTestId('article-hero-img'),
+      sheet().querySelector<HTMLElement>('.hero-card') as HTMLElement,
+    ]) {
       expect(el.style.transform).toBe('');
       expect(el.style.transition).toBe('');
       expect(el.style.opacity).toBe('');
@@ -658,10 +668,8 @@ describe('article to article (AC 13)', () => {
     // The new text slides in from the side the button is on, 32 px, 180 ms.
     const main = screen.getByTestId('article-scroll');
     expect(main.style.transition).toContain('180ms');
-    // The layered open motion did not replay (no content lift, no image offset).
-    expect(sheet().querySelector<HTMLElement>('[data-sheet-content]')?.style.transform ?? '').toBe(
-      '',
-    );
+    // The layered open motion did not replay (no card offset).
+    expect(sheet().querySelector<HTMLElement>('.hero-card')?.style.transform ?? '').toBe('');
     await waitFor(() => expect(main.style.transition).toBe(''), { timeout: 1000 });
     expect(path()).toMatch(/^\/all\/a\/2/);
   });

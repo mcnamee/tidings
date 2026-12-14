@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CLOSE_CONTENT,
-  CLOSE_IMAGE_TO,
+  CANCEL_CARD_DELAY_MS,
+  cardOffset,
+  CLOSE_CARD,
   clearMotion,
   commitDuration,
-  imageOffset,
-  OPEN_CONTENT,
-  OPEN_IMAGE,
+  OPEN_CARD,
   OPEN_TOTAL_MS,
   placeAt,
   releaseDecision,
@@ -18,26 +17,23 @@ import {
 
 // TID-088: the numbers of docs/ux/screens/article-sheet.md sections 7 and 8.
 
-describe('constants (spec 8.1, 5.1)', () => {
-  it('the layered open settles by 340 ms, under the 400 ms ceiling', () => {
-    expect(OPEN_IMAGE).toEqual({ from: 24, delay: 40, ms: 300 });
-    expect(OPEN_CONTENT).toEqual({ from: 16, delay: 60, ms: 280 });
-    expect(OPEN_IMAGE.delay + OPEN_IMAGE.ms).toBe(340);
-    expect(OPEN_CONTENT.delay + OPEN_CONTENT.ms).toBe(340);
-    expect(OPEN_TOTAL_MS).toBe(340);
+describe('constants (owner decision 2026-12-14)', () => {
+  it('the open settles by 370 ms, under the 400 ms ceiling: the card arrives just after the image', () => {
+    expect(OPEN_CARD).toEqual({ from: 40, delay: 70, ms: 300 });
+    expect(OPEN_CARD.delay + OPEN_CARD.ms).toBe(370);
+    expect(OPEN_TOTAL_MS).toBe(370);
     expect(OPEN_TOTAL_MS).toBeLessThan(400);
   });
 
-  it('the close drops the text 8 px in 120 ms and the image trails the falling sheet upward', () => {
-    expect(CLOSE_CONTENT).toEqual({ to: 8, ms: 120 });
-    expect(CLOSE_IMAGE_TO).toBe(-16);
+  it('the close and the cancel hold the card back by about 60 ms', () => {
+    expect(CLOSE_CARD).toEqual({ to: -40, delay: 60 });
+    expect(CANCEL_CARD_DELAY_MS).toBe(60);
   });
 
-  it('the trailing direction flips with the sheet: lower while it rises, higher while it falls', () => {
-    expect(OPEN_IMAGE.from).toBeGreaterThan(0);
-    expect(OPEN_CONTENT.from).toBeGreaterThan(0);
-    expect(CLOSE_IMAGE_TO).toBeLessThan(0);
-    expect(imageOffset(300)).toBeLessThan(0);
+  it('the card lags in the same direction as the sheet leaves it: lower while it rises, higher while it falls', () => {
+    expect(OPEN_CARD.from).toBeGreaterThan(0);
+    expect(CLOSE_CARD.to).toBeLessThan(0);
+    expect(cardOffset(300)).toBeLessThan(0);
   });
 });
 
@@ -61,12 +57,12 @@ describe('following the finger (spec 7.2, 7.3)', () => {
     expect(rubberBand(-0.01)).toBeCloseTo(-0.01, 4);
   });
 
-  it('the image trails the sheet upward by 8% of the travel, at most 20 px, and not going up', () => {
-    expect(imageOffset(0)).toBe(0);
-    expect(imageOffset(100)).toBeCloseTo(-8, 10);
-    expect(imageOffset(250)).toBeCloseTo(-20, 10);
-    expect(imageOffset(600)).toBe(-20);
-    expect(imageOffset(-80)).toBe(0);
+  it('the card sits higher than the sheet by 15% of the travel, at most 40 px, and not going up', () => {
+    expect(cardOffset(0)).toBe(0);
+    expect(cardOffset(100)).toBeCloseTo(-15, 10);
+    expect(cardOffset(266)).toBeCloseTo(-39.9, 10);
+    expect(cardOffset(600)).toBe(-40);
+    expect(cardOffset(-80)).toBe(0);
   });
 });
 

@@ -372,7 +372,29 @@ test.describe('TID-088 phone: the frame (AC 1 to 3, 16, 17)', () => {
 });
 
 test.describe('TID-088 phone: opening (AC 4, 5)', () => {
-  test('AC4/AC5: the sheet, image and text run the specified transitions, then leave nothing inline', async ({
+  test('a frame about 150 ms into the open (screenshot only): the card is still low, the image is in place', async ({
+    page,
+  }, testInfo) => {
+    mobileOnly(testInfo.project.name);
+    test.skip(!SHOTS, 'only with TID_088_SHOTS');
+    await page.goto('/all?state=all');
+    const row = page.getByRole('link', { name: /Hero article/ });
+    await expect(row).toBeVisible();
+    await row.click();
+    await expect(sheet(page)).toBeVisible();
+    // Hold every transition at 150 ms (the delay counts: the card has 80 ms of its 300 behind it).
+    await page.evaluate(() =>
+      document.getAnimations().forEach((a) => {
+        a.pause();
+        a.currentTime = 150;
+      }),
+    );
+    await shot(page, testInfo.project.name, 'mid-open');
+    await page.evaluate(() => document.getAnimations().forEach((a) => a.play()));
+    await settled(page);
+  });
+
+  test('AC4/AC5: the sheet and image rise together, the card settles a beat later, then nothing is left inline', async ({
     page,
   }, testInfo) => {
     mobileOnly(testInfo.project.name);
@@ -403,19 +425,19 @@ test.describe('TID-088 phone: opening (AC 4, 5)', () => {
             t: number;
             sheet: number;
             image: number;
-            text: number;
+            card: number;
           }[] = [];
           const t0 = performance.now();
           const read = () => {
             const s = sheetEl.getBoundingClientRect().top;
             const img = document.querySelector('.hero-img')!.getBoundingClientRect().top;
             const heroTop = document.querySelector('.hero')!.getBoundingClientRect().top;
-            const content = document.querySelector('[data-sheet-content]') as HTMLElement;
+            const card = document.querySelector('.hero-card')!.getBoundingClientRect().top;
             samples.push({
               t: performance.now() - t0,
               sheet: s,
-              image: img - heroTop + 24, // the image's lag behind its box: 0 at rest
-              text: Number(getComputedStyle(content).opacity),
+              image: img - heroTop, // the image's offset from its box: always 0 (locked to the sheet)
+              card: card - s, // the card's top in the sheet's frame (its lag shows as a larger value)
             });
             if (performance.now() - t0 < 600) requestAnimationFrame(read);
             else (window as unknown as { __motion: unknown }).__motion = { samples, done: true };
@@ -424,7 +446,7 @@ test.describe('TID-088 phone: opening (AC 4, 5)', () => {
           (window as unknown as { __timing: unknown }).__timing = {
             sheet: t(sheetEl),
             image: t(hero),
-            content: t(document.querySelector('[data-sheet-content]')),
+            card: t(document.querySelector('.hero-card')),
           };
           read();
         });
@@ -445,7 +467,7 @@ test.describe('TID-088 phone: opening (AC 4, 5)', () => {
         (
           window as unknown as {
             __motion: {
-              samples: { t: number; sheet: number; image: number; text: number }[];
+              samples: { t: number; sheet: number; image: number; card: number }[];
             };
           }
         ).__motion,
@@ -460,16 +482,13 @@ test.describe('TID-088 phone: opening (AC 4, 5)', () => {
         return v;
       }, name);
     const ios = await ease('--ease-ios');
-    const std = await ease('--ease-standard');
     // Sheet: 300 ms, --ease-ios, no delay. Nothing else fades: there is no scrim.
     expect(timing.sheet).toEqual([{ prop: 'transform', duration: 300, delay: 0, easing: ios }]);
     await expect(page.getByTestId('article-scrim')).toHaveCount(0);
-    // Image: 40 ms delay, 300 ms, --ease-standard (transform only). Content: 60 ms, 280 ms.
-    expect(timing.image).toEqual([{ prop: 'transform', duration: 300, delay: 40, easing: std }]);
-    const content = (timing.content as { prop: string; duration: number; delay: number }[])
-      .map((c) => `${c.prop}:${c.delay}+${c.duration}`)
-      .sort();
-    expect(content).toEqual(['opacity:60+280', 'transform:60+280']);
+    // Image: no transition of its own (locked to the sheet). Card: 70 ms delay, 300 ms, --ease-ios,
+    // transform only, no fade.
+    expect(timing.image).toEqual([]);
+    expect(timing.card).toEqual([{ prop: 'transform', duration: 300, delay: 70, easing: ios }]);
     // The sheet rises: it starts below the screen, ends at 12 px, and never goes back down.
     expect(samples.length).toBeGreaterThan(5);
     expect(samples[0]!.sheet).toBeGreaterThan(300);
@@ -477,18 +496,16 @@ test.describe('TID-088 phone: opening (AC 4, 5)', () => {
     for (let i = 1; i < samples.length; i++) {
       expect(samples[i]!.sheet).toBeLessThanOrEqual(samples[i - 1]!.sheet + 0.5);
     }
-    // The image trails the sheet (lower than its place) and settles; the text arrives, ending by ~340 ms.
-    expect(Math.max(...samples.map((s) => s.image))).toBeGreaterThan(2);
-    expect(Math.max(...samples.map((s) => s.image))).toBeLessThanOrEqual(24.5);
-    expect(Math.min(...samples.map((s) => s.text))).toBeLessThan(0.8);
-    const late = samples.filter((s) => s.t > 420);
+    // The image never lags its box; the card starts about 40 px low and settles by ~370 ms.
+    for (const s of samples) expect(Math.abs(s.image)).toBeLessThanOrEqual(0.5);
+    const rest = samples.at(-1)!.card;
+    expect(Math.max(...samples.map((s) => s.card - rest))).toBeGreaterThan(15);
+    expect(Math.max(...samples.map((s) => s.card - rest))).toBeLessThanOrEqual(40.5);
+    const late = samples.filter((s) => s.t > 450);
     expect(late.length).toBeGreaterThan(3);
-    for (const s of late) {
-      expect(s.image).toBeCloseTo(0, 0);
-      expect(s.text).toBe(1);
-    }
+    for (const s of late) expect(s.card - rest).toBeCloseTo(0, 0);
     await settled(page);
-    for (const sel of ['[data-testid=article-sheet]', '.hero-img', '[data-sheet-content]']) {
+    for (const sel of ['[data-testid=article-sheet]', '.hero-img', '.hero-card']) {
       const inline = await page
         .locator(sel)
         .first()
@@ -699,7 +716,7 @@ test.describe('TID-088 phone: closing (AC 5, 6, 11)', () => {
 });
 
 test.describe('TID-088 phone: swipe down (AC 7 to 9, 12)', () => {
-  test('AC7/AC8: from the header at any scroll position the sheet follows the finger 1:1, nothing dims, the image trails up', async ({
+  test('AC7/AC8: from the header at any scroll position the sheet follows the finger 1:1, nothing dims, the image stays with it and the card lags', async ({
     page,
   }, testInfo) => {
     mobileOnly(testInfo.project.name);
@@ -721,17 +738,36 @@ test.describe('TID-088 phone: swipe down (AC 7 to 9, 12)', () => {
     // The sheet's own box moved with it, and it has no transition while the finger is down.
     await expect(sheet(page)).toHaveAttribute('data-moving', '');
     expect(await sheet(page).evaluate((e) => (e as HTMLElement).style.transition)).toBe('');
+    // The image has no offset of its own; the card's target sits min(40, 0.15 d) above the sheet's.
+    expect(
+      await page.locator('.hero-img').evaluate((e) => (e as HTMLElement).style.transform),
+    ).toBe('');
     const lag = await page
-      .locator('.hero-img')
-      .evaluate((e) => new DOMMatrixReadOnly(getComputedStyle(e).transform).m42);
-    expect(Math.abs(lag - -Math.min(20, 0.08 * d))).toBeLessThanOrEqual(1);
-    await shot(page, testInfo.project.name, 'mid-drag');
+      .locator('.hero-card')
+      .evaluate((e) => parseFloat((e as HTMLElement).style.transform.slice(11)));
+    expect(Math.abs(lag - -Math.min(40, 0.15 * d))).toBeLessThanOrEqual(1);
     // The list shows through the gap, undimmed, and the document did not scroll.
     expect(await scrollY(page)).toBe(0);
     expect(await scroller(page).evaluate((e) => e.scrollTop)).toBe(200);
     await wait(200);
     await lift(cdp);
     await expect(sheet(page)).toHaveCount(1);
+    await settled(page);
+  });
+
+  test('a frame 150 px into a drag at the top of the article (screenshot only): the card lags the finger', async ({
+    page,
+  }, testInfo) => {
+    mobileOnly(testInfo.project.name);
+    test.skip(!SHOTS, 'only with TID_088_SHOTS');
+    await openSettled(page);
+    await heroShown(page);
+    const cdp = await page.context().newCDPSession(page);
+    await fingerTo(cdp, 187, 40, ramp(40, 210, 17));
+    await frames(page);
+    await wait(150); // the card's 90 ms follow has arrived
+    await shot(page, testInfo.project.name, 'mid-drag');
+    await lift(cdp);
     await settled(page);
   });
 

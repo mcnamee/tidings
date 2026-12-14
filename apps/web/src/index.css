@@ -276,18 +276,20 @@
     .sheet-bar {
       bottom: 16px;
     }
-    /* The hero starts at the sheet's top edge; its picture is overscanned 24px at the top so the image
-       can trail the rising sheet without showing the placeholder. */
+    /* The hero starts at the sheet's top edge. Its picture is locked to the sheet and overscanned 48px
+       at the bottom (under the card), so while the card lags lower than rest (opening) the strip it
+       uncovers is image, never the list or the page behind. */
     .sheet .hero {
       height: clamp(160px, 34dvh, 340px);
+      overflow: visible;
     }
     .sheet .hero::after {
       height: 4rem;
     }
     .sheet .hero-img {
       position: absolute;
-      top: -24px;
-      height: calc(100% + 24px);
+      top: 0;
+      height: calc(100% + 48px);
     }
     /* While anything moves, drop the backdrop blurs (Safari smears them inside a moving, clipped box). */
     .sheet[data-moving] .glass-ctl {

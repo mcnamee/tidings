@@ -14,18 +14,17 @@ import { ArrowLeft, X } from 'lucide-react';
 import { DESKTOP_QUERY, useMediaQuery } from '../lib/hooks';
 import { isListOpen, parentListPath } from '../lib/articleNav';
 import {
-  CLOSE_CONTENT,
-  CLOSE_IMAGE_TO,
+  CANCEL_CARD_DELAY_MS,
+  cardOffset,
+  CARD_FOLLOW_MS,
+  CLOSE_CARD,
   clearMotion,
   commitDuration,
-  EASE_EXIT,
   EASE_IOS,
   EASE_STANDARD,
   FADE_IN_MS,
   FADE_OUT_MS,
-  imageOffset,
-  OPEN_CONTENT,
-  OPEN_IMAGE,
+  OPEN_CARD,
   OPEN_TOTAL_MS,
   placeAt,
   RUBBER_SETTLE_MS,
@@ -69,8 +68,8 @@ export interface StepState {
  *
  * Below lg the sheet is one box: the grab strip and header, the scroller (`article-layer`, which
  * scrolls the article, not the document) and the bottom bar all live inside it, so a single
- * transform on the sheet moves them together. It opens by a tap with a rise (the image and the
- * text trail it a little), closes by X, Escape or a swipe down (`useSheetDrag`), is a modal dialog
+ * transform on the sheet moves them together. It opens by a tap with a rise (the image rides with
+ * it, the body card settles a beat later), closes by X, Escape or a swipe down (`useSheetDrag`), is a modal dialog
  * (inert background, a Tab trap, Escape), and goes back to the list the way Back always did. From
  * 1024px nothing of that applies: the layer is a fixed box beside the sidebar with `main` as its
  * own scroller, a Back arrow, no grabber and no motion.
@@ -221,15 +220,21 @@ export function ArticleLayer({
 
   // ---- The sheet's motion (below lg only) ---------------------------------------------------
 
-  const imageEl = () => sheetRef.current?.querySelector<HTMLElement>('.hero-img') ?? null;
-  const contentEl = () =>
-    sheetRef.current?.querySelector<HTMLElement>('[data-sheet-content]') ?? null;
+  /**
+   * The body card: the rounded panel with the page background that overlaps the hero's bottom. Only
+   * when there is a hero (the card is layered over the picture); without one the card is the whole
+   * body and simply moves with the sheet.
+   */
+  const cardEl = () =>
+    sheetRef.current?.querySelector<HTMLElement>(
+      '.hero-card[data-hero="pending"], .hero-card[data-hero="shown"]',
+    ) ?? null;
   /** The visible height of the sheet (the box reaches `SHEET_OVERSCAN_PX` below the screen). */
   const sheetHeight = () => Math.max(1, (sheetRef.current?.offsetHeight ?? 0) - SHEET_OVERSCAN_PX);
   /** Every inline motion property off, the moving marker and the fade class removed: the sheet is at rest. */
   const clearAll = () => {
     const sheet = sheetRef.current;
-    for (const el of [sheet, imageEl(), contentEl()]) clearMotion(el);
+    for (const el of [sheet, cardEl()]) clearMotion(el);
     sheet?.removeAttribute('data-moving');
     sheet?.classList.remove('sheet-fade');
     sheet?.removeAttribute('data-leaving');
@@ -237,11 +242,11 @@ export function ArticleLayer({
   /** Marks the sheet as moving (the backdrop blurs go, the layers are promoted). */
   const startMoving = () => {
     sheetRef.current?.setAttribute('data-moving', '');
-    for (const el of [sheetRef.current, imageEl()]) if (el) el.style.willChange = 'transform';
+    for (const el of [sheetRef.current, cardEl()]) if (el) el.style.willChange = 'transform';
   };
 
   // Opened by a tap (PUSH, or REPLACE in the installed app): the sheet rises over the list (which
-  // is not dimmed), and the image and the text arrive a little behind it. Not for a direct link or
+  // is not dimmed), and the body card settles a beat after it. Not for a direct link or
   // reload (POP): then the sheet is simply there.
   useLayoutEffect(() => {
     const sheet = sheetRef.current;
@@ -261,28 +266,13 @@ export function ArticleLayer({
       later(finish, FADE_IN_MS);
       return;
     }
-    const image = imageEl();
-    const content = contentEl();
+    const card = cardEl();
     startMoving();
     placeAt(sheet, { transform: `translateY(calc(100% + ${SHEET_OFFSCREEN_PX}px))` });
-    placeAt(image, { transform: `translateY(${OPEN_IMAGE.from}px)` });
-    placeAt(content, { transform: `translateY(${OPEN_CONTENT.from}px)`, opacity: '0' });
+    placeAt(card, { transform: `translateY(${OPEN_CARD.from}px)` });
     void sheet.getBoundingClientRect(); // commit the start frame before the transitions
     transitionTo(sheet, { transform: 'translateY(0)' }, SHEET_MS, EASE_IOS);
-    transitionTo(
-      image,
-      { transform: 'translateY(0)' },
-      OPEN_IMAGE.ms,
-      EASE_STANDARD,
-      OPEN_IMAGE.delay,
-    );
-    transitionTo(
-      content,
-      { transform: 'translateY(0)', opacity: '1' },
-      OPEN_CONTENT.ms,
-      EASE_STANDARD,
-      OPEN_CONTENT.delay,
-    );
+    transitionTo(card, { transform: 'translateY(0)' }, OPEN_CARD.ms, EASE_IOS, OPEN_CARD.delay);
     later(finish, OPEN_TOTAL_MS);
     // Once, when the layer first mounts.
   }, [!!root]);
@@ -344,12 +334,12 @@ export function ArticleLayer({
       EASE_IOS,
     );
     transitionTo(
-      contentEl(),
-      { transform: `translateY(${CLOSE_CONTENT.to}px)`, opacity: '0' },
-      CLOSE_CONTENT.ms,
-      EASE_EXIT,
+      cardEl(),
+      { transform: `translateY(${CLOSE_CARD.to}px)` },
+      SHEET_MS,
+      EASE_IOS,
+      CLOSE_CARD.delay,
     );
-    transitionTo(imageEl(), { transform: `translateY(${CLOSE_IMAGE_TO}px)` }, SHEET_MS, EASE_IOS);
     later(navigateBack, SHEET_MS);
   };
   // The listeners below are bound once; they always call the latest closure.
@@ -408,7 +398,12 @@ export function ArticleLayer({
     },
     onDrag: (d) => {
       placeAt(sheetRef.current, { transform: `translateY(${sheetOffset(d)}px)` });
-      placeAt(imageEl(), { transform: `translateY(${imageOffset(d)}px)` });
+      // The card follows a beat late: each frame's write eases in over CARD_FOLLOW_MS.
+      const card = cardEl();
+      if (card) {
+        card.style.transition = `transform ${CARD_FOLLOW_MS}ms ease-out`;
+        card.style.transform = `translateY(${cardOffset(d)}px)`;
+      }
     },
     onEnd: ({ d, v, commit, followed }) => {
       const sheet = sheetRef.current;
@@ -423,21 +418,29 @@ export function ArticleLayer({
         const H = sheetHeight();
         const ms = commitDuration(H + SHEET_OFFSCREEN_PX - sheetOffset(d), v);
         transitionTo(sheet, { transform: `translateY(${H + SHEET_OFFSCREEN_PX}px)` }, ms, EASE_IOS);
+        transitionTo(
+          cardEl(),
+          { transform: `translateY(${CLOSE_CARD.to}px)` },
+          ms,
+          EASE_IOS,
+          CLOSE_CARD.delay,
+        );
         later(navigateBack, ms);
         return;
       }
-      // Cancel: sheet and image return together and every inline style is cleared. From an
+      // Cancel: sheet (and with it the image) return together, the card settles a touch after,
+      // and every inline style is cleared. From an
       // up-pull (the rubber band) it settles in 200 ms.
       phase.current = 'settling';
       const up = d < 0;
       const ms = up ? RUBBER_SETTLE_MS : SHEET_MS;
       const ease = up ? EASE_STANDARD : EASE_IOS;
       transitionTo(sheet, { transform: 'translateY(0)' }, ms, ease);
-      transitionTo(imageEl(), { transform: 'translateY(0)' }, ms, ease);
+      transitionTo(cardEl(), { transform: 'translateY(0)' }, ms, ease, CANCEL_CARD_DELAY_MS);
       later(() => {
         phase.current = 'idle';
         clearAll();
-      }, ms);
+      }, ms + CANCEL_CARD_DELAY_MS);
     },
   });
 

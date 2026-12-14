@@ -5,8 +5,9 @@
  * DOM; the DOM helpers at the bottom only write CSSOM styles (the CSP forbids style attributes).
  *
  * Sign convention (spec 8.4): offsets are in the sheet's own frame, positive is lower than the
- * sheet and negative is higher. The image trails the sheet, so it is lower while the sheet rises
- * and higher while the sheet falls.
+ * sheet and negative is higher. The hero image is locked to the sheet (no offset of its own; owner
+ * decision 2026-12-14). The body card (the rounded panel over the hero's bottom) lags: it is lower
+ * while the sheet rises and higher while the sheet falls.
  */
 
 /** The sheet's top edge sits this far below the status bar (px, so text zoom does not change it). */
@@ -22,27 +23,28 @@ export const EASE_IOS = 'var(--ease-ios)';
 export const EASE_STANDARD = 'var(--ease-standard)';
 export const EASE_EXIT = 'var(--ease-exit)';
 
-/** Layered open (spec 8.1): where each layer starts, how late it leaves and how long it takes. */
-export const OPEN_IMAGE = { from: 24, delay: 40, ms: 300 } as const;
-export const OPEN_CONTENT = { from: 16, delay: 60, ms: 280 } as const;
+/**
+ * Layered open (owner decision 2026-12-14): the sheet and the image rise together; the card starts
+ * `from` px lower than the sheet and settles `delay` ms after it, so it arrives just after the image.
+ */
+export const OPEN_CARD = { from: 40, delay: 70, ms: 300 } as const;
 /** Everything has settled by here (the ceiling is 400 ms). */
-export const OPEN_TOTAL_MS = Math.max(
-  SHEET_MS,
-  OPEN_IMAGE.delay + OPEN_IMAGE.ms,
-  OPEN_CONTENT.delay + OPEN_CONTENT.ms,
-);
+export const OPEN_TOTAL_MS = Math.max(SHEET_MS, OPEN_CARD.delay + OPEN_CARD.ms);
 
-/** Layered close by X, Back or Escape (spec 5.1): the text goes first, the image trails the sheet up. */
-export const CLOSE_CONTENT = { to: 8, ms: 120 } as const;
-export const CLOSE_IMAGE_TO = -16;
+/** Close by X, Back or Escape, and a committed drag: the card trails the sheet, up to `to` px, `delay` ms late. */
+export const CLOSE_CARD = { to: -40, delay: 60 } as const;
+/** Cancel: the card settles this much after the sheet. */
+export const CANCEL_CARD_DELAY_MS = 60;
 
 /** Reduced motion (spec 9): a fade, 200 ms in and 150 ms out. */
 export const FADE_IN_MS = 200;
 export const FADE_OUT_MS = 150;
 
-/** Drag: the image trails the finger by this share of the travel, up to this many px (the card's overlap hides it). */
-export const IMAGE_LAG_RATIO = 0.08;
-export const IMAGE_LAG_MAX_PX = 20;
+/** Drag: the card lags the finger by this share of the travel, up to this many px (it covers more of the image). */
+export const CARD_LAG_RATIO = 0.15;
+export const CARD_LAG_MAX_PX = 40;
+/** The card's per-frame writes while dragging ease over this long, so it follows a beat late rather than rigidly. */
+export const CARD_FOLLOW_MS = 90;
 /** Up from rest the sheet gives way by at most this many px (`R` of the rubber band) and returns in `RUBBER_SETTLE_MS`. */
 export const RUBBER_PX = 12;
 export const RUBBER_SETTLE_MS = 200;
@@ -69,10 +71,10 @@ export function sheetOffset(d: number): number {
   return d >= 0 ? d : rubberBand(d);
 }
 
-/** The image's translateY while dragging: it trails the sheet upward by 8% of the travel, up to 20 px. */
-export function imageOffset(d: number): number {
+/** The card's translateY while dragging: it sits higher than the sheet by 15% of the travel, up to 40 px. */
+export function cardOffset(d: number): number {
   if (d <= 0) return 0;
-  return -Math.min(IMAGE_LAG_MAX_PX, IMAGE_LAG_RATIO * d);
+  return -Math.min(CARD_LAG_MAX_PX, CARD_LAG_RATIO * d);
 }
 
 /**
@@ -103,8 +105,7 @@ export function releaseSpeed(samples: readonly { t: number; y: number }[]): numb
 }
 
 // ---------------------------------------------------------------------------------------------
-// CSSOM helpers. Only transform and opacity are ever written, on the sheet, the hero
-// image and the content wrapper.
+// CSSOM helpers. Only transform and opacity are ever written, on the sheet and the card.
 // ---------------------------------------------------------------------------------------------
 
 export interface MotionTarget {

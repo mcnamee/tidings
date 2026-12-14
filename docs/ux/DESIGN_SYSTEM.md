@@ -487,7 +487,7 @@ Motion explains where something came from; it is never decoration. Nothing anima
 
 Specific behaviours:
 
-- Article sheet (TID-088, below lg): the sheet rises from the bottom edge over 300 ms with `--ease-ios` while the scrim fades in with it; the lead image trails it (40 ms delay, 300 ms, `--ease-standard`, 24 px) and the text arrives a beat later (60 ms delay, 280 ms, `--ease-standard`, 16 px and a fade), all done by 340 ms; transform and opacity only. Closing by button reverses it in 300 ms (text out first, 120 ms `--ease-exit`); a swipe down follows the finger. Reduced motion is a fade (200 ms in, 150 ms out). Full table in section 18.2.
+- Article sheet (TID-088, below lg): the sheet rises from the bottom edge over 300 ms with `--ease-ios` while the scrim fades in with it; the lead image rides with it and the body card settles a beat later (40 px low, 70 ms delay, 300 ms `--ease-ios`), done by 370 ms; transform only. Closing by button reverses it in 300 ms (the card trails 60 ms late); a swipe down follows the finger. Reduced motion is a fade (200 ms in, 150 ms out). Full table in section 18.2.
 - Drawer and Filters panel (TID-075, reveal style, below lg): the page card translates by the panel's width (right for the drawer, left for Filters) over 300 ms with `--ease-ios`, rounding its revealing corners to 28 px, a shade fading to 0.7 and the fixed panel underneath parallaxing from 30% of its width; close is the reverse, same time and ease. From lg the Filters overlay keeps `translateX(100%)` to `0`, 200 ms, with the scrim fading 0 to 1, and its close is the reverse.
 - Glass (TID-075): `--c-glass` is the canvas (`--c-bg`) at 75% alpha, so the header, the status bar strip (theme-color) and the list read as one colour; headers use the `glass-header` layer (restyled in TID-084, section 15; the earlier `glass-bar` class is gone): from lg a gradient from solid canvas at the top edge (so it runs on from the status bar without a seam) to `--c-glass` at the bottom, with `backdrop-filter: blur(24px) saturate(1.6)`, and a solid `--c-bg` where it is unsupported. Revealed page card (owner request, 2026-12-04/05): it casts a faint soft shadow onto the panel at 40% of `--reveal-shadow-a` (0.28 light, 0.7 dark; 2px across, 16px down, 16px blur, so none of it shows above the page's top edge), with no hard edge line, like the Claude app's drawer (owner request 2026-12-12), scaled by openness. Its shade is `--c-reveal-shade`, the canvas at 75% in light (the page washes out lighter) and black at 60% in dark (it darkens), at up to 0.7 opacity. Modal sheets keep `--c-scrim`. TID-085 note: the header layer now washes with `--c-glass-wash` (0.45) and controls fill with `--c-glass-ctl`; see section 15.
 - Reveal panels (TID-075 follow-up): the drawer and the Filters panel use `bg-canvas`, matching the status bar strip and the page, so an open sidebar reads as one colour.
@@ -929,6 +929,8 @@ The `.scroll-row` utilities (hidden scrollbar, `overscroll-behavior-x: contain`)
 
 Screen detail is in `screens/article-sheet.md`; mock-ups in `reviews/tid-088-design/`. This section lists only what the system gains. **No new colour tokens** (section 2.2 and `index.css` are unchanged): the grabber is `--c-border-strong`, the scrim is `--c-scrim`, the edge is `--c-border`, the lift is `--sh-3`.
 
+> **Owner decision 2026-12-14 (layered motion; supersedes the image and text rows of 18.2 and the hero rule of 18.3 where they differ).** The hero image is locked to the sheet; the body card (`.hero-card`) lags it instead: 40 px low on open, 70 ms late, 300 ms `--ease-ios`; `min(40, 0.15 d)` higher while dragging; 40 px higher and 60 ms late on close and commit; 60 ms late on cancel. No fades. See `screens/article-sheet.md` section 8.
+>
 > **Owner decisions 2026-12-14 (below `lg` only).** No title pill in the sheet header (the `h1` is screen-reader-only); the top-right button is **Share** (`Share` icon, "Share article", `navigator.share` with the original URL, copy-and-toast fallback) instead of Open original; **no scrim** (the list is not dimmed, `article-scrim` is removed, nothing but the sheet fades); the sheet is lifted by a faint upward shadow instead. Where 18.1 to 18.4 below mention the scrim, `--sh-3` or the sheet's `--c-border` edge, the following wins.
 
 New shadow token (`index.css`, a shadow, not a colour token, so the colour tables in section 2 are unchanged): `--sh-sheet`, light `0 -8px 28px rgb(29 28 26 / 0.12), 0 -1px 4px rgb(29 28 26 / 0.06)`; dark `0 -1px 0 rgb(255 255 255 / 0.1), 0 -8px 28px rgb(0 0 0 / 0.55), 0 -1px 4px rgb(0 0 0 / 0.4)` (the first layer is the faint lighter line, because a shadow barely shows on a dark list). Every layer has a negative y offset, so none of it shows below the top edge. The sheet's rule is `border-top: 1px solid var(--c-border); box-shadow: var(--sh-sheet)`.
@@ -952,13 +954,14 @@ New shadow token (`index.css`, a shadow, not a colour token, so the colour table
 | Constant | Value |
 |---|---|
 | Open, sheet | 300 ms, `--ease-ios` (`SLIDE_MS`) |
-| Open, image | `translateY(24px)` to 0, 40 ms delay, 300 ms, `--ease-standard` |
-| Open, text | `translateY(16px)` and opacity 0 to rest, 60 ms delay, 280 ms, `--ease-standard` |
-| Open, total | 340 ms (ceiling 400 ms) |
+| Open, image | none: locked to the sheet (owner decision 2026-12-14) |
+| Open, card | `translateY(40px)` to 0, 70 ms delay, 300 ms, `--ease-ios`; no fade |
+| Open, total | 370 ms (ceiling 400 ms) |
 | Close by button, sheet | 300 ms, `--ease-ios` |
-| Close by button, text | to opacity 0 and `translateY(8px)`, 120 ms, `--ease-exit` |
-| Close by button, image | `translateY(-16px)`, 300 ms, `--ease-ios` |
-| Drag, image lag | `-min(20px, 0.08 * d)` |
+| Close by button, card | `translateY(-40px)` relative to the sheet, 300 ms, 60 ms delay, `--ease-ios`; image locked to the sheet |
+| Drag, card lag | `-min(40px, 0.15 * d)`, each write eased over 90 ms `ease-out`; image locked |
+| Commit, card | to `-40px`, same duration as the sheet, 60 ms delay |
+| Cancel, card | to 0, same duration as the sheet, 60 ms delay |
 | Drag, scrim | none (removed 2026-12-14) |
 | Commit | `d >= 0.25 * H`, or `v >= 0.5 px/ms` with `d >= 20px`; a release with `v <= -0.3 px/ms` cancels |
 | Commit settle | `clamp(remaining / max(v, 1 px/ms), 160, 300)` ms, `--ease-ios` |
@@ -1006,15 +1009,16 @@ New shadow token (`index.css`, a shadow, not a colour token, so the colour table
   .sheet-bar {
     bottom: 16px;
   }
-  /* The hero starts at the sheet's top edge; its picture is overscanned 24px at the top so the
-     image can trail the rising sheet without showing the placeholder. */
+  /* The hero starts at the sheet's top edge. The picture is locked to the sheet and overscanned 48px
+     at the bottom (under the card), so the strip uncovered while the card is low is picture. */
   .sheet .hero {
     height: clamp(160px, 34dvh, 340px);
+    overflow: visible;
   }
   .sheet .hero-img {
     position: absolute;
-    top: -24px;
-    height: calc(100% + 24px);
+    top: 0;
+    height: calc(100% + 48px);
   }
   .sheet .hero::after {
     height: 4rem;

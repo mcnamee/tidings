@@ -242,6 +242,12 @@ Speed `v` is the average downward speed over the last 100 ms (the existing `SAMP
 
 ## 8. Layered motion: image and text move at different paces
 
+> **Owner decision 2026-12-14 (layered motion, after the iPhone test): the image is locked to the sheet and the body card lags.** This replaces sections 5.1 (image and text rows), 7.2 (image row), 7.4 (commit and cancel image rules) and all of section 8 where they differ; the table in 8.1 below is historical. Below `lg` only; reduced-motion fades unchanged.
+>
+> - **Image:** no motion of its own in any phase (open, X/Escape close, drag, commit, cancel). It is drawn 48 px taller than its box at the bottom (under the card; the hero no longer clips it), so the strip the card uncovers while it is low is always picture. The 24 px top overscan is gone.
+> - **Card** (`.hero-card`, the rounded page-background panel over the hero's bottom, moved as a whole, no fade; only when a hero is showing, otherwise everything just moves with the sheet): **open** starts 40 px lower than the sheet and settles to 0 in 300 ms `--ease-ios` after a 70 ms delay (done by 370 ms); **drag** sits `min(40, 0.15 d)` px higher than the sheet, each frame's write easing in over 90 ms (`ease-out`) so it follows a beat late; **commit and X/Escape close** the sheet and image leave as before and the card goes to 40 px higher over the same duration, starting 60 ms late; **cancel** the sheet and image return, the card returns after 60 ms.
+> - The content wrapper's lift and fade (open 16 px, close 8 px) are removed.
+
 Owner addition 2026-12-13: the lead image and the content should move at slightly different paces as the sheet opens and closes, a subtle layered feel. Rules: `transform` and `opacity` only, the existing motion tokens only, under 400 ms in total.
 
 **Layers.** (a) The sheet, with the header and the bar as rigid parts of it. (b) The **image layer**: the hero photo only (`.hero-img`). (c) The **content layer**: a wrapper (`data-sheet-content`) around the card's inner block, kicker to body. The card's own background, radius and border stay with the sheet, so the rounded card edge over the photo never fades.
