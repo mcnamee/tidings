@@ -19,6 +19,7 @@ import { Recover } from './auth/Recover';
 import { ArticleList } from './lists/ArticleList';
 import { ArticleRoute } from './reader/ArticleView';
 import { SearchLayer } from './search/SearchLayer';
+import { StoryLayer } from './events/StoryLayer';
 import { AddFeed } from './manage/AddFeed';
 import { ImportOpml } from './manage/ImportOpml';
 import { Settings } from './settings/Settings';
@@ -119,6 +120,18 @@ function SearchRoute() {
   );
 }
 
+/** The developing-story screen above its list, and an article opened from it above the screen. */
+function StoryRoute() {
+  const article = useOutlet();
+  const { eventId = '' } = useParams();
+  return (
+    <>
+      <StoryLayer key={eventId} eventId={eventId} covered={!!article} />
+      {article}
+    </>
+  );
+}
+
 function FolderList() {
   const { folderId = '' } = useParams();
   const article = useOutlet();
@@ -194,7 +207,7 @@ function screenFor(path: string) {
 }
 
 const shellRoutes = ROUTES.filter(
-  (r) => r.kind !== 'auth' && r.kind !== 'article' && r.kind !== 'search',
+  (r) => r.kind !== 'auth' && r.kind !== 'article' && r.kind !== 'search' && r.kind !== 'story',
 );
 
 export function App() {
@@ -221,6 +234,11 @@ export function App() {
             {shellRoutes.map((r) => (
               <Route key={r.path} path={r.path} element={screenFor(r.path)}>
                 {r.kind === 'list' && <Route path="a/:entryId" element={<ArticleRoute />} />}
+                {r.kind === 'list' && !r.path.startsWith('/feeds') && (
+                  <Route path="d/:eventId" element={<StoryRoute />}>
+                    <Route path="a/:entryId" element={<ArticleRoute />} />
+                  </Route>
+                )}
                 {r.kind === 'list' && (
                   // TID-080: the search layer is a child of its list, like an article, so the list stays mounted
                   // under it; an article opened from its results is the layer's own child.

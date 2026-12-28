@@ -25,6 +25,7 @@ const SPEC_TABLES = [
   'topic_vectors',
   'entry_search',
   'hide_rules',
+  'news_events',
 ];
 const SPEC_INDEXES = [
   'passkeys_user',
@@ -35,6 +36,8 @@ const SPEC_INDEXES = [
   'subscriptions_user_folder',
   'engagement_user_last',
   'hide_rules_user',
+  'entries_event',
+  'news_events_last',
   'entries_headline_key',
   'entries_published',
   'entries_story',

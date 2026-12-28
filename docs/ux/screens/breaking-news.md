@@ -82,7 +82,7 @@ All articles, Unread only on, grouped, no topic chip chosen, either sort. It is 
 ## A4. Behaviour
 
 - **Tap** anywhere on a row: opens the story screen (Part C). Nothing is marked read.
-- **Scrolling past marks nothing** (FR-BN-4). The section is not registered with mark-read-on-scroll.
+- **Scrolling past marks the story read** (owner, Q34, 2026-12-28): with mark-read-on-scroll on, a row scrolled fully above the header marks all that story's unread articles. The row then reads "All read".
 - **It does not change under your thumb.** The set of stories is fixed with the list (cursor `x`). It changes only when the first page is fetched again: entering the list, pull to refresh, the list-end refresh, the panel's Refresh.
 - **Counts update in place** as articles are read (in the story screen, by Mark all). A story with nothing left unread stays, with "All read" instead of the count, heading normal weight `fg-muted` (mock 1d), until the next refresh (same rule as rows, FR-RD-4).
 - **Header tick** (Mark all as read) includes the section's articles (ADR 0026 §5). Its confirm number and toast are unchanged; on success the rows read "All read", and Undo restores the counts.
@@ -127,7 +127,7 @@ Mock: `3-folder-card`.
 **Behaviour**
 
 - A headline opens that article (route and history exactly as a row from this list) and marks only it read. Previous / Next walk the card's headlines in order, then the next list item.
-- With mark-read-on-scroll on, a card that scrolls fully off the top marks the unread headlines **shown on it** (`EVENT_SCROLL_MARKS = 'shown'`, Q34), batched with the other scroll reads, no toast. The meta count drops by that number. At 0 it says "All read here".
+- With mark-read-on-scroll on, a card that scrolls fully off the top marks **all** its unread articles in this view (`EVENT_SCROLL_MARKS = 'all'`, owner, Q34), batched with the other scroll reads, no toast. It then says "All read here". While it has unread articles and the setting is on, a hint line under the meta reads **"Scrolling past marks all N read"**.
 - Rows never reorder or refill while the list is open. After a refresh the card shows the next 3 unread.
 - The card has no mark button of its own; "Mark all as read" is on the story screen and in the header.
 - From `lg`: a full-width card in the grid, headlines in three columns (`lg:grid lg:grid-cols-3`), dividers vertical.
@@ -281,6 +281,8 @@ Opening one headline marks only that article (FR-BN-6). Scrolling on this screen
 | Q36 (All only) | Also in folders | Reuse the section at the top of the folder with folder counts ("18 unread here"); the inline card goes. |
 
 ---
+
+**Owner answers (2026-12-28):** Q34 is "All N" and Q35 is lower (5 articles, 2 feeds; still capped at 3). Parts A4 and B above are updated; the mock-ups don't show the hint line.
 
 ## Open questions
 

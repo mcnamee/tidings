@@ -9,6 +9,7 @@ import { useEffect, useRef, type RefObject } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import {
   READ_STATE_MAX_IDS,
+  type DevelopingStory,
   type EntrySummary,
   type ReadStateRequest,
   type ReadStateResponse,
@@ -17,6 +18,7 @@ import { apiPost } from '../api';
 import { scheduleCountsRefetch } from './queries';
 import { applyRead, type Target } from './readState';
 import { scrollTargets } from './stories';
+import { eventScrollTargets } from './events';
 import { toast } from './toast';
 
 export const SCROLL_READ_INTERVAL_MS = 2000;
@@ -96,9 +98,14 @@ export function useMarkReadOnScroll(
   listRef: RefObject<HTMLElement | null>,
   items: EntrySummary[],
   enabled: boolean,
+  /** TID-089: the Breaking News rows (`li[data-event-id]` inside `sectionRef`): scrolled past, all read. */
+  sectionRef?: RefObject<HTMLElement | null>,
+  stories: readonly DevelopingStory[] = [],
 ): void {
   const itemsRef = useRef(items);
   itemsRef.current = items;
+  const storiesRef = useRef(stories);
+  storiesRef.current = stories;
   const observerRef = useRef<IntersectionObserver | null>(null);
 
   useEffect(() => {
@@ -110,7 +117,8 @@ export function useMarkReadOnScroll(
     const observer = new IntersectionObserver(
       (hits) => {
         for (const hit of hits) {
-          const id = (hit.target as HTMLElement).dataset.entryId;
+          const { entryId, eventId } = (hit.target as HTMLElement).dataset;
+          const id = entryId ?? (eventId ? `event:${eventId}` : undefined);
           if (!id) continue;
           if (hit.isIntersecting) {
             seen.add(id);
@@ -118,6 +126,11 @@ export function useMarkReadOnScroll(
           }
           const above = hit.boundingClientRect.bottom <= (hit.rootBounds?.top ?? top);
           if (!above || !seen.has(id)) continue;
+          if (eventId) {
+            const story = storiesRef.current.find((s) => s.id === eventId);
+            if (story) for (const target of eventScrollTargets(story)) batcher.add(target);
+            continue;
+          }
           const item = itemsRef.current.find((i) => i.id === id);
           // A card counts as one item and registers every article it holds (TID-086).
           if (item) for (const target of scrollTargets(item)) batcher.add(target);
@@ -148,4 +161,11 @@ export function useMarkReadOnScroll(
     if (!observer || !list) return;
     list.querySelectorAll('li[data-entry-id]').forEach((li) => observer.observe(li));
   }, [items.length, enabled, listRef]);
+  const storyIds = stories.map((s) => s.id).join();
+  useEffect(() => {
+    const observer = observerRef.current;
+    const el = sectionRef?.current;
+    if (!observer || !el) return;
+    el.querySelectorAll('li[data-event-id]').forEach((li) => observer.observe(li));
+  }, [storyIds, enabled, sectionRef]);
 }

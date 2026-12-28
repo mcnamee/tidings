@@ -16,6 +16,7 @@ import {
   listEntries,
   sql,
   TOPIC_MATCH,
+  readEventIds,
   topicIdFor,
   ValidationError,
   type EntryPage,
@@ -27,12 +28,17 @@ import { encodeGroupedCursor } from '../db/cursor';
 import {
   assemble,
   byStory,
+  cursorCarry,
+  eventPlacement,
+  outsideEvents,
+  type EventPlan,
   listGroupedNewest,
   loadMembers,
   type GroupedItem,
   type GroupedPage,
   type MemberRow,
 } from '../stories/lists';
+import type { EventRow } from '../stories/events';
 import { blendScore, CANDIDATE_LIMIT, scoreKey } from './score';
 import { decodeProfile, dotEncoded } from './vector';
 
@@ -52,6 +58,9 @@ interface RankCursor {
   x: 0 | 1;
   /** TID-086: 1 for a grouped list's cursor. A grouped cursor is not valid for an ungrouped list, nor the reverse. */
   g?: 1;
+  /** TID-089: developing stories left out (All) and shown as cards (folder and topic lists). */
+  ev?: number[];
+  k?: number[];
 }
 
 function parseRankCursor(raw: Record<string, unknown>): RankCursor {
@@ -61,6 +70,9 @@ function parseRankCursor(raw: Record<string, unknown>): RankCursor {
   }
   if (raw.x !== 0 && raw.x !== 1) throw malformed();
   if (raw.g !== undefined && raw.g !== 1) throw malformed();
+  readEventIds(raw.ev);
+  readEventIds(raw.k);
+  if (raw.g !== 1 && (raw.ev !== undefined || raw.k !== undefined)) throw malformed();
   if ((raw.t as number) < 0 || (raw.i as number) < 0 || (raw.bp as number) < 0) throw malformed();
   return raw as unknown as RankCursor;
 }
@@ -76,6 +88,8 @@ export interface RecommendedParams extends Omit<ListEntriesParams, 'unreadOnly'>
   candidateLimit?: number;
   /** TID-086: build cards (spec 8.6). The result is then a {@link GroupedPage}. */
   group?: boolean;
+  /** TID-089: the developing stories of a grouped list. */
+  events?: EventPlan;
 }
 
 const SELECT_ROW =
@@ -125,6 +139,7 @@ export async function listRecommended(
           limit,
           cursor: params.cursor,
           now: params.now,
+          ...(params.events ? { events: params.events } : {}),
         });
       }
       const page = await listEntries(db, userId, { ...params, unreadOnly: true });
@@ -137,7 +152,7 @@ export async function listRecommended(
   const cap = params.candidateLimit ?? CANDIDATE_LIMIT;
 
   // Candidates: unread rows of the view, newest first, with the embedding beside each.
-  type Cand = { id: number; p: number; v: string | null; sid: number | null };
+  type Cand = { id: number; p: number; v: string | null; sid: number | null; eid?: number | null };
   let cands: Cand[];
   let meta: EntryPage['meta'];
   let bp = cursor?.bp ?? 0;
@@ -167,7 +182,7 @@ export async function listRecommended(
       sql(
         'SELECT k.entry_id AS id, k.published_at AS p, ' +
           match +
-          ' AS m, ee.vec AS v, e.story_id AS sid FROM (' +
+          ' AS m, ee.vec AS v, e.story_id AS sid, e.event_id AS eid FROM (' +
           scan +
           ') k JOIN entries e ON e.id = k.entry_id ' +
           'LEFT JOIN entry_embeddings ee ON ee.entry_id = k.entry_id AND ' +
@@ -213,7 +228,7 @@ export async function listRecommended(
     // TID-086: a grouped list also needs each candidate's story label, one more `entries` row per candidate.
     let text =
       'SELECT ue.entry_id AS id, ue.published_at AS p, ee.vec AS v, ' +
-      (grouped ? 'e.story_id AS sid' : 'NULL AS sid') +
+      (grouped ? 'e.story_id AS sid, e.event_id AS eid' : 'NULL AS sid, NULL AS eid') +
       ' FROM user_entries ue INDEXED BY ' +
       index +
       (grouped ? ' JOIN entries e ON e.id = ue.entry_id' : '') +
@@ -246,12 +261,12 @@ export async function listRecommended(
     }
   }
 
-  const scored: { id: number; key: number; sid: number | null }[] = [];
+  const scored: { id: number; key: number; sid: number | null; eid: number | null }[] = [];
   for (const c of ranked) {
     const cos = c.v === null ? null : dotEncoded(profile, c.v);
     const key = scoreKey(blendScore(cos, c.p, t));
     if (cursor && (key > cursor.s || (key === cursor.s && c.id >= cursor.i))) continue;
-    scored.push({ id: c.id, key, sid: c.sid });
+    scored.push({ id: c.id, key, sid: c.sid, eid: c.eid ?? null });
   }
   scored.sort((a, b) => b.key - a.key || b.id - a.id);
 
@@ -313,7 +328,7 @@ async function groupRanked(
   profile: Float32Array,
   r: {
     t: number;
-    scored: { id: number; key: number; sid: number | null }[];
+    scored: { id: number; key: number; sid: number | null; eid: number | null }[];
     more: 0 | 1;
     bp: number;
     bi: number;
@@ -341,22 +356,36 @@ async function groupRanked(
     m.published_at > r.bp || (m.published_at === r.bp && m.entry_id >= r.bi);
   const keyOf = (m: MemberRow) =>
     scoreKey(blendScore(m.vec ? dotEncoded(profile, m.vec) : null, m.published_at, r.t));
-  const ordered = new Map<number, MemberRow[]>();
-  for (const [story, rows] of byStory(members.rows)) {
-    const ranked = rows
+  // The list's order of a group of rows: the ranked ones by score, then the rest newest first.
+  const listOrder = <T extends MemberRow>(rows: readonly T[]): T[] => [
+    ...rows
       .filter(inRanked)
       .map((m) => ({ m, key: keyOf(m) }))
       .sort((a, b) => b.key - a.key || b.m.entry_id - a.m.entry_id)
-      .map((x) => x.m);
+      .map((x) => x.m),
     // `rows` is newest first already, so the rest keep that order.
-    ordered.set(story, [...ranked, ...rows.filter((m) => !inRanked(m))]);
+    ...rows.filter((m) => !inRanked(m)),
+  ];
+  const plan = params.events;
+  const ordered = new Map<number, MemberRow[]>();
+  for (const [story, rows] of byStory(outsideEvents(members.rows, plan))) {
+    ordered.set(story, listOrder(rows));
+  }
+  const cards = new Map<number, EventRow[]>();
+  for (const [event, rows] of plan?.cards ?? []) {
+    cards.set(event, listOrder(rows as readonly (EventRow & MemberRow)[]));
   }
 
   const { placed, byId } = assemble(
-    scan.map((x) => ({ id: x.id, storyId: x.sid })),
+    scan.map((x) => ({ id: x.id, storyId: x.sid, eventId: x.eid })),
     ordered,
     limit,
+    eventPlacement(plan, cards),
   );
+  // Carded rows are full list rows already.
+  for (const rows of cards.values()) {
+    for (const m of rows) byId.set(m.entry_id, m as unknown as MemberRow);
+  }
 
   // The columns of every placed row: a member's row already has them; the rest are one lookup.
   const rows = new Map<number, EntrySummaryRow>(byId);
@@ -381,6 +410,7 @@ async function groupRanked(
       {
         row,
         members: p.kind === 'lead' ? p.memberIds.flatMap((id) => byId.get(id) ?? []) : [],
+        ...(p.kind === 'event' ? { eventId: p.eventId } : {}),
       },
     ];
   });
@@ -397,10 +427,17 @@ async function groupRanked(
       bi: r.bi,
       x: r.more,
       g: 1,
+      ...eventFields(plan),
     });
   } else if (r.more === 1) {
     // The ranked part is used up: carry on newest first below its boundary (spec 8.6).
-    nextCursor = encodeGroupedCursor({ p: r.bp, i: r.bi, a: r.t });
+    nextCursor = encodeGroupedCursor({ p: r.bp, i: r.bi, a: r.t, ...cursorCarry(plan) });
   }
   return { items, nextCursor, rowsRead };
+}
+
+/** A Recommended cursor's developing-story IDs (`ev` because `x` already means "more beyond"). */
+function eventFields(plan: EventPlan | undefined): { ev?: number[]; k?: number[] } {
+  const { x, k } = cursorCarry(plan);
+  return { ...(x.length ? { ev: x } : {}), ...(k.length ? { k } : {}) };
 }

@@ -49,6 +49,14 @@ export async function folderBelongsToUser(
   return row !== null;
 }
 
+/** The feeds in one of the caller's folders (TID-089: the members a folder list can show). */
+export async function folderFeedIds(db: Db, userId: string, folderId: string): Promise<number[]> {
+  const { rows } = await db.all<{ feed_id: number }>(
+    sql('SELECT feed_id FROM subscriptions WHERE user_id = ? AND folder_id = ?', userId, folderId),
+  );
+  return rows.map((r) => r.feed_id);
+}
+
 export async function countSubscriptions(db: Db, userId: string): Promise<number> {
   const row = await db.first<{ n: number }>(
     sql('SELECT COUNT(*) AS n FROM subscriptions WHERE user_id = ?', userId),

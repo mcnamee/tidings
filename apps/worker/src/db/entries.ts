@@ -35,6 +35,8 @@ export interface EntrySummaryRow {
   hidden: number;
   /** TID-086: the entry's story label; only the unread-list queries select it. Never returned by the API. */
   story_id?: number | null;
+  /** TID-089: the developing story, or null. */
+  event_id?: number | null;
 }
 
 export interface EntryPage {
@@ -61,7 +63,7 @@ export function topicIdFor(view: EntryView, slug: string): number {
 
 export const SELECT =
   'SELECT ue.entry_id, ue.feed_id, ue.published_at, ue.is_read, ue.is_starred, ue.hidden, ' +
-  'e.title, e.author, e.url, e.summary, e.image_url, e.topics, e.story_id ';
+  'e.title, e.author, e.url, e.summary, e.image_url, e.topics, e.story_id, e.event_id ';
 
 // Static index names only (never user input). Partial indexes need `is_read = 0` in the WHERE.
 const INDEX_FOR: Record<EntryView, { unread: string | null; all: string | null }> = {

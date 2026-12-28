@@ -10,6 +10,7 @@ import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 import {
   MARK_ALL_UNDO_MAX,
   type Counts,
+  type DevelopingStory,
   type EntriesResponse,
   type EntryListView,
   type EntrySummary,
@@ -22,6 +23,7 @@ import {
 import { apiPost } from '../api';
 import { COUNTS_KEY, SUBSCRIPTIONS_KEY, trimToFirstPage } from './queries';
 import { toast } from './toast';
+import { storyWithRead } from './events';
 
 export const MARK_ALL_ERROR = "Couldn't mark these as read. Try again.";
 export const UNDO_ERROR = "Couldn't undo. Your change was kept.";
@@ -57,7 +59,40 @@ function inScope(client: QueryClient, scope: MarkAllScope, item: EntrySummary): 
   return folderOf(client, item.subscriptionId) === scope.id;
 }
 
+/**
+ * Developing-story members (TID-089) carry only their feed and read state: everything listed was at or
+ * before the list's watermark. A topic's mark-all changes only that topic list's cards (the section has no
+ * topic); the refetch after success settles the rest.
+ */
+function applyToStories(client: QueryClient, scope: MarkAllScope): void {
+  for (const [key, data] of client.getQueriesData<Lists>({ queryKey: ['entries'] })) {
+    if (!data) continue;
+    const inTopic = !!scope.topic && key[5] === scope.topic.slug;
+    let touched = false;
+    const mark = (story: DevelopingStory, sameTopic: boolean): DevelopingStory => {
+      if (scope.topic && !sameTopic) return story;
+      let next = story;
+      for (const m of story.members) {
+        const hit =
+          scope.view === 'all' ||
+          (scope.view === 'feed' && m.subscriptionId === scope.id) ||
+          (scope.view === 'folder' && folderOf(client, m.subscriptionId) === scope.id);
+        if (hit) next = storyWithRead(next, m.id, true);
+      }
+      if (next !== story) touched = true;
+      return next;
+    };
+    const pages = data.pages.map((p) => ({
+      ...p,
+      breaking: p.breaking?.map((s) => mark(s, false)) ?? null,
+      items: p.items.map((i) => (i.event ? { ...i, event: mark(i.event, inTopic) } : i)),
+    }));
+    if (touched) client.setQueryData<Lists>(key, { ...data, pages });
+  }
+}
+
 function applyToLists(client: QueryClient, scope: MarkAllScope): void {
+  applyToStories(client, scope);
   // A card's other articles are in `story.members` (TID-086) and are marked with the same rule.
   const hit = (i: EntrySummary) =>
     inScope(client, scope, i) || !!i.story?.members.some((m) => inScope(client, scope, m));

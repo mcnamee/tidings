@@ -99,7 +99,14 @@ describe('AC6: the list API', () => {
     expect(r.body.grouped).toBe(false);
     expect(shape(r.body.items)).toEqual([`P${a}`, `P${b}`]);
     for (const i of r.body.items) expect(i.story).toBeNull();
-    expect(Object.keys(r.body).sort()).toEqual(['asOf', 'grouped', 'items', 'nextCursor', 'sort']);
+    expect(Object.keys(r.body).sort()).toEqual([
+      'asOf',
+      'breaking',
+      'grouped',
+      'items',
+      'nextCursor',
+      'sort',
+    ]);
   });
 
   it('returns no story label and no other user’s entry ID anywhere in the JSON', async () => {

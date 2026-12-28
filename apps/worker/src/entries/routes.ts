@@ -28,12 +28,24 @@ import {
 import { MARK_ALL_UNDO_MAX } from '@tidings/shared';
 import { parseBody } from '../auth/routes';
 import { listRecommended, loadProfile } from '../recommend/rank';
-import { listGroupedNewest, type GroupedPage } from '../stories/lists';
+import { listGroupedNewest, type EventPlan, type GroupedPage } from '../stories/lists';
+import {
+  developingStory,
+  loadBreaking,
+  loadEventMembers,
+  loadHeadings,
+  qualifiesForCard,
+  type EventData,
+  type EventRow,
+} from '../stories/events';
 import { profileReady } from '../recommend/score';
 import { decodeProfile } from '../recommend/vector';
 import { fail } from '../api/respond';
 import type { AppEnv } from '../api/security';
 import {
+  cursorAsOf,
+  cursorEvents,
+  folderFeedIds,
   Db,
   feedIdForSubscription,
   folderBelongsToUser,
@@ -53,42 +65,100 @@ import {
   unreadTopicCounts,
   ValidationError,
   type Clock,
-  type EntrySummaryRow,
-  type FeedLabel,
 } from '../db';
-import { topicSlugs } from '../recommend/topics';
-import { hiddenByFor, hiddenCount, HIDDEN_BY_UNKNOWN, listHiddenEntries } from '../hide/lists';
+import { summaryOf } from './summary';
+import { hiddenByFor, hiddenCount, listHiddenEntries } from '../hide/lists';
 
 export interface EntryDeps {
   clock: Clock;
 }
 
+interface ListEvents {
+  plan: EventPlan;
+  /** True on the first page (no cursor). */
+  first: boolean;
+  /** The section's developing stories (first page of All only). */
+  breaking: EventData[];
+  /** Developing stories shown as cards in this list, with what their card needs. */
+  cards: ReadonlyMap<number, { event: EventData }>;
+  /** Feeds whose titles the section and cards need. */
+  feedIds: number[];
+}
+
 /**
- * `hiddenBy` is the matching rule's ID for a row hidden by a rule (from {@link hiddenByFor}), null for a
- * visible row and for a held one (waiting for topics).
+ * The developing stories of one grouped page (TID-089, ADR 0026 section 5). The first page decides which
+ * are breaking; later pages take the IDs from the cursor, so the set stays put while scrolling. A cursor
+ * carrying the wrong kind of IDs for this list is malformed.
  */
-export function summaryOf(
-  r: EntrySummaryRow,
-  label: FeedLabel,
-  hiddenBy?: ReadonlyMap<number, string | null>,
-): EntrySummary {
+async function listEvents(
+  db: Db,
+  userId: string,
+  p: {
+    section: boolean;
+    folderId?: string;
+    topic?: string;
+    cursor: string | null;
+    now: number;
+    withVec: boolean;
+  },
+): Promise<ListEvents> {
+  const first = p.cursor === null;
+  const carried = p.cursor === null ? null : cursorEvents(p.cursor);
+  const asOf = p.cursor === null ? p.now : cursorAsOf(p.cursor, p.now);
+  if (carried && (p.section ? carried.cards.length : carried.excluded.length) > 0) {
+    throw new ValidationError('Malformed cursor', { field: 'cursor' });
+  }
+  const excluded = new Set<number>(carried?.excluded);
+  const cards = new Map<number, EventRow[]>();
+  const cardEvents = new Map<number, { event: EventData }>();
+  let breaking: EventData[] = [];
+
+  let candidates: EventData[] = [];
+  if (first) {
+    candidates = (await loadBreaking(db, userId, asOf, p.withVec)).value;
+  } else if (!p.section && carried && carried.cards.length > 0) {
+    const [members, headings] = await Promise.all([
+      loadEventMembers(db, userId, carried.cards, asOf, p.withVec),
+      loadHeadings(db, carried.cards),
+    ]);
+    candidates = carried.cards.map((id) => ({
+      id,
+      heading: headings.value.get(id) ?? null,
+      members: members.value.get(id) ?? [],
+    }));
+  }
+
+  if (p.section) {
+    if (first) {
+      breaking = candidates;
+      for (const e of candidates) excluded.add(e.id);
+    }
+  } else if (candidates.length > 0) {
+    let feedIds: ReadonlySet<number> | undefined;
+    if (p.folderId !== undefined) {
+      feedIds = new Set(await folderFeedIds(db, userId, p.folderId));
+    }
+    for (const e of candidates) {
+      const inView = e.members.filter((m) =>
+        qualifiesForCard(m, {
+          ...(feedIds ? { feedIds } : {}),
+          ...(p.topic === undefined ? {} : { topic: p.topic }),
+          asOf,
+        }),
+      );
+      // With one article it is just a row (or a TID-086 card).
+      if (inView.length >= 2) {
+        cards.set(e.id, inView);
+        cardEvents.set(e.id, { event: e });
+      }
+    }
+  }
   return {
-    id: String(r.entry_id),
-    subscriptionId: label.subscriptionId,
-    feedTitle: label.title,
-    title: r.title,
-    author: r.author,
-    url: r.url,
-    summary: r.summary,
-    imageUrl: r.image_url,
-    publishedAt: toIso(r.published_at),
-    isRead: r.is_read === 1,
-    isStarred: r.is_starred === 1,
-    topics: topicSlugs(r.topics),
-    hidden: r.hidden !== 0,
-    hiddenBy: r.hidden === 1 ? (hiddenBy?.get(r.entry_id) ?? HIDDEN_BY_UNKNOWN) : null,
-    // TID-086: only a card's lead in a grouped list has a story (set by the list below).
-    story: null,
+    plan: { excluded, cards },
+    first,
+    breaking,
+    cards: cardEvents,
+    feedIds: candidates.flatMap((e) => e.members.map((m) => m.feed_id)),
   };
 }
 
@@ -157,6 +227,7 @@ export function createEntryRoutes(deps?: Partial<EntryDeps>): Hono<AppEnv> {
         asOf,
         sort: 'newest',
         grouped: false,
+        breaking: null,
       });
     }
 
@@ -176,7 +247,18 @@ export function createEntryRoutes(deps?: Partial<EntryDeps>): Hono<AppEnv> {
       q.group === 'stories' && unreadOnly && (q.view === 'all' || q.view === 'folder');
     if (grouping) {
       let grouped: GroupedPage;
+      let events: ListEvents;
       try {
+        // TID-089: All articles with no topic has the Breaking News section; other grouped lists show a
+        // breaking developing story as one card.
+        events = await listEvents(db, user.id, {
+          section: q.view === 'all' && q.topic === undefined,
+          ...(id === undefined ? {} : { folderId: String(id) }),
+          ...(q.topic === undefined ? {} : { topic: q.topic }),
+          cursor: q.cursor ?? null,
+          now: asOfSeconds,
+          withVec: sort === 'recommended',
+        });
         const base = {
           view: q.view,
           ...(id === undefined ? {} : { id }),
@@ -184,6 +266,7 @@ export function createEntryRoutes(deps?: Partial<EntryDeps>): Hono<AppEnv> {
           cursor: q.cursor ?? null,
           ...(q.topic === undefined ? {} : { topic: q.topic }),
           now: asOfSeconds,
+          events: events.plan,
         };
         grouped =
           sort === 'recommended' && profile
@@ -193,11 +276,10 @@ export function createEntryRoutes(deps?: Partial<EntryDeps>): Hono<AppEnv> {
         if (!(err instanceof ValidationError)) throw err;
         return fail(c, 400, 'validation_failed', err.message, err.details);
       }
-      const labels = await labelsForFeeds(
-        db,
-        user.id,
-        grouped.items.flatMap((g) => [g.row.feed_id, ...g.members.map((m) => m.feed_id)]),
-      );
+      const labels = await labelsForFeeds(db, user.id, [
+        ...grouped.items.flatMap((g) => [g.row.feed_id, ...g.members.map((m) => m.feed_id)]),
+        ...events.feedIds,
+      ]);
       const items: EntrySummary[] = [];
       for (const g of grouped.items) {
         const label = labels.get(g.row.feed_id);
@@ -207,6 +289,17 @@ export function createEntryRoutes(deps?: Partial<EntryDeps>): Hono<AppEnv> {
         for (const m of g.members) {
           const l = labels.get(m.feed_id);
           if (l) members.push(summaryOf(m, l));
+        }
+        // TID-089: one card for a breaking developing story, at its first article.
+        const card = g.eventId === undefined ? undefined : events.cards.get(g.eventId);
+        if (card) {
+          const inView = events.plan.cards.get(card.event.id) ?? [];
+          const ordered = [g.row, ...inView.filter((m) => m.entry_id !== g.row.entry_id)];
+          items.push({
+            ...lead,
+            event: developingStory(card.event, inView, ordered as EventRow[], labels),
+          });
+          continue;
         }
         // A story with no other article to show is a plain row.
         items.push(members.length > 0 ? { ...lead, story: { members } } : lead);
@@ -218,6 +311,18 @@ export function createEntryRoutes(deps?: Partial<EntryDeps>): Hono<AppEnv> {
         sort,
         ...(sortNote ? { sortNote } : {}),
         grouped: true,
+        breaking: events.breaking.length
+          ? events.breaking.map((e) =>
+              developingStory(
+                e,
+                e.members,
+                e.members.filter((m) => m.is_read === 0),
+                labels,
+              ),
+            )
+          : events.first && q.view === 'all' && q.topic === undefined
+            ? []
+            : null,
       });
     }
     let page;
@@ -261,6 +366,7 @@ export function createEntryRoutes(deps?: Partial<EntryDeps>): Hono<AppEnv> {
       sort,
       ...(sortNote ? { sortNote } : {}),
       grouped: false,
+      breaking: null,
     });
   });
 

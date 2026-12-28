@@ -1,7 +1,7 @@
 import { matchPath } from 'react-router';
 
 // Route table for spec 11.1 and the chrome contract in docs/ux/FLOWS.md 1.3.
-export type RouteKind = 'auth' | 'list' | 'article' | 'search' | 'top' | 'sub';
+export type RouteKind = 'auth' | 'list' | 'article' | 'search' | 'story' | 'top' | 'sub';
 
 export interface RouteMeta {
   path: string;
@@ -26,6 +26,11 @@ export const ROUTES: RouteMeta[] = [
   { path: '/all/search/a/:entryId', title: 'All articles', kind: 'article' },
   { path: '/folders/:folderId/search/a/:entryId', title: 'Folder', kind: 'article' },
   { path: '/feeds/:subscriptionId/search/a/:entryId', title: 'Feed', kind: 'article' },
+  // TID-089: the developing-story screen above All articles or a folder, and an article opened from it.
+  { path: '/all/d/:eventId', title: 'All articles', kind: 'story' },
+  { path: '/folders/:folderId/d/:eventId', title: 'Folder', kind: 'story' },
+  { path: '/all/d/:eventId/a/:entryId', title: 'All articles', kind: 'article' },
+  { path: '/folders/:folderId/d/:eventId/a/:entryId', title: 'Folder', kind: 'article' },
   { path: '/all/a/:entryId', title: 'All articles', kind: 'article' },
   { path: '/folders/:folderId/a/:entryId', title: 'Folder', kind: 'article' },
   { path: '/feeds/:subscriptionId/a/:entryId', title: 'Feed', kind: 'article' },
@@ -46,6 +51,7 @@ export function findRoute(pathname: string): RouteMeta {
     // /a/:entryId tail. The parent of a search layer is the list: the path without /search.
     if (r.kind === 'article') return { ...r, parent: pathname.replace(/\/a\/[^/]+$/, '') };
     if (r.kind === 'search') return { ...r, parent: pathname.replace(/\/search$/, '') };
+    if (r.kind === 'story') return { ...r, parent: pathname.replace(/\/d\/[^/]+$/, '') };
     return r;
   }
   return NOT_FOUND;

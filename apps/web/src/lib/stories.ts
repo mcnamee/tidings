@@ -14,6 +14,7 @@ import {
   type ReadStateResponse,
 } from '@tidings/shared';
 import { apiPost } from '../api';
+import { eventScrollTargets } from './events';
 import { scheduleCountsRefetch, entryKey } from './queries';
 import { applyRead } from './readState';
 import { toast } from './toast';
@@ -22,8 +23,12 @@ export const STORY_READ_ERROR = "Couldn't mark the story as read. Try again.";
 export const STORY_UNREAD_ERROR = "Couldn't mark the story as unread. Try again.";
 export const STORY_UNDO_ERROR = "Couldn't undo. Your change was kept.";
 
-/** The lead, then the other panels: the articles of one list item. */
+/**
+ * The lead, then the other panels: the articles of one list item. A developing-story card (TID-089) is
+ * its headlines, so Previous and Next walk them in order.
+ */
 export function cardArticles(item: EntrySummary): EntrySummary[] {
+  if (item.event) return item.event.headlines;
   return item.story?.members?.length ? [item, ...item.story.members] : [item];
 }
 
@@ -32,8 +37,11 @@ export function flattenItems(items: readonly EntrySummary[]): EntrySummary[] {
   return items.flatMap(cardArticles);
 }
 
-/** What scrolling the item past marks read (`STORY_SCROLL_MARKS`). */
-export function scrollTargets(item: EntrySummary): EntrySummary[] {
+/** What scrolling the item past marks read (`STORY_SCROLL_MARKS`, `EVENT_SCROLL_MARKS`). */
+export function scrollTargets(
+  item: EntrySummary,
+): Pick<EntrySummary, 'id' | 'subscriptionId' | 'isRead'>[] {
+  if (item.event) return eventScrollTargets(item.event);
   return STORY_SCROLL_MARKS === 'story' ? cardArticles(item) : [item];
 }
 
@@ -120,6 +128,7 @@ export function otherUnreadInCard(client: QueryClient, entryId: string): EntrySu
   })) {
     for (const page of data?.pages ?? []) {
       for (const item of page.items) {
+        if (item.event) continue;
         const card = cardArticles(item);
         if (card.length > 1 && card.some((a) => a.id === entryId)) {
           return card.filter((a) => a.id !== entryId && !a.isRead);

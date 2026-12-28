@@ -56,6 +56,8 @@ import { HeaderActions, RevealContext, ShellSlotsContext } from '../shell/slots'
 import { flattenItems } from '../lib/stories';
 import { ArticleRow, LIST_GRID } from './ArticleRow';
 import { StoryCard } from './StoryCard';
+import { BreakingSection } from './BreakingSection';
+import { EventCard } from './EventCard';
 import { CaughtUpArt } from './CaughtUpArt';
 import { FilterPanel, type HiddenPanelState } from './FilterPanel';
 import { TopicChips, TopicChipsSkeleton } from './TopicChips';
@@ -373,8 +375,19 @@ export function ArticleList({
   const [confirming, setConfirming] = useState(false);
   const asOf = entries.data?.pages[0]?.asOf;
   // Counts are articles (Q25): a card's other articles are loaded unread articles too.
-  const flat = flattenItems(items);
-  const loadedUnread = flat.filter((i) => !i.isRead).length;
+  // TID-089: the Breaking News section (All articles, unread, no topic). Its articles are in no list row.
+  const breaking =
+    view === 'all' && state === 'unread' && !topicSlug && !hiddenMode
+      ? (entries.data?.pages[0]?.breaking ?? [])
+      : [];
+  const storyUnread = breaking.reduce((n, s) => n + s.unread, 0);
+  // A developing-story card counts every unread article of it in this view, not only its 3 headlines.
+  const loadedUnread =
+    items.reduce(
+      (n, i) => n + (i.event ? i.event.unread : flattenItems([i]).filter((a) => !a.isRead).length),
+      0,
+    ) + storyUnread;
+  const scrollMarks = markReadOnScroll(session.data?.user?.settings);
   const known =
     view === 'all'
       ? counts.data?.total
@@ -404,11 +417,14 @@ export function ArticleList({
 
   // TID-026: rows scrolled past are marked read (batched). Rows stay in an unread-only list.
   const listRef = useRef<HTMLUListElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
   useMarkReadOnScroll(
     client,
     listRef,
     items,
-    !covered && !revealed && !hiddenMode && markReadOnScroll(session.data?.user?.settings),
+    !covered && !revealed && !hiddenMode && scrollMarks,
+    sectionRef,
+    breaking,
   );
 
   const sentinel = useRef<HTMLDivElement>(null);
@@ -554,6 +570,18 @@ export function ArticleList({
     wasSearching.current = searching;
   }, [searching]);
 
+  // TID-089: back from the story screen, focus returns to the link that opened it, without scrolling.
+  const openStory = /\/d\/([^/]+)/.exec(location.pathname)?.[1] ?? null;
+  const lastStory = useRef<string | null>(null);
+  useEffect(() => {
+    if (lastStory.current !== null && openStory === null) {
+      document
+        .querySelector<HTMLElement>(`[data-story-link="${CSS.escape(lastStory.current)}"]`)
+        ?.focus({ preventScroll: true });
+    }
+    lastStory.current = openStory;
+  }, [openStory]);
+
   const hiddenCount = useHiddenCount(view, id, filtersOpen);
   const hiddenPanel: HiddenPanelState = {
     on: hiddenMode,
@@ -581,7 +609,10 @@ export function ArticleList({
     !entries.isPending &&
     !(entries.isError && !entries.data) &&
     items.length === 0 &&
+    breaking.length === 0 &&
     !hasNextPage;
+  const stateQuery = `?state=${state}${topicSlug ? `&topic=${topicSlug}` : ''}${hiddenMode ? '&hidden=1' : ''}`;
+  const storyTo = (storyId: string) => `${base}/d/${storyId}${stateQuery}`;
   let body: ReactNode;
   if (notFound) {
     body = (
@@ -661,11 +692,26 @@ export function ArticleList({
       <>
         {/* No note when Recommended falls back to newest first (owner, 2026-11-19): the list just
             shows newest first until there is enough to recommend. */}
+        {breaking.length > 0 && (
+          <BreakingSection ref={sectionRef} stories={breaking} linkFor={storyTo} now={now} />
+        )}
         {items.length === 0 && hasNextPage && <Skeleton />}
         <ul ref={listRef} data-testid="article-grid" className={LIST_GRID}>
           {items.map((entry, i) => {
-            const linkFor = (a: { id: string }) =>
-              `${base}/a/${a.id}?state=${state}${topicSlug ? `&topic=${topicSlug}` : ''}${hiddenMode ? '&hidden=1' : ''}`;
+            const linkFor = (a: { id: string }) => `${base}/a/${a.id}${stateQuery}`;
+            if (entry.event) {
+              return (
+                <EventCard
+                  key={entry.id}
+                  item={entry}
+                  story={entry.event}
+                  linkFor={linkFor}
+                  storyTo={storyTo(entry.event.id)}
+                  now={now}
+                  scrollMarks={scrollMarks}
+                />
+              );
+            }
             return entry.story ? (
               <StoryCard key={entry.id} lead={entry} linkFor={linkFor} now={now} />
             ) : (
@@ -687,12 +733,14 @@ export function ArticleList({
             data-testid="list-end"
             className="flex min-h-[calc(100dvh-var(--header-h,0px)-var(--bar-h,0px)+2rem)] flex-col items-center justify-center gap-3 text-sm text-fg-muted"
           >
-            {!hiddenMode && flat.every((i) => i.isRead) && (
+            {!hiddenMode && loadedUnread === 0 && (
               <>
                 <Check aria-hidden="true" className="size-5" strokeWidth={1.75} />
                 <p>You&apos;re all caught up</p>
               </>
             )}
+            {/* TID-089: nothing below the section, but its stories still hold unread articles. */}
+            {items.length === 0 && storyUnread > 0 && <p>End of list</p>}
             <button
               type="button"
               onClick={() => void scrollTopThenRefresh()}

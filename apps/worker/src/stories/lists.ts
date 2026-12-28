@@ -21,12 +21,52 @@ import {
   type EntryView,
   type SqlValue,
 } from '../db';
-import { placeRows, type ScanRow, type StoryMember } from './place';
+import { placeRows, type EventPlacement, type ScanRow, type StoryMember } from './place';
+import type { EventRow } from './events';
 
-/** A card, or a plain row when `members` is empty. */
+/** A card, or a plain row when `members` is empty; a developing-story card when `eventId` is set. */
 export interface GroupedItem {
   row: EntrySummaryRow;
   members: EntrySummaryRow[];
+  eventId?: number;
+}
+
+/**
+ * TID-089: how developing stories shape this page. `excluded` are in the Breaking News section; `cards` are
+ * shown inline, each with its qualifying articles in newest-first order (the Recommended order re-sorts
+ * them by score).
+ */
+export interface EventPlan {
+  excluded: ReadonlySet<number>;
+  cards: ReadonlyMap<number, readonly EventRow[]>;
+}
+
+/** The placement view of a plan: each card sits at its first article. */
+export function eventPlacement(
+  plan: EventPlan | undefined,
+  cards: ReadonlyMap<number, readonly EventRow[]> = plan?.cards ?? new Map(),
+): EventPlacement | undefined {
+  if (!plan) return undefined;
+  const first = new Map<number, number>();
+  for (const [event, rows] of cards) {
+    const lead = rows[0];
+    if (lead) first.set(event, lead.entry_id);
+  }
+  return { excluded: plan.excluded, cards: first };
+}
+
+/** Story members that are not in an excluded or carded developing story (those appear there instead). */
+export function outsideEvents<T extends { event_id?: number | null }>(
+  rows: readonly T[],
+  plan: EventPlan | undefined,
+): readonly T[] {
+  if (!plan) return rows;
+  return rows.filter(
+    (r) =>
+      r.event_id === null ||
+      r.event_id === undefined ||
+      (!plan.excluded.has(r.event_id) && !plan.cards.has(r.event_id)),
+  );
 }
 
 export interface GroupedPage {
@@ -44,6 +84,8 @@ export interface GroupedParams {
   cursor?: string | null;
   /** Epoch seconds: the snapshot time for a first page. A cursor carries its own. */
   now: number;
+  /** TID-089: the developing stories of this list (a cursor carries their IDs, the caller loads the cards). */
+  events?: EventPlan;
 }
 
 /** What the member query needs to know about the list. */
@@ -78,7 +120,7 @@ export async function loadMembers(
   const binds: SqlValue[] = [JSON.stringify(storyIds), userId, scope.asOf, scope.asOf];
   let text =
     'SELECT e.id AS entry_id, ue.feed_id, ue.published_at, ue.is_read, ue.is_starred, ue.hidden, ' +
-    'ue.read_at, e.title, e.author, e.url, e.summary, e.image_url, e.topics, e.story_id' +
+    'ue.read_at, e.title, e.author, e.url, e.summary, e.image_url, e.topics, e.story_id, e.event_id' +
     (withVec ? ', ee.vec AS vec' : '') +
     // CROSS JOIN fixes the order: the stories, then their entries by `entries_story`, then the user's rows
     // (left to itself the planner walks every `user_entries` row of the user).
@@ -125,6 +167,7 @@ export function assemble(
   scan: readonly ScanRow[],
   membersByStory: Map<number, MemberRow[]>,
   limit: number,
+  events?: EventPlacement,
 ): { placed: ReturnType<typeof placeRows>; byId: Map<number, MemberRow> } {
   const byId = new Map<number, MemberRow>();
   const lists = new Map<number, StoryMember[]>();
@@ -137,7 +180,7 @@ export function assemble(
       }),
     );
   }
-  return { placed: placeRows(scan, lists, limit, STORY_MAX_PANELS), byId };
+  return { placed: placeRows(scan, lists, limit, STORY_MAX_PANELS, events), byId };
 }
 
 /** The newest-first grouped page (All, a folder, or All with a topic). */
@@ -185,26 +228,45 @@ export async function listGroupedNewest(
   const scanRows: ScanRow[] = scan.items.map((r) => ({
     id: r.entry_id,
     storyId: r.story_id ?? null,
+    eventId: r.event_id ?? null,
   }));
-  const { placed, byId } = assemble(scanRows, byStory(members.rows), limit);
+  const plan = params.events;
+  const { placed, byId } = assemble(
+    scanRows,
+    byStory(outsideEvents(members.rows, plan)),
+    limit,
+    eventPlacement(plan),
+  );
 
   const rowOf = new Map(scan.items.map((r) => [r.entry_id, r]));
   const items: GroupedItem[] = placed.items.map((p) => ({
     row: rowOf.get(p.id) as EntrySummaryRow,
     members: p.kind === 'lead' ? p.memberIds.flatMap((id) => byId.get(id) ?? []) : [],
+    ...(p.kind === 'event' ? { eventId: p.eventId } : {}),
   }));
+  const carry = cursorCarry(plan);
 
   let nextCursor: string | null = null;
   if (placed.items.length >= limit) {
     // The page filled: continue after the last scanned row it used, if anything follows it.
     const last = scan.items[placed.used - 1];
     if (last && (placed.used < scan.items.length || scan.nextCursor !== null)) {
-      nextCursor = encodeGroupedCursor({ p: last.published_at, i: last.entry_id, a: asOf });
+      nextCursor = encodeGroupedCursor({
+        p: last.published_at,
+        i: last.entry_id,
+        a: asOf,
+        ...carry,
+      });
     }
   } else if (scan.nextCursor !== null) {
     // The scan came to its end first (skipped rows, or a topic scan limit): carry on from where it stopped.
     const c = decodeCursor(scan.nextCursor);
-    nextCursor = encodeGroupedCursor({ p: c.p, i: c.i, a: asOf });
+    nextCursor = encodeGroupedCursor({ p: c.p, i: c.i, a: asOf, ...carry });
   }
   return { items, nextCursor, rowsRead };
+}
+
+/** The IDs a cursor carries for the next page. */
+export function cursorCarry(plan: EventPlan | undefined): { x: number[]; k: number[] } {
+  return { x: [...(plan?.excluded ?? [])], k: [...(plan?.cards.keys() ?? [])] };
 }

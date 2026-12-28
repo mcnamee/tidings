@@ -171,3 +171,14 @@ npx wrangler d1 execute tidings --remote --command "DELETE FROM rate_limits"
 Warning: this resets all auth rate-limit protection, including the guess limits on recovery codes. Do it
 only when you need to, and not while an attack is in progress. To clear one family only, add
 `WHERE key LIKE 'setup:%'` (or `'login:%'`, `'recover:%'`).
+
+## Developing-story backfill (TID-089, optional, once)
+
+Migration `0019_developing_stories.sql` applies with the normal deploy. It labels nothing already stored. To group the last 48 hours of articles as well, run this once after the deploy, with the owner's approval:
+
+```
+cd apps/worker && npx wrangler d1 execute tidings --remote --file scripts/backfill-events.sql
+```
+
+The dispatcher then works through them in small batches. Without it, developing stories form from newly fetched articles only.
+

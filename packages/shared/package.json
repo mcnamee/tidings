@@ -8,6 +8,7 @@
     "./schemas": "./src/schemas.ts",
     "./hide": "./src/hide.ts",
     "./stories": "./src/stories.ts",
+    "./events": "./src/events.ts",
     "./url": "./src/url.ts",
     "./address": "./src/address.ts",
     "./text": "./src/text.ts",

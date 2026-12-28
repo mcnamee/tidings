@@ -67,6 +67,7 @@ export const ROUTE_TABLE: readonly RouteRow[] = [
   session('POST', '/api/entries/:id/engagement', 'path:id'),
   session('POST', '/api/entries/read-state', 'body:entryIds'),
   session('POST', '/api/entries/mark-all-read', 'body:id'),
+  session('GET', '/api/events/:id', 'path:id'),
   // 8.9 Search
   session('POST', '/api/search', 'body:id'),
   // 8.10 Hide rules (TID-079)

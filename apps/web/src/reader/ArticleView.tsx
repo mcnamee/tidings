@@ -28,6 +28,7 @@ import {
 } from '../lib/search';
 import { setEntryRead } from '../lib/readState';
 import { flattenItems, noteOpened, otherUnreadInCard } from '../lib/stories';
+import { useEvent, useStoryOrder } from '../lib/events';
 import { useSession } from '../lib/session';
 import { effectiveSort, markReadOnOpen, unreadOnlyDefault } from '../lib/settings';
 import { topicChipsPref, topicFromParams, topicName, useTopics } from '../lib/topics';
@@ -164,14 +165,23 @@ export function ArticleRoute() {
     false,
     effectiveSort(session.data?.user?.settings, state),
     topic,
-    !inSearch,
+    !inSearch && !/\/d\/[^/]+$/.test(base),
     hiddenList,
   );
+  // TID-089: opened from the developing-story screen, Previous and Next walk that screen's visible order.
+  const storyId = /\/d\/([^/]+)$/.exec(base)?.[1] ?? '';
+  const story = useEvent(storyId, storyId !== '', false);
+  const storyOrder = useStoryOrder(storyId);
   // A story card is its lead then its panels (ADR 0024 section 6): Previous and Next walk them in that order.
+  const storyItems = storyOrder
+    ? storyOrder.flatMap((e) => story.data?.items.find((i) => i.id === e) ?? [])
+    : (story.data?.items ?? []);
   const items = inSearch
     ? (searched.data?.items ?? [])
-    : flattenItems(list.data?.pages.flatMap((p) => p.items) ?? []);
-  const hasNextPage = !inSearch && !!list.hasNextPage;
+    : storyId
+      ? storyItems
+      : flattenItems(list.data?.pages.flatMap((p) => p.items) ?? []);
+  const hasNextPage = !inSearch && !storyId && !!list.hasNextPage;
   const index = items.findIndex((i) => i.id === entryId);
   const [loadingMore, setLoadingMore] = useState(false);
   // The list's story cards align to the panel last opened when the person comes back (UX B2).
@@ -181,9 +191,11 @@ export function ArticleRoute() {
 
   const go = (to: EntrySummary, step: -1 | 1) =>
     navigate(
-      inSearch
+      storyId
         ? `${base}/a/${to.id}?${search.toString()}`
-        : `${base}/a/${to.id}?state=${state}${topic ? `&topic=${topic}` : ''}${hiddenList ? '&hidden=1' : ''}`,
+        : inSearch
+          ? `${base}/a/${to.id}?${search.toString()}`
+          : `${base}/a/${to.id}?state=${state}${topic ? `&topic=${topic}` : ''}${hiddenList ? '&hidden=1' : ''}`,
       {
         replace: true,
         state: stepState(step),
