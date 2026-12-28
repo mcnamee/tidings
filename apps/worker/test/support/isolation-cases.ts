@@ -29,6 +29,11 @@ export const ISOLATION_CASES: Readonly<Record<string, IsolationCase>> = {
     file: 'entries-api.test.ts',
     test: 'B asking for A’s subscription or folder gets 404 not_found, identical to a missing ID',
   },
+  // TID-089 AC9, AC10.
+  'GET /api/events/:id path:id': {
+    file: 'events-api.test.ts',
+    test: 'B asking for a developing story with no article of their own gets the same 404 as a missing one',
+  },
   // TID-019 AC9, AC10.
   'GET /api/entries/:id path:id': {
     file: 'entry-read.test.ts',

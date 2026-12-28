@@ -28,6 +28,8 @@ export const ENGAGEMENT_RETENTION_S = 180 * DAY;
 export const RATE_LIMIT_MAX_WINDOW_S = 86_400;
 
 export interface MaintenanceSummary {
+  /** TID-089: developing-story rows removed after 7 days with nothing new. */
+  newsEventsDeleted: number;
   readDeleted: number;
   unreadDeleted: number;
   entriesPurged: number;
@@ -77,6 +79,7 @@ export async function runMaintenance(deps: MaintenanceDeps): Promise<Maintenance
     sessionsDeleted: 0,
     challengesDeleted: 0,
     rateLimitsDeleted: 0,
+    newsEventsDeleted: 0,
     magicLinksDeleted: 0,
     engagementDeleted: 0,
     embeddingsDeleted: 0,
@@ -208,6 +211,19 @@ export async function runMaintenance(deps: MaintenanceDeps): Promise<Maintenance
   // tagged are released, evaluating keyword rules only. One bounded statement, outside the retention budget.
   await step(async () => {
     s.hideReleased = (await exec(releaseStatement(now - HIDE_HOLD_RELEASE_S))).changes;
+  });
+
+  // TID-089: developing stories with nothing new for 7 days. The newest ID stays, so IDs are never reused
+  // (entries keep their old labels); `news_events_last` bounds the scan.
+  await step(async () => {
+    s.newsEventsDeleted = await once(
+      sql(
+        `DELETE FROM news_events WHERE id IN (
+           SELECT id FROM news_events INDEXED BY news_events_last
+            WHERE last_at < ? AND id < (SELECT MAX(id) FROM news_events) LIMIT ${CHUNK})`,
+        now - 7 * DAY,
+      ),
+    );
   });
 
   const released: number[] = []; // entries that just lost a user_entries row

@@ -5,10 +5,18 @@
  * list stays in it (FR-RD-4): only its flag changes.
  */
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
-import type { Counts, EntriesResponse, Entry, EntrySummary, Subscription } from '@tidings/shared';
+import type {
+  Counts,
+  EntriesResponse,
+  Entry,
+  EntrySummary,
+  EventResponse,
+  Subscription,
+} from '@tidings/shared';
 import { apiPatch } from '../api';
 import { COUNTS_KEY, SUBSCRIPTIONS_KEY, entryKey, scheduleCountsRefetch } from './queries';
 import { toast } from './toast';
+import { eventWithRead, storyWithRead } from './events';
 
 export const READ_STATE_ERROR = "Couldn't update that article. Try again.";
 
@@ -42,11 +50,13 @@ export function applyRead(client: QueryClient, target: Target, isRead: boolean):
   );
   // A card holds its other articles in `story.members` (TID-086): they change with the lead's list item.
   const holds = (i: EntrySummary) =>
+    (!!i.event && storyWithRead(i.event, target.id, isRead) !== i.event) ||
     (i.id === target.id && i.isRead !== isRead) ||
     !!i.story?.members.some((m) => m.id === target.id && m.isRead !== isRead);
   const change = (i: EntrySummary): EntrySummary => {
     let next = i;
     if (i.id === target.id) next = { ...next, isRead };
+    if (i.event) next = { ...next, event: storyWithRead(i.event, target.id, isRead) };
     if (i.story?.members.some((m) => m.id === target.id)) {
       next = {
         ...next,
@@ -58,12 +68,22 @@ export function applyRead(client: QueryClient, target: Target, isRead: boolean):
   client.setQueriesData<InfiniteData<EntriesResponse, string | null>>(
     { queryKey: ['entries'] },
     (data) => {
-      if (!data?.pages.some((p) => p.items.some(holds))) return data;
+      const inSection = data?.pages.some((p) =>
+        p.breaking?.some((s) => storyWithRead(s, target.id, isRead) !== s),
+      );
+      if (!data || (!inSection && !data.pages.some((p) => p.items.some(holds)))) return data;
       return {
         ...data,
-        pages: data.pages.map((p) => ({ ...p, items: p.items.map(change) })),
+        pages: data.pages.map((p) => ({
+          ...p,
+          items: p.items.map(change),
+          breaking: p.breaking?.map((s) => storyWithRead(s, target.id, isRead)) ?? null,
+        })),
       };
     },
+  );
+  client.setQueriesData<EventResponse>({ queryKey: ['event'] }, (data) =>
+    data ? eventWithRead(data, target.id, isRead) : data,
   );
   if (target.hidden) return;
   const folderId =
@@ -90,6 +110,7 @@ export function setEntryRead(
   if (entry.isRead === isRead) return Promise.resolve();
   // A detail request already in flight would land with the old state: drop it.
   void client.cancelQueries({ queryKey: entryKey(entry.id) });
+  void client.cancelQueries({ queryKey: ['event'] });
   applyRead(client, entry, isRead);
 
   const run = async () => {

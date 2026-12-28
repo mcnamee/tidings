@@ -8,6 +8,7 @@ import type { EmailSender } from '../auth/mail';
 import { createAuthRoutes, type AuthDeps } from '../auth/routes';
 import { systemClock } from '../db';
 import { createCountsRoutes, createEntryRoutes } from '../entries/routes';
+import { createEventRoutes } from '../events/routes';
 import { FetchConfigError, resolveFetchPolicy } from '../fetch';
 import {
   createFolderRoutes,
@@ -70,6 +71,7 @@ export function createApp(deps?: Partial<AppDeps>): Hono<AppEnv> {
     createImportRoutes({ clock: deps?.clock, random: deps?.subscriptions?.random }),
   );
   app.route('/entries', createEntryRoutes({ clock: deps?.clock }));
+  app.route('/events', createEventRoutes({ clock: deps?.clock }));
   app.route('/search', createSearchRoutes({ clock: deps?.clock }));
   app.route('/hide-rules', createHideRuleRoutes({ clock: deps?.clock }));
   app.route('/counts', createCountsRoutes());

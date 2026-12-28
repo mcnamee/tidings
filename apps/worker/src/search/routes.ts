@@ -22,7 +22,7 @@ import {
   ValidationError,
   type Clock,
 } from '../db';
-import { summaryOf } from '../entries/routes';
+import { summaryOf } from '../entries/summary';
 import { hiddenByFor } from '../hide/lists';
 import { addSearchReads, overCap, searchReadsToday, secondsToMidnightUtc } from './cap';
 import { searchEntries } from './query';

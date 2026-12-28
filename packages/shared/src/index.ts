@@ -381,6 +381,53 @@ export interface EntrySummary {
    * panel order, each with `story: null`. `null` everywhere else. No story ID is ever returned (ADR 0024).
    */
   story: { members: EntrySummary[] } | null;
+  /**
+   * TID-089: only on the one item that stands for a breaking developing story in a grouped folder or topic
+   * list (the newest, or best-scored, qualifying article). Absent everywhere else.
+   */
+  event?: DevelopingStory;
+}
+
+/** One of the caller's articles in a developing story: what the client needs to mark it and count it. */
+export interface EventArticle {
+  id: string;
+  subscriptionId: string;
+  isRead: boolean;
+}
+
+/**
+ * TID-089: a developing story as a list shows it, built only from the caller's own articles. `id` is the
+ * developing story's own number (never an entry ID or label).
+ */
+export interface DevelopingStory {
+  id: string;
+  heading: string;
+  /** Unread articles of this story in this view. */
+  unread: number;
+  /** All the caller's visible articles in the story (what the story screen lists). */
+  total: number;
+  /** Feeds of the caller's articles in this view. */
+  sources: number;
+  /** Publication time of the newest article in this view. */
+  newestAt: string;
+  /** Up to 3, newest (or best-scored) first. */
+  headlines: EntrySummary[];
+  /** The articles of this story in this view (those a scroll past marks read). */
+  members: EventArticle[];
+}
+
+/** `GET /api/events/:id` (spec 8.5, TID-089 AC9). */
+export interface EventResponse {
+  id: string;
+  heading: string;
+  unread: number;
+  total: number;
+  sources: number;
+  newestAt: string;
+  /** The caller's visible articles, newest first, at most 200; a story's reports are adjacent. */
+  items: EntrySummary[];
+  /** One per item: the same short key for articles of one TID-086 story in this response, else null. */
+  storyKeys: (string | null)[];
 }
 
 /** `GET /api/entries/:id`. `contentHtml` is raw feed HTML: the client must sanitise it (spec 10.5). */
@@ -444,6 +491,11 @@ export interface EntriesResponse {
   sortNote?: SortNote;
   /** TID-086: true when `group=stories` applied and the items are cards and plain rows (spec 8.5). */
   grouped: boolean;
+  /**
+   * TID-089: the breaking developing stories (0 to 3) on the first page of All articles (unread, grouped, no
+   * topic); null on every other page and view. Their articles are not in `items`.
+   */
+  breaking: DevelopingStory[] | null;
 }
 
 // ── Search (spec 8.9, TID-080, ADR 0022) ──────────────────────
@@ -517,3 +569,4 @@ export {
 
 export * from './hide';
 export * from './stories';
+export * from './events';

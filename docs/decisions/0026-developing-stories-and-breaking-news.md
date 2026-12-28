@@ -1,6 +1,6 @@
 # 0026. Developing stories: a looser grouping above stories, an AI-written heading, and a Breaking News section
 
-- Status: **Proposed** (product-manager, 2026-12-28). The design is the PM's. Owner questions Q32 to Q36 (spec §16.1) each have a recommended default, so the build is not blocked; Q32 (a new Workers AI use) needs the owner's yes before the heading part merges, because it reverses "Won't do: AI features" for one more feature.
+- Status: **Accepted with Amendment 1** (end of file: the owner's answers, calibration and build measurements). Originally **Proposed** (product-manager, 2026-12-28). The design is the PM's. Owner questions Q32 to Q36 (spec §16.1) each have a recommended default, so the build is not blocked; Q32 (a new Workers AI use) needs the owner's yes before the heading part merges, because it reverses "Won't do: AI features" for one more feature.
 - Date: 2026-12-28
 - Deciders: owner (feature; Q32 to Q36), product-manager (method, storage, thresholds to calibrate, caps, list semantics)
 - Stories: TID-089. Builds on ADR 0024 (story grouping, `entries.story_id`, the group step, the list placement rule), ADR 0025 (15-minute refresh, tag gate), ADR 0021 (Workers AI chat model, neuron caps), ADR 0023 (hide rules), ADR 0012 (isolation).
@@ -78,7 +78,7 @@ These are exploration numbers from one news week, labelled by title only. The th
 
 ### 1. Storage: a second global label, and a small table
 
-Migration `0018_developing_stories.sql`:
+Migration `0019_developing_stories.sql`:
 
 ```sql
 ALTER TABLE entries ADD COLUMN event_id INTEGER;           -- NULL = in no developing story
@@ -140,7 +140,7 @@ At most `BREAKING_MAX` = **3** are breaking at once, ordered by the number of th
 - **Folder lists and topic-chip lists (grouped, unread):** the breaking set is decided the same way (over All, so the same stories are breaking everywhere), and a breaking developing story shows **inline as one developing-story card** at its first qualifying member's position (the ADR 0024 §4 rule with `event_id` in place of `story_id`, no 10 cap, and at least 2 qualifying members in the view; with 1 it is a plain row or a story card as today). Its other members are skipped on every page.
 - **Developing stories that are not breaking** show as today: story cards and plain rows. (A smaller developing story getting a card is a later story.)
 - **Not in:** feed views, "All articles" lists (Unread only off), Show hidden, search. Counts and badges count articles (Q25 unchanged).
-- **Reading.** Opening a headline marks only that article read. Scrolling past the Breaking section marks nothing. With mark-read-on-scroll on, scrolling past an inline developing-story card marks the headlines shown on it read, not the whole story (Q34). `EVENT_SCROLL_MARKS` (`'shown'` | `'none'` | `'all'`) is the one-line switch.
+- **Reading.** Opening a headline marks only that article read. With mark-read-on-scroll on, scrolling past a Breaking News row or an inline developing-story card marks **all** of that story's unread articles read (Q34, the owner's answer, amendment 1). `EVENT_SCROLL_MARKS` (`'shown'` | `'none'` | `'all'`, now `'all'`) is the one-line switch.
 
 ### 6. The developing-story screen
 
@@ -205,3 +205,37 @@ Production: one user, about 470 linked articles a day (spec §9.2 scenario A is 
 - Group-invocation CPU p95 measured over 7 ms in production analytics: `GROUP_CHUNK` 4.
 - Reads from first pages pass 3% of the daily quota: cache the breaking set, or fewer candidates.
 - The owner wants smaller developing stories as cards too, or a "Developing" section beyond Breaking: a follow-up story (the data is already there).
+
+## Amendment 1 (2026-12-28): owner answers, calibration and build
+
+### Owner answers
+- Q32 yes (Workers AI heading, title fallback, 500 neurons a day). Q33 yes. Q36 yes.
+- **Q34, changed:** "There will be times that I'm just not interested in the breaking story - so scrolling past should mark all as read." A section row or inline card scrolled past marks all its unread articles read. Payloads carry `members` (ID, subscription, read flag) so the client needs no extra reads.
+- **Q35, changed by the owner:** breaking is at least **5** articles from at least **2** feeds in 24 hours, the newest within 12 hours, at least one unread; at most **3 shown**, biggest first, then newest. This replaces 8 / 3 above and the calibration's 7 / 4.
+
+### Calibration (docs/testing/breaking-news-2026-12-28/, signed off by the orchestrator on the owner's behalf)
+- `EVENT_CENTROID_COSINE` **0.77**, `EVENT_SEED_COSINE` **0.82** (a round value; the replay's 0.771 was fitted). At 0.77: story precision 90.9%, member precision 94.9% (one member short of 95%), Cuba about 70%.
+- The shipped `groupEvents` was re-run over the replay's 2,696 entries with the replay's tick order: identical to the port (641 labelled, 111 groups, the same 4,579 grouped pairs).
+- Breaking at 5 / 2: Cuba breaks 35 minutes after the first strike report was fetched. 24 of 168 hours (14%) had more than 3 qualifying; the owner accepts that the display caps at 3. AC4's breaking targets are now: Cuba within 2 hours, and never more than 3 shown.
+- `BREAKING_CANDIDATES` **12** (was 6): up to 11 stories passed the pre-filter in an hour, and more than 6 in 104 of 168 hours. Candidates are ordered by `members`, then `last_at`, then ID, all descending.
+
+### Measured in the build (local D1 and workerd; the simulator's row counts, not production)
+| Item | Measured |
+|---|---|
+| Breaking set, 10 candidates / 93 members (the median hour) | 318 rows read |
+| Breaking set, 12 candidates / 154 members (the heaviest hour) | 509 rows read (ADR estimate about 360) |
+| Group call, 8 entries over 500 (4 join both ways) | 1,121 rows read, 32 written |
+| `GET /api/events/:id`, 66 members | 199 rows read |
+| Three headings | 7 rows written; fake-model charge only |
+| Pure work of a full group call (decode 508, both rules) | p95 4.9 to 5.8 ms run alone; up to 10 ms when other test files run beside it |
+
+A first page reads about 3.3 rows per candidate member. At 200 first pages a day that is about 64,000 rows (median) to 102,000 (heaviest), 1.3% to 2% of the daily quota. Fetching every 5 minutes (TID-090) changes how the same articles are spread over ticks, not how many there are.
+
+### Differences from the text above
+- The migration is `0019_developing_stories.sql` (0018 is TID-090's).
+- Only AI headings are stored. The fallback is worked out per reader from their own articles, so a stored title can never carry another user's feed.
+- When an article is labelled, the other reports of its story follow it.
+- Retention keeps the highest `news_events.id` so an ID is never reused.
+- The backfill is not automatic: it starts when `apps/worker/scripts/backfill-events.sql` is run by hand, after approval.
+- The newest-sort cursor uses `x`; the Recommended cursor uses `ev` (it already had an `x`); folder and topic cursors carry `k`.
+- The story screen has no pull to refresh (it refetches on every visit). There is no persisted query cache in the app yet (TID-023), so AC14's offline copy lasts only while the page is open.

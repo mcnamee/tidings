@@ -9,6 +9,7 @@ import { runMaintenance } from '../maintenance';
 import type { Recommender } from '../recommend/entrypoint';
 import { EMBED_MAX_TRIES } from '../recommend/embed';
 import { chunkIds } from '../recommend/group';
+import { GROUP_CHUNK } from '@tidings/shared';
 import { tagTrigger } from '../recommend/tag';
 import { runDispatcher, type DispatcherDeps } from './dispatcher';
 import type { FeedRefresher } from './entrypoint';
@@ -19,7 +20,7 @@ export const MAINTENANCE_CRON = '17 * * * *';
 
 /** The Workers AI steps (TID-067, TID-077). Tests pass fakes; production calls `ctx.exports.Recommender`. */
 export type RecommenderSteps = Pick<Recommender, 'embedPending' | 'buildProfiles' | 'tagPending'> &
-  Partial<Pick<Recommender, 'groupEntries'>>;
+  Partial<Pick<Recommender, 'groupEntries' | 'headEvents'>>;
 
 /** The image step (TID-071). Tests pass a fake; production calls `ctx.exports.ImageEnricher`. */
 export type ImageSteps = Pick<ImageEnricher, 'enrichPending'>;
@@ -74,16 +75,35 @@ export async function handleScheduled(
       // GROUP_CHUNK, awaited in turn so a later chunk sees the earlier one's labels. Nothing stored means
       // no call. A failed chunk is logged inside and its entries stay plain rows; the loop carries on.
       if (embedded && embedded.embedded > 0) {
+        let labelled = false;
         for (const chunk of chunkIds(embedded.ids ?? [])) {
           try {
-            await steps?.groupEntries?.(chunk);
+            const g = await steps?.groupEntries?.(chunk);
+            if (g && g.joined + g.eventJoined + g.eventAbsorbed > 0) labelled = true;
           } catch {
             console.warn(JSON.stringify({ level: 'warn', event: 'story_group_dispatch_failed' }));
+          }
+        }
+        // TID-089: headings only when this tick labelled something (no query otherwise).
+        if (labelled) {
+          try {
+            await steps?.headEvents?.();
+          } catch {
+            console.warn(JSON.stringify({ level: 'warn', event: 'story_heading_dispatch_failed' }));
           }
         }
       }
     } catch {
       console.warn(JSON.stringify({ level: 'warn', event: 'embed_dispatch_failed' }));
+    }
+  }
+  // TID-089: the one-time developing-story backfill, only when an operator has enabled it (see
+  // scripts/backfill-events.sql). One chunk a tick; one primary-key read when it is not enabled.
+  if (env.AI) {
+    try {
+      await backfillEvents(db, steps, controller.scheduledTime);
+    } catch {
+      console.warn(JSON.stringify({ level: 'warn', event: 'events_backfill_failed' }));
     }
   }
   // TID-071: fetch preview images for queued entries in their own invocation, only when the queue
@@ -113,4 +133,60 @@ export async function handleScheduled(
       console.warn(JSON.stringify({ level: 'warn', event: 'tag_dispatch_failed' }));
     }
   }
+}
+
+export const BACKFILL_KEY = 'events:backfill';
+export const BACKFILL_END_KEY = 'events:backfill_end';
+
+/**
+ * Labels the next `GROUP_CHUNK` embedded entries (by ID, which is fetch order) with developing stories
+ * only, and moves the cursor. The end was fixed when the backfill was enabled; newer entries are grouped by
+ * the normal step. Removes both rows when done, so it never runs again on its own.
+ */
+export async function backfillEvents(
+  db: Db,
+  steps: RecommenderSteps | undefined,
+  now: number,
+): Promise<number> {
+  const marker = await db.first<{ count: number }>(
+    sql('SELECT count FROM rate_limits WHERE key = ?', BACKFILL_KEY),
+  );
+  if (!marker || !steps?.groupEntries) return 0;
+  const end = await db.first<{ count: number }>(
+    sql('SELECT count FROM rate_limits WHERE key = ?', BACKFILL_END_KEY),
+  );
+  const next = end
+    ? await db.all<{ entry_id: number }>(
+        sql(
+          'SELECT entry_id FROM entry_embeddings WHERE entry_id > ? AND entry_id <= ? ORDER BY entry_id LIMIT ?',
+          marker.count,
+          end.count,
+          GROUP_CHUNK,
+        ),
+      )
+    : null;
+  const ids = next?.rows.map((r) => r.entry_id) ?? [];
+  if (ids.length > 0) await steps.groupEntries(ids, { eventsOnly: true });
+  const last = ids[ids.length - 1];
+  const done = last === undefined || ids.length < GROUP_CHUNK || last >= (end?.count ?? 0);
+  await db.batch(
+    done
+      ? [sql('DELETE FROM rate_limits WHERE key IN (?, ?)', BACKFILL_KEY, BACKFILL_END_KEY)]
+      : [
+          // `window_start` is refreshed so the hourly maintenance purge of old counters leaves them.
+          sql(
+            'UPDATE rate_limits SET count = ?, window_start = ? WHERE key = ?',
+            last,
+            Math.floor(now / 1000),
+            BACKFILL_KEY,
+          ),
+          sql(
+            'UPDATE rate_limits SET window_start = ? WHERE key = ?',
+            Math.floor(now / 1000),
+            BACKFILL_END_KEY,
+          ),
+        ],
+  );
+  if (done) console.log(JSON.stringify({ event: 'events_backfill_done' }));
+  return ids.length;
 }

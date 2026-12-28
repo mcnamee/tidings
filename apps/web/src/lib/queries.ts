@@ -161,7 +161,9 @@ export function trimToFirstPage(client: QueryClient, key: readonly unknown[]): v
 
 /** A row is read, and so is every other article of its card (TID-086). */
 const allRead = (i: EntrySummary): boolean =>
-  i.isRead && (i.story?.members.every((m) => m.isRead) ?? true);
+  i.event
+    ? i.event.members.every((m) => m.isRead)
+    : i.isRead && (i.story?.members.every((m) => m.isRead) ?? true);
 
 /**
  * FR-RD-4: choosing another chip (or any change of the list's key) leaves the list. Before the list for

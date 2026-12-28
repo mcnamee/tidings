@@ -216,10 +216,12 @@ describe('AC4: writes, measured', () => {
     // The new root and the joiner: 2 entries labelled, 2 rows each (the row and `entries_story`).
     expect(joined).toMatchObject({ joined: 1, newStories: 1 });
     console.log(`TID-086 AC4: 2 entries labelled wrote ${joined.rowsWritten} rows`);
-    expect(joined.rowsWritten).toBeLessThanOrEqual(2 * 2 + 1);
+    // TID-089: the two also start a developing story: 2 more rows each (the row and `entries_event`) and 2
+    // for its `news_events` row, all in the one write batch.
+    expect(joined.rowsWritten).toBeLessThanOrEqual(4 * 2 + 3);
     expect(joined.rowsWritten).toBeGreaterThanOrEqual(2 * 2 - 2);
-    expect(db2.reads).toBe(1);
-    expect(db2.writes).toBe(1);
+    expect(db2.reads).toBe(2); // one read batch, one write batch
+    expect(db2.writes).toBe(0);
 
     // A joiner onto an existing story is one entry: 2 rows.
     const c = await addEntry({ feed: 'oz', title: 'c', age: 70 });
@@ -228,9 +230,10 @@ describe('AC4: writes, measured', () => {
     const third = await runGroupEntries({ db: db3 }, [c]);
     expect(third).toMatchObject({ joined: 1, newStories: 0 });
     console.log(`TID-086 AC4: 1 entry labelled wrote ${third.rowsWritten} rows`);
-    expect(third.rowsWritten).toBeLessThanOrEqual(3);
+    expect(third.rowsWritten).toBeLessThanOrEqual(3 + 4);
     expect(third.rowsWritten).toBeGreaterThanOrEqual(1);
-    expect(db3.writes).toBe(1);
+    expect(db3.writes).toBe(0);
+    expect(db3.reads).toBe(2);
   });
 
   it('chunks the IDs in ascending order, GROUP_CHUNK at a time', () => {
@@ -382,7 +385,19 @@ describe('the Recommender entrypoint', () => {
     expect(lines).toHaveLength(1);
     const parsed = JSON.parse(lines[0]!) as Record<string, unknown>;
     expect(Object.keys(parsed).sort()).toEqual(
-      ['candidates', 'entries', 'event', 'joined', 'newStories', 'rowsRead', 'rowsWritten'].sort(),
+      [
+        'candidates',
+        'entries',
+        'event',
+        'eventAbsorbed',
+        'eventJoined',
+        'eventSeeded',
+        'eventsTouched',
+        'joined',
+        'newStories',
+        'rowsRead',
+        'rowsWritten',
+      ].sort(),
     );
     expect(parsed.event).toBe('story_group');
     expect(lines[0]).not.toContain('SECRET');

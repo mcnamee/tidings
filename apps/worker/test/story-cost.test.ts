@@ -219,11 +219,17 @@ describe('AC16: rows read and written, measured', () => {
     measured['group call labelled'] = out.joined + out.newStories;
     console.log(`TID-086 AC16.1: ${JSON.stringify(out)}`);
     // About 2 per candidate (the embedding and its entry) plus the batch's own rows: estimate about 1,010.
-    expect(out.rowsRead).toBeLessThanOrEqual(2 * STORY_CANDIDATES + 8 * GROUP_CHUNK + 40);
+    expect(out.rowsRead).toBeLessThanOrEqual(2 * STORY_CANDIDATES + 9 * GROUP_CHUNK + 40);
     expect(out.rowsRead).toBeGreaterThanOrEqual(2 * STORY_CANDIDATES - 10);
     expect(out.joined).toBeGreaterThanOrEqual(3);
     // Two rows per entry labelled, within one (the simulator and production count the index row alike).
-    expect(out.rowsWritten).toBeLessThanOrEqual(2 * (out.joined + out.newStories) + 1);
+    // TID-089: the same call also labels developing stories: 2 rows per entry and 2 per story touched.
+    expect(out.rowsWritten).toBeLessThanOrEqual(
+      2 * (out.joined + out.newStories) +
+        2 * (out.eventJoined + out.eventSeeded + out.eventSeeded + out.eventAbsorbed) +
+        2 * out.eventsTouched +
+        1,
+    );
     expect(out.rowsWritten).toBeGreaterThanOrEqual(2 * (out.joined + out.newStories) - 2);
   });
 

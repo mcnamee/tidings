@@ -1,6 +1,9 @@
 export { Db, sql, type Meta, type QueryResult, type SqlValue, type Statement } from './client';
 export {
   decodeCursor,
+  cursorEvents,
+  cursorAsOf,
+  readEventIds,
   decodeGroupedCursor,
   decodeJsonCursor,
   encodeCursor,
@@ -50,6 +53,7 @@ export {
   findFeedByUrl,
   findSubscriptionIdByFeedUrl,
   folderBelongsToUser,
+  folderFeedIds,
   getSubscription,
   listFolders,
   listSubscriptions,

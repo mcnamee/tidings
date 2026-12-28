@@ -90,7 +90,7 @@ export function AppShell() {
   const [bottomBarEl, setBottomBarEl] = useState<HTMLElement | null>(null);
   // An article is a full-screen layer above the list it was opened from (reader/ArticleLayer). The
   // list stays mounted underneath, inert and hidden from assistive tech, so Back finds it as it was.
-  const covered = route.kind === 'article' || route.kind === 'search';
+  const covered = route.kind === 'article' || route.kind === 'search' || route.kind === 'story';
 
   // TID-075: below lg the drawers are revealed under the page, which becomes a card that slides
   // aside. The left drawer's states live here: `peeking` while an edge swipe drags it in, `closing`
@@ -172,7 +172,7 @@ export function AppShell() {
   }, [frozen]);
   // A different list (menu, sidebar, Manage) starts at the top; an article of the same list does not.
   const listKey = location.pathname
-    .replace(/\/search(\/a\/[^/]+)?$/, '')
+    .replace(/\/(search|d\/[^/]+)(\/a\/[^/]+)?$/, '')
     .replace(/\/a\/[^/]+$/, '');
   const shownList = useRef(listKey);
   useLayoutEffect(() => {
@@ -280,7 +280,7 @@ export function AppShell() {
       // An article's layer moves focus to its own heading. Coming back from an article (a replace
       // in the installed app, TID-070) leaves focus alone, like Back does: the list is as it was.
       const fromKind = findRoute(before.pathname).kind;
-      const fromArticle = fromKind === 'article' || fromKind === 'search';
+      const fromArticle = fromKind === 'article' || fromKind === 'search' || fromKind === 'story';
       if (navType !== 'POP' && !covered && !fromArticle) heading.current?.focus();
     } else if (before.open && !open) {
       menuButton.current?.focus();

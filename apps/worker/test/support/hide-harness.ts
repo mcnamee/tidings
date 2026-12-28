@@ -60,6 +60,7 @@ export const topic = (...slugs: string[]) =>
 export async function reset(): Promise<void> {
   for (const t of [
     'hide_rules',
+    'news_events',
     'rate_limits',
     'sessions',
     'engagement',
