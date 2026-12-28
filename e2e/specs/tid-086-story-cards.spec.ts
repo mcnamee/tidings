@@ -204,6 +204,8 @@ test('mobile: Mark story read marks every panel at once, Undo restores only what
   await page.goto('/all');
   await expect(cardA(page)).toBeVisible();
   await readPanelAndGoBack(page, 1, 9931);
+  // The read happened in this second or earlier (the server's read_at is in whole seconds).
+  const readSecond = Math.floor(Date.now() / 1000);
   await expect(label(cardA(page))).toHaveText('3 sources · 1 read');
 
   const markPosted = page.waitForResponse(
@@ -231,7 +233,9 @@ test('mobile: Mark story read marks every panel at once, Undo restores only what
   await expect(label(cardA(page))).toHaveText('3 sources · 1 read');
 
   // The server has the same state: after a reload the read panel is not in the card any more (a story lists
-  // only unread articles), so the card has the two that Undo restored.
+  // only unread articles), so the card has the two that Undo restored. A new list counts an article read in
+  // the same second as its snapshot as unread at it (ADR 0024 section 4), so reload in a later second.
+  await expect.poll(() => Math.floor(Date.now() / 1000)).toBeGreaterThan(readSecond);
   await page.reload();
   const two = page.getByRole('group', { name: 'Story, 2 sources' });
   await expect(two.getByRole('link')).toHaveCount(2);

@@ -440,7 +440,9 @@ describe('Settings links to Topics', () => {
     view.unmount();
 
     renderTopics(null, '/settings');
-    expect(await screen.findByRole('link', { name: /^Topics, None chosen$/ })).toBeInTheDocument();
+    const none = await screen.findByRole('link', { name: /^Topics, None chosen$/ });
+    // DEF-117: the visible words stay apart, so the accessible name contains them (WCAG 2.5.3).
+    expect(none).toHaveTextContent('Topics None chosen');
     expect(NAME['ai']).toBe('AI');
   });
 });

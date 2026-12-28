@@ -90,7 +90,8 @@ function TopicsLink({ chips }: { chips: string[] }) {
         className="flex min-h-14 items-center gap-3 py-2 active:bg-sunken"
       >
         <span className="min-w-0 flex-1">
-          <span className="block text-base text-fg">Topics</span>
+          <span className="block text-base text-fg">Topics</span>{' '}
+          {/* The space keeps the visible words apart, so the label contains them (WCAG 2.5.3). */}
           <span data-testid="topics-summary" className="block truncate text-sm text-fg-muted">
             {summary}
           </span>

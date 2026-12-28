@@ -97,6 +97,22 @@ Entry template:
 - Left alone: CPU-budget tests read the real clock, so they are only meaningful on an idle machine (see TEST_STRATEGY). `topic-tagging.test.ts` AC15 read 6.85 ms against 2 ms in the loaded run and passed in the next one.
 - Not reproduced: the TID-007 setup tests getting `409` when several vitest processes run at once (TID-038 AC4). `scripts/parallel-worker-tests.mjs` ran 3 processes at once, 5 times (15 runs of 83 tests): no failures. The Worker pool gives every test file its own in-memory storage, so processes share nothing. The 409 is more likely from E2E runs sharing a port or `e2e/.wrangler-state` (a second run on the default ports reuses the first one's server while resetting a different database). No code change; TEST_STRATEGY now says to run one E2E run per working tree and to move both ports for any extra run.
 
+### DEF-116: E2E "Mark story read marks every panel at once" fails when the test runs within one second
+
+- Story: TID-086. Severity: S4 (test flakiness, not a product defect). Owner: QA.
+- Status: Fixed on `fix-tid-086-settings-axe` (test only)
+- Found by: `e2e/specs/tid-086-story-cards.spec.ts` on the mobile projects: after Undo and a reload, no `Story, 2 sources` group (so no links); the card still said "3 sources · 1 read".
+- Cause: test drift (timing). A new list counts an article as unread at its snapshot when `read_at >= asOf`, both in whole seconds (ADR 0024 section 4, on purpose, so pages neither repeat nor skip rows). When the article was read, and the page reloaded, inside the same second, the read panel was still a member of the card. Confirmed against the Worker: a list fetched in the same second as the read has `9931` (read) as a member, one fetched a second later does not. In use it needs a reload within a second of reading, and only shows that panel as read. `StoryCard` is not at fault.
+- Fix: the test waits for a later second than the read before reloading.
+
+### DEF-117: Settings, Topics row: the accessible name did not contain the visible text (axe `label-content-name-mismatch`)
+
+- Story: TID-078. Severity: S3 (WCAG 2.5.3; voice control users). Owner: SE.
+- Status: Fixed on `fix-tid-086-settings-axe`
+- Found by: `e2e/specs/tid-006-app-shell.spec.ts` > "AC5: axe is clean and there is one h1 on /settings" (all projects).
+- Cause: the two lines of the row are adjacent spans with no whitespace between them, so the visible text read as "TopicsNone chosen", which the label "Topics, None chosen" does not contain.
+- Fix: a space between the spans in `apps/web/src/settings/Settings.tsx` (not rendered between block lines). The label, as specified in `docs/ux/screens/topics.md` 2.1, is unchanged.
+
 ### DEF-070: Next, Previous and leaving an article crash the screen in current Chromium (blank page)
 
 - Story: TID-019 (AC7), `apps/web/src/reader/ArticleView.tsx` (`useEffect(() => window.scrollTo(0, 0), [])`)
