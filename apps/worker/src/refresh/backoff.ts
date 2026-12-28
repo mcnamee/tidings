@@ -2,11 +2,11 @@
  * Failure scheduling for the refresh pipeline (spec §7.4). Pure: time and randomness are passed in.
  */
 
-/** Seconds between checks of an active feed: every 15 minutes (FR-RF-1, TID-087, ADR 0025; was 1,800). */
-export const FETCH_INTERVAL_S = 900;
+/** Seconds between checks of an active feed: every 5 minutes (FR-RF-1, TID-090, ADR 0027; was 900). */
+export const FETCH_INTERVAL_S = 300;
 /**
- * Backoff is based on at least this, so the 15-minute interval does not make a failing feed retry
- * faster than the 30-minute one did (spec 7.4, ADR 0025). It is also the `Retry-After` floor.
+ * Backoff is based on at least this, so the shorter interval does not make a failing feed retry
+ * faster than the 30-minute one did (spec 7.4, ADR 0025, ADR 0027). It is also the `Retry-After` floor.
  */
 export const BACKOFF_BASE_S = 1800;
 export const MAX_BACKOFF_S = 86_400;

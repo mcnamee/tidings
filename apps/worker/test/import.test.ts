@@ -178,11 +178,11 @@ describe('AC3: nothing is fetched during import; first fetches are staggered 20 
       sql('SELECT next_fetch_at, state FROM feeds'),
     );
     expect(rows).toHaveLength(200);
-    // TID-087 AC2: every imported feeds row is created at the 15-minute interval.
+    // TID-090 AC2: every imported feeds row is created at the 5-minute interval.
     const intervals = await db.all<{ fetch_interval_s: number }>(
       sql('SELECT DISTINCT fetch_interval_s FROM feeds'),
     );
-    expect(intervals.rows).toEqual([{ fetch_interval_s: 900 }]);
+    expect(intervals.rows).toEqual([{ fetch_interval_s: 300 }]);
     const t = nowS();
     for (const r of rows) {
       expect(r.state).toBe('pending');

@@ -193,7 +193,7 @@ export function createSubscriptionRoutes(deps?: Partial<SubscriptionDeps>): Hono
   };
 
   /**
-   * FR-SU-2: a feed fetched in the last 30 minutes is not fetched again; the newest entries were
+   * FR-SU-2: a feed fetched within one refresh interval is not fetched again; the newest entries were
    * linked with the subscription. Anything else is fetched now, by the refresher.
    */
   const firstFetchFor = async (

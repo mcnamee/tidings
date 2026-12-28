@@ -1,6 +1,6 @@
 # Tidings Backlog
 
-Owner: product-manager. Last updated 2026-12-13 (TID-088 article bottom sheet added, Ready, UX design done). Earlier 2026-12-10 (TID-087 15-minute refresh and prompt tagging added, Ready, ADR 0025; earlier the same day TID-086 story grouping added, ADR 0024). Earlier 2026-12-09 (TID-079 hide rules un-deferred by the owner and refined to Ready, ADR 0023; TID-044 folded in). Earlier 2026-12-01 (TID-082 added and built: search scope strip and widening removed; earlier 2026-11-30: TID-080 built; TID-080 and TID-081 search added, ADR 0022; TID-041 folded in). Earlier: 2026-11-17 (TID-053 email sign-in added, ADR 0016; MVP feature stories accepted, ADR 0015; reorganised into releases: MVP, R2, R3, ADR 0014).
+Owner: product-manager. Last updated 2026-12-28 (TID-090 5-minute refresh, ADR 0027). Earlier 2026-12-13 (TID-088 article bottom sheet added, Ready, UX design done). Earlier 2026-12-10 (TID-087 15-minute refresh and prompt tagging added, Ready, ADR 0025; earlier the same day TID-086 story grouping added, ADR 0024). Earlier 2026-12-09 (TID-079 hide rules un-deferred by the owner and refined to Ready, ADR 0023; TID-044 folded in). Earlier 2026-12-01 (TID-082 added and built: search scope strip and widening removed; earlier 2026-11-30: TID-080 built; TID-080 and TID-081 search added, ADR 0022; TID-041 folded in). Earlier: 2026-11-17 (TID-053 email sign-in added, ADR 0016; MVP feature stories accepted, ADR 0015; reorganised into releases: MVP, R2, R3, ADR 0014).
 
 - **Releases (ADR 0014):** MVP gets the owner reading their feeds on their phone as soon as possible; R2 and R3 follow over the next couple of weeks. Old "M1" stories are split across MVP, R2 and R3; M2 and M3 are unchanged.
 - Stories are in priority order within each release. Build top to bottom unless dependencies allow parallel work.
@@ -66,6 +66,7 @@ Owner: product-manager. Last updated 2026-12-13 (TID-088 article bottom sheet ad
 | TID-086 | Group related unread articles into stories: one card per event with a sideways row of panels, from the stored embeddings, migration 0016 (`entries.story_id`), `group=stories` on lists (owner request 2026-12-10, ADR 0024) | R4 | Deployed 2026-12-10 (thresholds calibrated: 0.82 / 0.80) | TID-067, TID-078, TID-079 |
 | TID-087 | Check feeds every 15 minutes (migration 0017) and tag new articles within about 10 minutes of arriving instead of hourly; held-article wait copy "within 15 minutes" (owner request 2026-12-10, ADR 0025) | R4 | Ready | TID-012, TID-016, TID-077, TID-079, TID-086 |
 | TID-088 | Article as an iOS-style bottom sheet below lg: slides up over the list (not dimmed since 2026-12-14), X at the top left, grabber, swipe down to close, layered image and text motion; replaces the article's swipe-right-back (owner request 2026-12-13; design in `docs/ux/screens/article-sheet.md`) | R4 | Deployed 2026-12-14 (owner accepted: no title pill, Share button, no dim, image locked to the sheet with the body lagging) | TID-055, TID-069, TID-070, TID-083, TID-085 |
+| TID-090 | Check every feed every 5 minutes instead of 15 (migration 0018; owner approval 2026-12-28, ADR 0027) | R4 | In review (branch `tid-090-five-minute-refresh`) | TID-087 |
 | TID-023 | Persisted client cache and installable PWA shell | R3 | Ready | TID-018, 019 |
 | TID-036 | SSRF guard hardening (TID-010 follow-up) | R3 | Done (deployed 2026-11-28) | TID-010 |
 | TID-037 | Design-token drift and contrast check in CI (TID-006 follow-up) | R3 | Done (2026-11-28) | TID-006 |
@@ -1089,7 +1090,7 @@ Known risks: (a) a Worker fetching another workers.dev Worker on the same accoun
 
 ### TID-029: Adaptive refresh intervals
 - **User story:** As the owner, I want quiet feeds checked less often, so that the app stays well within free limits as I add feeds.
-- **AC:** (1) Given 10 consecutive fetches with no new items, then the interval doubles up to 4 h; any new item resets it to 15 min (TID-087, ADR 0025). (2) Given `<ttl>` or `sy:updatePeriod`, then the interval respects them within [15 min, 4 h]. (3) The measured lease writes drop and §9 is updated.
+- **AC:** (1) Given 10 consecutive fetches with no new items, then the interval doubles up to 4 h; any new item resets it to 5 min (TID-090, ADR 0027). (2) Given `<ttl>` or `sy:updatePeriod`, then the interval respects them within [15 min, 4 h]. (3) The measured lease writes drop and §9 is updated.
 
 ### TID-030: Feed favicons
 - **AC:** Given a subscription with a site URL, then the drawer and list show its favicon loaded by the browser from the site (no Worker proxy), with a lettered fallback; CSP unchanged (`img-src https:`).
@@ -1967,3 +1968,26 @@ Unless an AC says otherwise, tests use the fake clock, fake embedder and fake ch
 - changing TID-086's thresholds, cap or sideways card;
 - backfilling `story_id`, or labelling articles older than the newest 500 embedded;
 - a setting to turn Breaking News off or tune it (the constants are the switch; ask if wanted).
+
+### TID-090: Check every feed every 5 minutes
+
+- **Agents:** SE, QA, PM
+- **Depends on:** TID-087
+- **Release:** R4
+- **Status:** In review (branch `tid-090-five-minute-refresh`). Owner approved 2026-12-28. ADR 0027.
+
+**User story:** As the owner, I want every feed checked every 5 minutes, so that news shows up in Tidings sooner.
+
+**Acceptance criteria**
+
+1. **Interval.** `FETCH_INTERVAL_S` = 300, and a subscribe, an OPML import and a change of feed URL each create a `feeds` row with `fetch_interval_s = 300`.
+2. **Migration.** `0018_fetch_interval_5m.sql` moves every 900 to 300, leaves other values and every `next_fetch_at` unchanged, writes one row per changed feed, and writes nothing on a second run.
+3. **Every 5 minutes.** 20 staggered `ok` feeds over 61 dispatcher ticks are each leased 12 or 13 times, and every lease sets `next_fetch_at = now + 300`. A feed leased at `t` is not leased again before `t + 300`.
+4. **Capacity.** The batch stays 20 a tick. 100 feeds are each leased every 5 ticks; with 120 due feeds none is skipped (all leased within 6 ticks, in `next_fetch_at` order).
+5. **Backoff is not faster.** `BACKOFF_BASE_S` stays 1,800: the failure schedule and the `Retry-After` floor are unchanged.
+6. **Fresh-feed window.** A feed fetched successfully 4 minutes ago is not fetched again for a new subscriber; at 6 minutes it is (FR-SU-2).
+7. **Tagging unchanged.** `TAG_MIN_AGE_S`, `TAG_MAX_WAIT_S`, the hourly sweep, the held release and the UI copy are unchanged.
+8. **Measured in production** *(manual).* Two full UTC days after deploy: Worker requests at most 12,000 a day, D1 rows written at most 25,000, rows read at most 1,600,000, `exceededCpu` 0, and each active feed's `last_attempt_at` advances every 5 to 6 minutes.
+
+**Out of scope:** adaptive or per-feed intervals (TID-029), honouring `<ttl>`, a larger batch or second dispatcher, and faster tagging.
+

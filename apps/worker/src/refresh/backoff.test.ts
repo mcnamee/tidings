@@ -38,13 +38,13 @@ describe('planFailure (spec 7.4)', () => {
   });
 });
 
-describe('15-minute interval, backoff no faster (TID-087 AC5, ADR 0025)', () => {
+describe('5-minute interval, backoff no faster (TID-090 AC5, ADR 0027)', () => {
   const fast = { ...base, fetchIntervalS: FETCH_INTERVAL_S };
   const delay = (errorCount: number, random = 0.5) =>
     planFailure({ ...fast, errorCount, random: () => random }).nextFetchAt - fast.now;
 
-  it('checks every 15 minutes and bases backoff on at least 30', () => {
-    expect(FETCH_INTERVAL_S).toBe(900);
+  it('checks every 5 minutes and bases backoff on at least 30', () => {
+    expect(FETCH_INTERVAL_S).toBe(300);
     expect(BACKOFF_BASE_S).toBe(1800);
   });
 

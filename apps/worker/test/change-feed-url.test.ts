@@ -138,7 +138,7 @@ describe('changing the address', () => {
     );
     fx.fake.serveFeed(OLD, rss(items(1, 3)));
     const before = await subscribeTo('u1', OLD, { title: 'My name', folderId: 'f1' });
-    fx.clock.advance(5 * MINUTE);
+    fx.clock.advance(4 * MINUTE);
     fx.fake.serveFeed(NEW, rss(items(1, 3).map((i) => ({ ...i, guid: `n-${i.guid}` }))));
 
     const { res, json } = await change('u1', before.id, NEW);
@@ -157,7 +157,7 @@ describe('changing the address', () => {
     expect(await count('subscriptions', 'user_id = ?', 'u1')).toBe(1);
   });
 
-  it('TID-087 AC2: the new feeds row is created at the 15-minute interval, not the column default', async () => {
+  it('TID-090 AC2: the new feeds row is created at the 5-minute interval, not the column default', async () => {
     fx.fake.serveFeed(OLD, rss(items(1, 3)));
     const before = await subscribeTo('u1', OLD);
     fx.fake.serveFeed(NEW, rss(items(1, 3).map((i) => ({ ...i, guid: `n-${i.guid}` }))));
@@ -165,7 +165,7 @@ describe('changing the address', () => {
     const row = await db.first<{ fetch_interval_s: number }>(
       sql('SELECT fetch_interval_s FROM feeds WHERE url = ?', NEW),
     );
-    expect(row?.fetch_interval_s).toBe(900);
+    expect(row?.fetch_interval_s).toBe(300);
   });
 
   it('never edits the old shared feed row, and leaves other followers on it', async () => {
@@ -207,7 +207,7 @@ describe('changing the address', () => {
       )
     ).rows;
     // The new feed serves the same stories (same links) plus one new one.
-    fx.clock.advance(5 * MINUTE);
+    fx.clock.advance(4 * MINUTE);
     fx.fake.serveFeed(NEW, rss([...items(1, 4), ...items(5, 5)]));
 
     const { json } = await change('u1', a.id, NEW);
@@ -283,12 +283,12 @@ describe('changing the address', () => {
     await subscribeTo('u2', NEW);
     fx.fake.serveFeed(OLD, rss(items(1, 3)));
     const a = await subscribeTo('u1', OLD);
-    fx.clock.advance(5 * MINUTE);
+    fx.clock.advance(4 * MINUTE);
     const jobsBefore = jobs.length;
 
     const { json } = await change('u1', a.id, NEW);
 
-    expect(jobs.length).toBe(jobsBefore); // fetched 5 minutes ago: no first fetch (FR-SU-2)
+    expect(jobs.length).toBe(jobsBefore); // fetched 4 minutes ago: no first fetch (FR-SU-2)
     expect(changed(json).fetch).toEqual({ ok: true, newEntries: 8 }); // 3 old + 5 linked
   });
 

@@ -4,7 +4,7 @@
 |---|---|
 | Status | Draft v1.4: decision round 4 applied (TID-008 and TID-012 accepted; ADR 0012 and ADR 0013) |
 | Owner | product-manager |
-| Last updated | 2026-12-10 (15-minute refresh and prompt tagging, TID-087, ADR 0025; Cloudflare limits re-checked). Earlier the same day: story grouping, TID-086, ADR 0024. Earlier: 2026-12-09 (hide rules, TID-079, ADR 0023); 2026-11-26 (topic tagging, ADR 0021) |
+| Last updated | 2026-12-28 (5-minute refresh, TID-090, ADR 0027). Earlier: 2026-12-10 (15-minute refresh and prompt tagging, TID-087, ADR 0025; Cloudflare limits re-checked). Earlier the same day: story grouping, TID-086, ADR 0024. Earlier: 2026-12-09 (hide rules, TID-079, ADR 0023); 2026-11-26 (topic tagging, ADR 0021) |
 | Cloudflare limits checked | **2026-12-10** (latest re-check, TID-087, §9.1); first checked **2026-11-16** against developers.cloudflare.com (see §9.1 for sources); spike measurements TID-002/TID-003 on 2026-11-16 |
 
 This document is the single source of truth for what we build. Stories live in `docs/BACKLOG.md`. Decisions live in `docs/decisions/`. If code and this spec disagree, the spec wins until the PM changes it.
@@ -26,7 +26,7 @@ The user pays for Inoreader to read a few hundred RSS/Atom feeds, mostly on a ph
 
 1. **Switch in one sitting.** Import the Inoreader OPML and be reading within 15 minutes, with folders preserved.
 2. **Fast on a phone.** Opening the app shows cached articles immediately. No waiting on feed fetches.
-3. **Fresh without effort.** Feeds refresh in the background every 15 minutes (TID-087, ADR 0025; every 30 minutes before 2026-12-10).
+3. **Fresh without effort.** Feeds refresh in the background every 5 minutes (TID-090, ADR 0027; every 15 minutes from 2026-12-10, every 30 before).
 4. **Near-zero cost.** Runs entirely on the Cloudflare Workers Free plan at the target load, with measured headroom.
 5. **Private and secure.** Only the owner can see their account. Feed content can't run script in the app.
 
@@ -57,7 +57,7 @@ The user pays for Inoreader to read a few hundred RSS/Atom feeds, mostly on a ph
 | **R2** (about 1 week after MVP) | Safe to cancel Inoreader | Sign in with a recovery code; OPML export; feed health and "Refresh now"; settings (theme, reading, passkeys, recovery codes, sign out); retention cleanup; post-launch budget and CPU check against real use (TID-047); mark read or unread from a list row (TID-048, FR-RD-8); folder view read cost (TID-049, DEF-050); report OPML folders that weren't created (TID-050). |
 | **R3** (about 2 weeks after MVP) | Polish and hardening | Persisted client cache and installable PWA shell; SSRF guard hardening; design-token and contrast check in CI; E2E harness stability; mark all as read skips backdated late arrivals (TID-051); deep-link heading focus (TID-052); recommended sort, stage 1 engagement signals (TID-066) and stage 2 ranking (TID-067, ADR 0018). |
 | **M2 Comfort** | Inoreader parity for daily use | Star / "Saved" view; mark-read-on-scroll; swipe to next/previous article; oldest-first sort; "mark older than X as read"; adaptive refresh interval (honour `ttl`, `sy:updatePeriod`, back off quiet feeds); feed favicons; desktop keyboard shortcuts; active sessions list; reorder folders. |
-| **R4** (owner request 2026-11-30) | Search | Search within the current list (All, a folder or a feed; a chosen topic chip narrows it): keyword Matches over titles and summaries with SQLite FTS5 (TID-080), then Related results by meaning from the stored embeddings (TID-081). ADR 0022. **Hide rules** (owner un-deferred 2026-12-09): hide articles by topic or keyword per feed, folder or everywhere, inherited by All articles and every count, with Show hidden (TID-079, ADR 0023, §3.10). **Story grouping** (owner request 2026-12-10): articles about the same event from different feeds shown as one card in unread lists, from the stored embeddings (TID-086, ADR 0024, §3.11). **Faster refresh** (owner request 2026-12-10): every feed checked every 15 minutes, and new articles tagged within about 10 minutes of arriving instead of hourly, so articles held for a topic rule wait minutes, not up to an hour (TID-087, ADR 0025). |
+| **R4** (owner request 2026-11-30) | Search | Search within the current list (All, a folder or a feed; a chosen topic chip narrows it): keyword Matches over titles and summaries with SQLite FTS5 (TID-080), then Related results by meaning from the stored embeddings (TID-081). ADR 0022. **Hide rules** (owner un-deferred 2026-12-09): hide articles by topic or keyword per feed, folder or everywhere, inherited by All articles and every count, with Show hidden (TID-079, ADR 0023, §3.10). **Story grouping** (owner request 2026-12-10): articles about the same event from different feeds shown as one card in unread lists, from the stored embeddings (TID-086, ADR 0024, §3.11). **Faster refresh** (owner request 2026-12-10): every feed checked every 15 minutes, and new articles tagged within about 10 minutes of arriving instead of hourly, so articles held for a topic rule wait minutes, not up to an hour (TID-087, ADR 0025). Feeds are checked every 5 minutes since 2026-12-28 (TID-090, ADR 0027). |
 | **R5** (owner request 2026-12-28) | Breaking news | **Developing stories and a Breaking News section** (TID-089, ADR 0026, §3.12): a looser second grouping above stories gathers every article on one news event (the owner's example: US strikes on Cuba, 66 articles in 3 days, only 14 in stories) from the stored embeddings, with a short Workers AI heading (Q32). Breaking developing stories show in a section at the top of All articles (their articles leave the list below), as one card in folder and topic lists, and on a screen listing every headline. |
 | **M3 Later** | Nice to have | Offline reading of article bodies; invite-only multi-user; multiple folders per feed (tags); update-in-place for edited articles. (Filter rules, TID-044, moved into TID-079 in R4.) |
 | **Won't do** | | Native apps, Inoreader API sync, social, readability extraction, AI features other than the recommended sort and topic tagging below, image proxying (see open question Q9). |
@@ -91,7 +91,7 @@ Decision: **passkeys (WebAuthn) with single-use recovery codes**, opaque server-
 ### 3.2 Subscriptions (SU)
 
 - **FR-SU-1 Add by URL.** The user pastes a feed URL or a website URL. If the URL returns a feed (RSS 2.0, RSS 1.0/RDF, Atom 1.0), subscribe to it. If it returns HTML, discover `<link rel="alternate">` feeds with types `application/rss+xml`, `application/atom+xml`, `application/feed+json` (JSON Feed is discovered but only RSS/Atom/RDF are supported in MVP, so JSON Feed candidates are shown as unsupported). One candidate: subscribe. Several: return them for the user to pick. None: error `no_feed_found`.
-- **FR-SU-2 Immediate first fetch.** A new subscription's feed is fetched before the API responds (or within 10 s if the fetch is slow), so the user sees articles straight away. If the feed already exists in the system and was fetched within one refresh interval (the last 15 minutes, TID-087), no fetch happens; the newest stored entries are linked to the user instead.
+- **FR-SU-2 Immediate first fetch.** A new subscription's feed is fetched before the API responds (or within 10 s if the fetch is slow), so the user sees articles straight away. If the feed already exists in the system and was fetched within one refresh interval (the last 5 minutes, TID-090), no fetch happens; the newest stored entries are linked to the user instead.
 - **FR-SU-3 First-fetch policy.** For a new subscription, at most the newest 10 items are added for the user. Items published more than 7 days ago are added as already read. (Prevents a 10,000-unread flood after import.)
 - **FR-SU-4 Optional folder and title at add time.**
 - **FR-SU-5 Edit.** Rename (custom title, empty resets to the feed's title) and move to a folder or to "no folder".
@@ -119,7 +119,7 @@ Decision: **passkeys (WebAuthn) with single-use recovery codes**, opaque server-
 
 Full design in §7.
 
-- **FR-RF-1** Every active feed is fetched every 15 minutes (`fetch_interval_s = 900`, `FETCH_INTERVAL_S`; TID-087, ADR 0025, owner request 2026-12-10; was 1,800) regardless of whether anyone has the app open. Feeds are leased one at a time by `next_fetch_at`, so they are spread over the 15 minutes, not checked all at once. Failing feeds do not back off faster: backoff is based on at least 1,800 s (§7.4).
+- **FR-RF-1** Every active feed is fetched every 5 minutes (`fetch_interval_s = 300`, `FETCH_INTERVAL_S`; TID-090, ADR 0027, owner approval 2026-12-28; was 900, and 1,800 before TID-087), up to 100 active feeds (§7.1; beyond that the interval stretches to feeds ÷ 20 minutes) regardless of whether anyone has the app open. Feeds are leased one at a time by `next_fetch_at`, so they are spread over the 5 minutes, not checked all at once. Failing feeds do not back off faster: backoff is based on at least 1,800 s (§7.4).
 - **FR-RF-2** Fetches use conditional GET (`If-None-Match`, `If-Modified-Since`) and skip parsing if the body is byte-identical to the last one.
 - **FR-RF-3** Failing feeds back off exponentially, capped at 24 hours. `410 Gone` stops fetching. A feed that fails 20 times in a row (about 15 days on the backoff schedule) is marked `dead` and retried daily (ADR 0013).
 - **FR-RF-4** All fetches go through the SSRF-safe fetcher (§10.6).
@@ -645,7 +645,7 @@ Edited articles (same key, changed content) are **not** updated in MVP.
 
 At fan-out (and when a new subscription links existing entries), an entry is **not linked** to a subscriber who already has a `user_entries` row for an entry of **another feed** with the same `url_key` published in the last 7 days, or the same `headline_key` published within 48 hours of it (and within the last 7 days). The skipped entry stays in `entries`, so nothing is lost and it is not re-added later. This is per user: someone who follows only the second feed still gets that copy. The read state is the visible copy's; counts count the story once. The test is two `NOT EXISTS` subqueries in the link statement, each answered by a covering key index and one `ue_entry` probe: no extra statements, about 4 rows read per candidate and subscriber. Entries stored before migration 0006 have no keys and never match (no backfill; the effect fades in 7 days). Within one feed, only the GUID and TID-046 rules apply. Fuzzy matching is out of scope.
 
-**GUID churn guard (ADR 0013, TID-046).** Some feeds change every item's GUID on each fetch (timestamped or random GUIDs), which would make all 50 items look new on every refresh (every 15 minutes since TID-087). Two guards apply, neither adding D1 reads or rows written:
+**GUID churn guard (ADR 0013, TID-046).** Some feeds change every item's GUID on each fetch (timestamped or random GUIDs), which would make all 50 items look new on every refresh (every 5 minutes since TID-090). Two guards apply, neither adding D1 reads or rows written:
 
 1. **Secondary key against the previous fetch.** Each parsed item also gets a secondary key: SHA-256 of canonical link + `\n` + title, or of title + published date when there's no link. A secondary key shared by two or more items in the same fetch is ignored. An item that is new by `guid_hash` but whose secondary key appears in `feeds.recent_keys` (the previous fetch's secondary keys, at most 50) is treated as already known and not inserted. Every changed fetch replaces `recent_keys` in the feed `UPDATE` it already makes.
 2. **Daily cap.** At most `MAX_NEW_ENTRIES_PER_FEED_PER_DAY = 200` new entries per feed per UTC day, counted in feed columns on the same `UPDATE`. Items past the cap aren't stored (when a fetch has more candidates than the cap allows, the newest are kept), and the feed's `warning_code` is set to `new_item_cap` (shown in Manage as `health.warning`, fixed text from `feedWarningMessage` in `packages/shared`). The first changed fetch of a later UTC day that stays under the cap clears it. A first fetch (`last_success_at IS NULL`) has no previous keys, so the secondary guard drops nothing, and its inserted entries count towards the cap.
@@ -667,6 +667,7 @@ Lower-case scheme and host; drop default ports (`:80` for http, `:443` for https
 - Atom is recognised only with the unprefixed namespace (`<feed xmlns="http://www.w3.org/2005/Atom">`). A prefixed root is `parse_error` (accepted for MVP).
 - Per-user limits: 1,000 subscriptions, 200 folders.
 - **Migration `0017_fetch_interval_15m.sql` (TID-087, ADR 0025):** `UPDATE feeds SET fetch_interval_s = 900 WHERE fetch_interval_s = 1800` (1 row written per feed, no index; 21 in production). The column's `DEFAULT 1800` stays (SQLite can't change a default without rebuilding the table), so every `INSERT INTO feeds` sets `fetch_interval_s` explicitly to `FETCH_INTERVAL_S`.
+- **Migration `0018_fetch_interval_5m.sql` (TID-090, ADR 0027):** `UPDATE feeds SET fetch_interval_s = 300 WHERE fetch_interval_s = 900`, on the same terms (1 row per feed, `next_fetch_at` untouched, `DEFAULT 1800` stays). (0019 is TID-089's.)
 - **Migration `0016_story_grouping.sql` (TID-086, ADR 0024):** adds `entries.story_id` (`ADD COLUMN` with no default writes nothing) and the partial index `entries_story` (it covers no rows yet, so creating it writes nothing). No backfill: entries stored before it are never grouped, and stories form from new entries, so the feature is fully effective about 48 hours after deploy. No other table changes.
 - **Migration `0015_hide_rules.sql` (TID-079, ADR 0023):** adds `user_entries.hidden` (`ADD COLUMN` with a constant default writes nothing), drops and recreates `ue_unread_all`, `ue_unread_feed` and `ue_read_old` with the conditions in §6.1, creates `ue_hidden`, `ue_held` and `hide_rules`. No row changes. Rebuilding the three indexes costs about one row written per `user_entries` row they cover (about 5,000 to 10,000 once today; measured at build, §9.4). Deploy early in the UTC day and not on an import day.
 - **Migration `0014_search.sql` (TID-080, ADR 0022):** creates `entry_search` (§6.1) and, in one statement, indexes every entry with `purged_at IS NULL` that at least one `user_entries` row references (title and summary, `COALESCE` to `''`). That is one FTS transaction, about 1 row written per entry (4,000 today, at most about 16,500 at the 30-day ceiling, once; Q21). No other table changes. `wrangler d1 export` does not work on a database with a virtual table (D1 limit); backups use Time Travel.
@@ -702,7 +703,7 @@ Lower-case scheme and host; drop default ports (`:80` for http, `:443` for https
   Because the lease moves `next_fetch_at` forward atomically, overlapping ticks (or a second dispatcher cron) never fetch the same feed twice. If a refresh crashes, the feed is simply retried at its next interval.
 
 - **Batch size `B = 20`** feeds per tick (constant `REFRESH_BATCH_SIZE`, confirmed by TID-003). Subrequests don't bound it (callee fetches and `ctx.exports` calls don't count against the dispatcher). It is sized for headroom over the ≈ 8 feeds per tick needed at baseline, and capped so that one full dispatcher stays at ≤ 30,240 requests/day (1,440 × (1 + 20); callees count as requests, §9.3).
-- **Capacity:** 1,440 ticks × 20 = **28,800 feed fetches/day**. At 15-minute intervals that's **300 active feeds** (600 at the old 30 minutes; TID-087, ADR 0025). Above that nothing is dropped: every feed is fetched late in `next_fetch_at` order, so the effective interval becomes feeds ÷ 20 minutes. The `refresh_dispatch` log line carries `lagS` (now minus the oldest `next_fetch_at` leased that tick) so this is visible. Each extra dispatcher cron adds the same again (max 3 more; 5 cron triggers per account), but also up to 30,240 requests/day, so adding one needs an ADR 0004 update and a re-run of §9.3.
+- **Capacity:** 1,440 ticks × 20 = **28,800 feed fetches/day**. At 5-minute intervals that's **100 active feeds** (300 at 15 minutes, 600 at 30; TID-090, ADR 0027). The per-tick limit stays 20. Above that nothing is dropped: every feed is fetched late in `next_fetch_at` order, so the effective interval becomes feeds ÷ 20 minutes. The `refresh_dispatch` log line carries `lagS` (now minus the oldest `next_fetch_at` leased that tick) so this is visible. Each extra dispatcher cron adds the same again (max 3 more; 5 cron triggers per account), but also up to 30,240 requests/day, so adding one needs an ADR 0004 update and a re-run of §9.3.
 - **Jitter.** New feeds get `next_fetch_at = now + random(0, 60)` s; imports stagger over `ceil(n / B)` minutes so they don't all land in one tick.
 
 ### 7.2 Fan-out
@@ -727,7 +728,7 @@ When an RPC rejects (exception, CPU limit, timeout), the dispatcher records the 
 
 | Result | Action |
 |---|---|
-| Network error, timeout, 5xx, 429, `too_large`, `parse_error`, `cpu_limit` | `error_count += 1`; `next_fetch_at = now + min(max(fetch_interval_s, 1800) × 2^error_count, 86,400) × (0.9..1.1 jitter)` (`BACKOFF_BASE_S` = 1,800, so the 15-minute interval doesn't make failing feeds retry faster; TID-087); `state = 'failing'`; store `last_error_code`, `last_status`. |
+| Network error, timeout, 5xx, 429, `too_large`, `parse_error`, `cpu_limit` | `error_count += 1`; `next_fetch_at = now + min(max(fetch_interval_s, 1800) × 2^error_count, 86,400) × (0.9..1.1 jitter)` (`BACKOFF_BASE_S` = 1,800, so the shorter interval doesn't make failing feeds retry faster; TID-087, TID-090); `state = 'failing'`; store `last_error_code`, `last_status`. |
 | 429 or 503 with `Retry-After` | As above but `next_fetch_at = now + clamp(Retry-After, 1800, 86,400)`. |
 | 404, 401, 403 | As the first row (some recover). |
 | 410 Gone | `state = 'gone'`; never fetched again. User sees it in Manage and can unsubscribe. |
@@ -740,7 +741,7 @@ When an RPC rejects (exception, CPU limit, timeout), the dispatcher records the 
 
 `POST /api/subscriptions` canonicalises and validates the URL, upserts the `feeds` row, then **awaits** `ctx.exports.FeedRefresher.refresh(job, {firstFetchForUser})` with a 10 s timeout, so the first fetch runs in its own invocation and CPU budget rather than the API request's. The API responds 201 with the subscription and the fetch outcome. If the fetch failed or timed out, the subscription still exists, `state` is `pending` or `failing`, and the dispatcher will retry.
 
-If the feed row already exists and `last_success_at` is within one refresh interval (900 s, TID-087; was 30 minutes), no fetch happens: the newest 10 existing `entries` are linked to the user (FR-SU-3).
+If the feed row already exists and `last_success_at` is within one refresh interval (300 s, TID-090; was 900 s, and 30 minutes before TID-087), no fetch happens: the newest 10 existing `entries` are linked to the user (FR-SU-3).
 
 ### 7.6 Maintenance (cron `17 * * * *`, hourly)
 
@@ -1242,7 +1243,7 @@ Sources: [Workers limits](https://developers.cloudflare.com/workers/platform/lim
 |---|---|---|
 | Users | 1 | 3 (all subscribed to the same feeds: worst case for per-user writes) |
 | Feeds | 250 | 300 |
-| Refresh interval | 15 min (30 before TID-087) | 15 min (20 before TID-087) |
+| Refresh interval | 5 min set; about 12.5 min effective (dispatcher full, TID-090) | 5 min set; 15 min effective (dispatcher full, TID-090) |
 | New articles / day | 400 | 800 |
 | Fetches returning changed content (parse needed) | 15% | 15% |
 | Fetches failing | 5% | 5% |
@@ -1256,16 +1257,18 @@ Sources: [Workers limits](https://developers.cloudflare.com/workers/platform/lim
 | Source | A | B |
 |---|---|---|
 | Dispatcher cron (1/min) + maintenance (1/h) | 1,464 | 1,464 |
-| Refresh invocations (one per fetch: 250 × 96; 300 × 96 since TID-087, was 250 × 48 and 300 × 72; callees count, verified 2026-11-16) | 24,000 | 28,800 |
+| Refresh invocations (one per fetch: the dispatcher's ceiling of 20 × 1,440, since TID-090; A was 24,000 and B 28,800 at 15 minutes) | 28,800 | 28,800 |
 | SPA API calls | 2,500 | 7,500 |
 | Static assets | 0 (no Worker) | 0 |
-| **Total** | **≈ 28,000 (28%)** (16% before TID-087) | **≈ 37,800 (38%)** (31% before) |
+| **Total** | **≈ 32,800 (33%)** (28% at 15 minutes) | **≈ 37,800 (38%)** (unchanged) |
 
 **TID-067** adds the `Recommender` invocations (§7.7): the embed step runs at most once a minute and only when entries are queued, the profile step once an hour. Typically about 100 + 24 a day (0.1%), at most 1,440 + 24 (1.5%).
 
 **TID-077** adds one `Recommender` invocation an hour (`tagPending`, minute 41), plus one a minute only while a backlog is flagged (import day, an outage of the model): about 24 a day (0.02%), at most 1,440. The embed step is unchanged.
 
 **TID-087 (ADR 0025)** doubles refresh invocations (production: 960 to 1,920 a day for 20 feeds) and adds about 92 prompt tag runs a day; embed, group and image runs rise by about 120 to 180 because arrivals spread over more minutes. Production goes from 3,000 to 3,600 measured to about 4,600 to 5,000 a day (5%). No new Cron Trigger (still 2 of 5). B now uses a full dispatcher (300 feeds × 96 = 28,800 = its capacity).
+
+**TID-090 (ADR 0027)** triples refresh invocations for a feed list under capacity. Production (19 active feeds, estimate): about 5,100 to 8,700 a day (9%). Embed, group and image runs may rise a little as arrivals spread over more minutes. A is now above the dispatcher's capacity, so A and B both sit at its ceiling. No new Cron Trigger.
 
 **TID-071** adds the `ImageEnricher` invocations (§7.8): at most one a minute and only while the queue has a row, about 50 to 150 a day typically (0.1%), at most 1,440 (1.4%).
 
@@ -1277,8 +1280,8 @@ Ceiling: one dispatcher leasing a full batch every minute is 1,440 × (1 + 20) =
 
 | Source | Rows per event | A | B |
 |---|---|---|---|
-| Dispatcher lease (1 per fetch; `next_fetch_at` not indexed, so no index write; 96 fetches a feed a day since TID-087) | 1 | 24,000 | 28,800 |
-| Refresh state write (changed content or error; none on unchanged 304; changed fetches rise about 1.25× at 15 minutes, TID-087) | 1 | 2,850 | 4,800 |
+| Dispatcher lease (1 per fetch; `next_fetch_at` not indexed, so no index write; capped at 28,800 a day by the dispatcher, TID-090) | 1 | 28,800 | 28,800 |
+| Refresh state write (changed content or error; none on unchanged 304; changed fetches rise about 1.25× from 30 to 15 minutes, TID-087, and by a few percent more in A, TID-090) | 1 | 3,000 | 4,800 |
 | New `entries` (row + unique + `entries_published` + `entries_url_key` + `entries_headline_key`; the key rows only for linked entries, TID-061) | 5 | 2,000 | 4,000 |
 | New `user_entries` per subscriber (row + 4 indexes + `ue_entry`; `ue_read_old` only when it starts read, TID-021). A story the user already has from another feed is not linked (TID-061): 0 rows, no saving counted below | 6 | 2,400 | 14,400 |
 | Individual mark read (row + 2 partial-index removals + `ue_read_old` insert) | 4 | 1,200 | 3,600 |
@@ -1287,7 +1290,7 @@ Ceiling: one dispatcher leasing a full batch every minute is 1,440 × (1 + 20) =
 | Engagement signals (TID-066, ADR 0018): one row per signal, 1 row written for a first open, 1 for a later click, 0 for a repeat; since TID-067 each write also moves its `engagement_user_last` index row, so 2 (see the TID-067 paragraph below). Assumed 60 opens and 15 clicks per user per day, and the same number of rows deleted 180 days later | 1 | 150 | 450 |
 | Sessions, settings, auth | – | 50 | 150 |
 | Email sign-in (TID-053): ≈ 10 rows per sign-in, ≤ 10 emails/day cap; abuse bounded at 100 requests/hour ≈ 7,200 rows/day worst case (ADR 0016) | ≈ 10 | 10 to 100 | 10 to 100 |
-| **Total** | | **≈ 42,000 (42%)** (30% before TID-087) | **≈ 86,000 (86%)** (78% before) |
+| **Total** | | **≈ 47,000 (47%)** (42% at 15 minutes) | **≈ 86,000 (86%)** (unchanged) |
 
 **TID-066 (ADR 0018) adds about 150 rows a day in A (0.15%) and 450 in B (0.45%)**, and the totals above are not restated (they are inside rounding). The 1 row per signal is measured in `apps/worker/test/engagement.test.ts` (`meta.rows_written`: 1, then 0 for a repeat). The 15 clicks a day are the same row as their open, so the real figure is lower. The 75 and 225 assumed signals are an estimate to be checked against real use in TID-047.
 
@@ -1307,22 +1310,26 @@ Ceiling: one dispatcher leasing a full batch every minute is 1,440 × (1 + 20) =
 
 **TID-087 (ADR 0025) adds about 12,850 rows a day in A (+13 points: leases +12,000, state writes +450, tag marker and counter about +400) and about 8,000 in B (+8 points), and about 1,700 in production (20 feeds, peak about 15%).** The migration writes 1 row per feed once (21). Tag rows per article are unchanged (1). Changed fetches: 2026-12-09 had 250 fetches that found new items out of about 960; modelled per feed with Poisson arrivals, 15-minute checks find new items in about 310, plus up to 192 more full parses from the 4 feeds without validators. **Import day:** with the steady state at 42%, 250 first fetches (about 229 rows each) would take a modelled A import day to about 100%, so `IMPORT_FIRST_FETCH_DAILY_CAP` drops to **200** (about 89%). B at 86% is past the 70% monitoring line: B is three users, and the lever is TID-029 (adaptive intervals).
 
-**Why `feeds.next_fetch_at` has no index.** An index would add one write per lease (+24,000/day in A at 15 minutes, +24% of the write quota). Without it the dispatcher scans the feeds table each minute: 250 rows × 1,440 = 360,000 reads/day (7% of the read quota), whatever the interval. Writes are the scarcer resource, so we scan. Revisit above ~1,000 feeds.
+**TID-090 (ADR 0027).** Production (19 active feeds, about 315 new articles a day; estimate): leases +3,600 and about 1,000 to 2,000 for extra changed fetches, so about **17,000 to 18,000 rows a day (18%)**. A: +4,800 leases and about 150 state writes (47%). B: no change. **Import day in A:** about 47,000 steady plus 200 first fetches × 229 is about **93%** (89% at 15 minutes). `IMPORT_FIRST_FETCH_DAILY_CAP` stays 200; lowering it to 150 is the lever if A ever becomes real.
+
+**Why `feeds.next_fetch_at` has no index.** An index would add one write per lease (+28,800/day in A, +29% of the write quota). Without it the dispatcher scans the feeds table each minute: 250 rows × 1,440 = 360,000 reads/day (7% of the read quota), whatever the interval. Writes are the scarcer resource, so we scan. Revisit above ~1,000 feeds.
 
 ### 9.5 D1 rows read per day
 
 | Source | A | B |
 |---|---|---|
 | Dispatcher scan (feeds × 1,440) | 360,000 | 432,000 |
-| Refresh feed-row check (1 per fetch: parked or not; TID-087 doubles fetches) | 24,000 | 28,800 |
-| Refresh dedup and subscriber lookups (**≈ 121 per changed fetch, measured in TID-012**: D1 counts every key in the `IN` list plus every hit; 2,250 / 3,700 changed fetches at 15 minutes, TID-087; was 1,800 / 3,240) | 272,000 | 448,000 |
+| Refresh feed-row check (1 per fetch: parked or not) | 28,800 | 28,800 |
+| Refresh dedup and subscriber lookups (**≈ 121 per changed fetch, measured in TID-012**: D1 counts every key in the `IN` list plus every hit; about 2,400 / 3,700 changed fetches, TID-090; 2,250 / 3,700 at 15 minutes) | 290,000 | 448,000 |
 | Cross-feed duplicate probes (TID-061: ≈ 4 per new entry and subscriber, measured; 400 × 1 and 800 × 3) | 1,600 | 9,600 |
 | Unread counts (200 calls × 1,000 unread rows per user) | 200,000 | 600,000 |
 | List pages (150 × ~150 rows) + folder pages (50 × ~3,000 rows) per user (folder ceiling and worst case 12,100 rows/page: ADR 0008) | 172,500 | 517,500 |
 | Session lookups, misc | 5,000 | 15,000 |
 | Engagement (TID-066): per signal one join of `user_entries` and `entries` (about 3 rows read) plus 1 for a repeat or a 404 check; the daily retention sweep scans the whole table (≤ 75 signals × 180 days ≈ 13,500 rows in A, ≈ 40,500 in B, a heavier reader proportionally more) | 14,000 | 42,000 |
 | Cleanup (TID-021: hourly window scan ≈ 1,000 × 24, dead-feed probe ≈ 250 × 24, ≈ 11 per released row) | 35,000 | 60,000 |
-| **Total** | **≈ 1,073,000 (21%)** (20% before TID-087) | **≈ 2,113,000 (42%)** (41% before) |
+| **Total** | **≈ 1,096,000 (22%)** (21% at 15 minutes) | **≈ 2,113,000 (42%)** (unchanged) |
+
+**TID-090 (ADR 0027).** Production (estimate): +about 4,000 feed-row checks and +60,000 to 100,000 dedup reads on changed fetches, so about **1,150,000 a day (23%)**. Not in that figure: each extra group run reads about 1,064 rows, so reads rise further if arrivals spread over many more minutes (bounded by one run per new article, about 315 a day). A: +about 23,000. B: no change.
 
 **TID-071 (ADR 0019) adds about 4 reads per new entry in the refresh (the `image_queue` insert's probe, measured) and, per image step run, about 60 queue rows + 60 entries + their unread check ≈ 190 reads.** Runs happen only while the queue is non-empty, typically a few dozen a day (under 10,000 reads), at most 1,440 a day (≈ 270,000, 5.4%, only if the queue never empties). The idle check is 1 read a minute (1,440).
 
@@ -1402,8 +1409,8 @@ All rows: the gate is **zero `exceededCpu`** plus the p95 shown; p99 is recorded
 ### 9.8 Headline: first limit we'll hit
 
 1. **First limit overall: 10 ms CPU per invocation, on large or verbose feeds.** It's per invocation, not daily, so a few big feeds will fail individually long before any daily quota is stressed. Mitigations, in order: per-feed fan-out (one feed per invocation); conditional GET and body-hash skip (most fetches never parse); streaming parse that stops after 50 items and ignores unused elements; 1 MiB body cap; recording `cpu_limit` and backing off so a pathological feed costs one failed invocation per backoff period; showing the error in Manage. TID-002 measured it (2026-11-16): typical feeds parse at p95 4.4–6.9 ms with a GC/JIT tail at p99 of 10–13 ms and cold first parses of 13–23 ms. These finished `ok` because enforcement tolerates infrequent overruns. If Cloudflare enforced 10 ms strictly, roughly 1–2% of changed-feed refreshes would fail and retry after backoff. TID-012 re-measures the full refresh.
-2. **First daily quota: D1 rows written.** 42% at baseline (30% before TID-087's 15-minute refresh), 86% in the heavy multi-user case (78% before; TID-061 added 4 to 6 points). Production (20 feeds) peaks at about 15%. **As feeds grow, the first limit is dispatcher capacity: 300 active feeds at 15 minutes** (§7.1); past it feeds are fetched late, not dropped (TID-087, ADR 0025). Mitigations: no index on `next_fetch_at`; no write on unchanged fetches; first-fetch cap of 10 items per new subscription; adaptive refresh intervals for quiet feeds (M2; halves lease writes for typical feed mixes); denormalisation only where it saves reads without adding writes. **An OPML import of 250 feeds costs about 57,250 extra writes** (52,250 plus 5,000 for TID-061's key-index rows on the 10 linked entries per feed) (corrected 2026-11-17, DEF-015): a first fetch stores up to 50 entries so that items 11-50 don't arrive as unread later, and links 10 (50 × 3 + 10 × 5 + 1 = 201 rows), plus about 8 rows for the feed, subscription and lease: about 209 per feed. Import day in scenario A peaks near **82%**. To keep larger files from exhausting the quota, imports schedule at most **250 first fetches per UTC day** and defer the rest to the next day (TID-016, ADR 0013). A feed with churning GUIDs is bounded at 200 new entries a day (≈ 1,600 rows, §6.3).
-3. **Requests/day** (callee invocations count, verified 2026-11-16): 28% at baseline, 38% heavy since TID-087 (16% and 31% before); capped at ≈ 38% per dispatcher cron. Production about 5%. Only adding dispatcher crons could exhaust it (§9.3).
+2. **First daily quota: D1 rows written.** 47% at baseline since TID-090's 5-minute refresh (42% at 15 minutes), 86% in the heavy multi-user case (unchanged by TID-090; TID-061 added 4 to 6 points). Production (19 active feeds) is about 18% (estimate). **As feeds grow, the first limit is dispatcher capacity: 100 active feeds at 5 minutes** (300 at 15; §7.1); past it feeds are fetched late, not dropped (TID-090, ADR 0027). Scenarios A and B are already past it. Mitigations: no index on `next_fetch_at`; no write on unchanged fetches; first-fetch cap of 10 items per new subscription; adaptive refresh intervals for quiet feeds (M2; halves lease writes for typical feed mixes); denormalisation only where it saves reads without adding writes. **An OPML import of 250 feeds costs about 57,250 extra writes** (52,250 plus 5,000 for TID-061's key-index rows on the 10 linked entries per feed) (corrected 2026-11-17, DEF-015): a first fetch stores up to 50 entries so that items 11-50 don't arrive as unread later, and links 10 (50 × 3 + 10 × 5 + 1 = 201 rows), plus about 8 rows for the feed, subscription and lease: about 209 per feed. Import day in scenario A peaks near **82%**. To keep larger files from exhausting the quota, imports schedule at most **250 first fetches per UTC day** and defer the rest to the next day (TID-016, ADR 0013). A feed with churning GUIDs is bounded at 200 new entries a day (≈ 1,600 rows, §6.3).
+3. **Requests/day** (callee invocations count, verified 2026-11-16): 33% at baseline, 38% heavy since TID-090; capped at ≈ 38% per dispatcher cron. Production about 9% (estimate). Only adding dispatcher crons could exhaust it (§9.3).
 4. **Workers AI neurons** (TID-067 and TID-077): about 35% a day since TID-087's prompt tagging (about 3,450 tag + 30 embed at about 470 articles a day; at most about 5,100 tag on a steady 800-article day; ADR 0025); before it about 20% a day typically (measured 2026-11-26 in Cloudflare's analytics: embeddings 30 to 60 neurons a day, tagging about 2,000), at most 95% by our two caps (embed 1,500 + tag 8,000, ADR 0021 amendment 5). The two caps together stay under the free 10,000, so a call never fails for lack of allowance; past the tag cap, tags come from the embedding fallback. On the Free plan, going past 10,000 is not charged: calls fail with a 429 until 00:00 UTC.
 Hide rules (TID-079, ADR 0023) move no headline in steady state (writes up about 0.75 points, reads about 1 point in A). The first limit they would hit is their own daily write cap (10% per user) on a day of heavy rule editing; with an import day on top that could pass the write quota, so the runbook says not to rework filters on an import day.
 
@@ -1677,7 +1684,7 @@ The user accepted every recommended default on 2026-11-16 and chose the hostname
 | Q2 | Which hostname? Passkeys are bound to it, so changing it later means re-registering passkeys. | **`tidings.mcn.am`** (user, 2026-11-16; the zone is already on Cloudflare). |
 | Q3 | Auth: passkeys in the app, or Cloudflare Access in front of it? | **Passkeys + recovery codes** (ADR 0002). |
 | Q4 | Retention: how long to keep articles? | **Read: 30 days. Unread: 90 days. Starred (M2): forever.** |
-| Q5 | Refresh interval? | **15 minutes** for every feed (owner request 2026-12-10, TID-087, ADR 0025; was 30 minutes, with 20 the fastest allowed). Adaptive per-feed intervals in M2 (TID-029, range 15 min to 4 h). |
+| Q5 | Refresh interval? | **5 minutes** for every feed, up to 100 active feeds (owner approval 2026-12-28, TID-090, ADR 0027; was 15, and 30 before 2026-12-10). Adaptive per-feed intervals in M2 (TID-029, range 5 min to 4 h). |
 | Q6 | If spikes show the Free plan can't parse your feeds within 10 ms CPU, would you pay **$5/month for Workers Paid**? | **Stay free and degrade** (skip or cap oversized feeds, show them as "too large") unless more than 5% of your feeds are affected; then ask again with numbers. |
 | Q7 | Migrate Inoreader starred/saved items? (Not in OPML.) | **No.** Export them from Inoreader for safekeeping; Tidings starts fresh. |
 | Q8 | Where is the repo hosted? CI assumes GitHub Actions. | **GitHub `mcnamee/tidings` + GitHub Actions.** |
