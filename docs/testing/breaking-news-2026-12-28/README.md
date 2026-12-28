@@ -142,3 +142,50 @@ Also breaking for one hour, between the marks: the Red Cross building sale (12-2
 - `hidden` is today's value, not the value at each past hour.
 - Tick order is inferred from `fetched_at`; a delayed or capped embed run would differ.
 - Re-run against `events.ts` when it exists, and again after a second big news week, before treating 0.771 as settled.
+
+## Addendum: the breaking rule at 5 articles / 2 feeds (owner's choice)
+
+Centroid **0.77** / seed 0.82, newest within 12 h, at least one unread, the same 168 hourly snapshots. Counts are before the cap of 3. The 7 / 4 column is re-run at 0.77 and matches the 0.771 row above.
+
+| Stories qualifying in the hour | 5 / 2 | 7 / 4 |
+|---|---|---|
+| 0 | 45 | 74 |
+| 1 | 35 | 66 |
+| 2 | 40 | 26 |
+| 3 | 24 | 2 |
+| More than 3 (cap cuts them) | **24** (most: 6) | 0 |
+| Mean | 1.78 | 0.74 |
+| Distinct stories qualifying / shown in the top 3 | 25 / 24 | 8 / 8 |
+| Cuba first breaking (UTC, 12-28) | **08:09** | 09:13 |
+| Minutes after first strike report fetched / published | **35 / 55** | 99 / 119 |
+
+- **5 / 2 does not meet two AC4 targets:** 24 hours (14%) have more than 3, and another 24 (14%) have exactly 3, against a limit of 10%. The section would be full (3 stories) in 29% of hours. The AC4 targets or the choice need to change.
+- It meets the 2-hour target with more room than 7 / 4.
+- With the unread condition ignored (someone who has read nothing): 11 / 16 / 23 / 35 / 83 hours for 0 / 1 / 2 / 3 / more than 3. The counts above depend on how much was read that week.
+- **`BREAKING_CANDIDATES` = 6 is too low at 5 / 2:** more than 6 rows passed the pre-filter (members >= 5, 2 feeds) in 104 of 168 hours, up to 11. The build needs a stated order and a higher number (at least 11 on this week), or a qualifying story can be silently dropped. This replay applied no candidate limit.
+
+### Stories that qualify at 5 / 2 but never at 7 / 4
+
+There are **17**, not 10. The first 10 are those shown longest. Judged by title only. "Hours" is hours in the top 3; "size" is the most qualifying articles / feeds in any hour.
+
+| # | Story | Hours | Size | Judgement |
+|---|---|---|---|---|
+| 1 | Joanne Young case: husband and other men sentenced | 11 | 7 / 3 | Real |
+| 2 | Drone strike in Iraq kills three Iranians | 8 | 9 / 3 | Real |
+| 3 | Israel strikes Lebanon, targets Hezbollah chief of staff | 8 | 8 / 3 | Real |
+| 4 | SpaceX restricts Starlink in Ukraine over drone use | 7 | 6 / 5 | Real |
+| 5 | Australian Christmas weather | 7 | 6 / 3 | **Noise** (forecasts and Christmas colour, though it includes flash floods) |
+| 6 | Pakistan shuts Al Jazeera's Islamabad bureau | 6 | 6 / 3 | Borderline (4 of 6 are Al Jazeera on itself) |
+| 7 | Cameroon concert crush kills 21 | 6 | 6 / 4 | Real |
+| 8 | US Christmas storms, mass power cuts | 6 | 5 / 3 | Real |
+| 9 | Violent protests against the new government in Tel Aviv | 6 | 5 / 3 | Real |
+| 10 | US and China extend trade truce | 5 | 6 / 5 | Real |
+| 11 | Hezbollah commander killed, funeral | 4 | 5 / 2 | **Noise** as a card: a second card for story 3 |
+| 12 | Singapore charges Megaspeed over Nvidia chips | 3 | 5 / 4 | Borderline (trade news) |
+| 13 | SpaceX Starship double catch | 2 | 6 / 4 | Real |
+| 14 | Dutch court bans Meta smart glasses | 2 | 5 / 5 | Borderline (tech news) |
+| 15 | Serbia presidential election | 2 | 5 / 2 | Real |
+| 16 | UN interim secretary-general | 1 | 5 / 3 | Borderline |
+| 17 | Serbia factory blasts, Russia accused | 0 | 5 / 3 | Real, but never in the top 3 |
+
+Totals: 11 real, 4 borderline, 2 noise. Of the first 10: 8 real, 1 borderline, 1 noise.
