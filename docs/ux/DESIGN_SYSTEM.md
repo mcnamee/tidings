@@ -1063,3 +1063,58 @@ The `.hero*` rules in section 14 are unchanged outside the sheet; inside `.sheet
 - Below `lg` the article's left disc is X ("Close article"); from `lg` it stays Back (section 15.1).
 - A sheet is modal: `role="dialog"`, `aria-modal`, everything else inert, focus trapped, Escape closes.
 - Never wait on `transitionend`: use a timer no longer than the duration (section 7.1).
+
+---
+
+## 19. Breaking news (TID-089)
+
+Screen detail is in `screens/breaking-news.md`; mock-ups in `reviews/tid-089-design/`. **No new colour tokens**: section 2.2 is unchanged.
+
+### 19.1 The developing-story card surface
+
+Used by the Breaking News section and the inline card, so both read as the same kind of thing. It is separated from the list by edge and depth; the list background does not change.
+
+```css
+/* TID-089: the one card surface for developing stories. */
+@layer components {
+  .breaking-card {
+    background-color: var(--c-surface);
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius-lg);
+    box-shadow:
+      0 1px 3px rgb(0 0 0 / 0.08),
+      0 4px 12px rgb(0 0 0 / 0.05);
+  }
+  [data-theme='dark'] .breaking-card {
+    box-shadow:
+      0 1px 3px rgb(0 0 0 / 0.4),
+      0 4px 12px rgb(0 0 0 / 0.3);
+  }
+  /* The newest headline gets a second line when text is large for the row. */
+  .breaking-row {
+    container-type: inline-size;
+  }
+  @container (max-width: 16em) {
+    .breaking-headline {
+      white-space: normal;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+  }
+}
+@media (forced-colors: active) {
+  .breaking-card {
+    border-color: CanvasText;
+  }
+}
+```
+
+The card does not clip its rows with `overflow: hidden` unless the rows' focus ring is inset (`outline-offset: -3px`).
+
+### 19.2 Rules
+
+- Icon: lucide `Zap` (outline, 16 px, `fg-muted`) marks "Breaking news". No red, pulse or badge.
+- A group of same-report rows is joined by a 2 px `border-line-strong` left rail and a text label.
+- One bulk action per story screen, in the bottom bar below `lg`.
+

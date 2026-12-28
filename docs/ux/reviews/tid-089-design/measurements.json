@@ -1,0 +1,50 @@
+{
+ "all": {
+  "section": 350,
+  "sideways": 0
+ },
+ "one": {
+  "section": 127,
+  "sideways": 0
+ },
+ "fallback": {
+  "section": 372,
+  "sideways": 0
+ },
+ "allread": {
+  "section": 238,
+  "sideways": 0
+ },
+ "z2": {
+  "section": 973,
+  "sideways": 0
+ },
+ "story": {
+  "sideways": 0
+ },
+ "storyend": {
+  "sideways": 0
+ },
+ "marked": {
+  "sideways": 0
+ },
+ "folder": {
+  "inlineCard": 409,
+  "sideways": 0
+ },
+ "sk": {
+  "sideways": 0
+ },
+ "empty": {
+  "sideways": 0
+ },
+ "notfound": {
+  "sideways": 0
+ },
+ "offline": {
+  "sideways": 0
+ },
+ "error": {
+  "sideways": 0
+ }
+}

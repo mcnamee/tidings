@@ -33,6 +33,7 @@ Authenticated routes are inside the shell. Auth routes are not.
 | `/folders/:id` | Menu | Folder name | same | same |
 | `/feeds/:id` | Menu | Feed title (custom title if set) | same, plus feed overflow | same |
 | `/all/search`, `/folders/:id/search`, `/feeds/:id/search` (`?q=`, TID-080) | Back (a layer over the list, `screens/search.md`) | Search {list name} (visually hidden `h1`; the field is the header) | none | none |
+| `/all/d/:eventId`, `/folders/:id/d/:eventId` (TID-089, a layer over the list, `screens/breaking-news.md`) | Back | Story heading (`h1` in the content; the header pill shows it once scrolled) | none | Mark all as read, then Done (below 1024 px) |
 | `/*/a/:entryId` | Back | Feed title | Open original | Previous, Mark read/unread, Next |
 | `/manage` | Menu | Manage feeds | Add feed | none |
 | `/manage/add` | Back | Add a feed | none | Primary action when keyboard is closed |
@@ -97,6 +98,8 @@ The mirror of the drawer, on the right. Below 1024 px it is revealed like the dr
 |---|---|---|
 | Article, app has history | One history entry back: the list it was opened from, at the same scroll position | Next/previous inside the article use `replace`, so history is always `[list, article]`, never a stack of articles. Header Back and browser back are equivalent. (TID-006 AC9) |
 | Article opened by a direct link or after reload (no history in the app) | The list **in the article's own route**: `/all`, `/folders/:id` or `/feeds/:id` for `/all/a/:entryId`, `/folders/:id/a/:entryId`, `/feeds/:id/a/:entryId` | Not "the feed the article belongs to": an article opened from a folder list returns to that folder. Navigate with `replace`. After that, Back leaves to wherever the user came from. |
+| Story screen (TID-089) | The list it was opened from, at the same scroll position; direct link: `/all` or `/folders/:id` with `replace` | Same rules as search |
+| Article opened from a story screen | The story screen, same scroll position, the row shown read | Previous / Next walk the screen's order |
 | Add feed, Import, app has history | One history entry back (for example `/all` or the drawer's origin) | History first (TID-006 AC8). |
 | Add feed, Import, opened directly (no history in the app) | `/manage`, with `replace` | Fallback only. |
 | Drawer open | Closes the drawer | The drawer pushes one history entry while open |
@@ -267,6 +270,18 @@ Full spec, states, copy and mock-ups: `screens/hide-rules.md`. In short:
 4. To see what was hidden: a list's **Filters** panel -> **Show hidden** (with the count). The list becomes the hidden list: each row says why ("Hidden by Sport · World news folder", or "Waiting for topics"). **Back to normal list** (or the switch) leaves it.
 5. **Delete** a filter with its bin button: no confirmation; the toast "Filter deleted. 14 articles are back." has **Undo**.
 6. Search still finds hidden articles and marks them.
+
+### 2.12 Follow a breaking story (TID-089)
+
+Full spec, states, copy and mock-ups: `screens/breaking-news.md`.
+
+1. **[All articles]** shows a **Breaking news** card above the list when something is breaking (at most 3 stories): heading, unread and source counts, latest headline. Its articles are not repeated below.
+2. -> tap a story -> **[Story screen]**: every headline, unread newest first, reports of the same thing joined, read ones collapsed under "Already read (N)".
+3. -> tap a headline -> the article sheet -> close: the same place in the story, that row read.
+4. -> **Mark all N as read** at the bottom (Undo 5 s), then **Done**, or Back: All articles at the same scroll position, the story shown "All read" until the next refresh.
+5. In a folder or topic list the same story is one card with its 3 newest headlines and **See all N articles**.
+   - (offline, story never opened) "This story isn't saved on this device".
+   - (story gone) "This story is no longer available" with **Go to All articles**.
 
 ## 3. Cross-cutting states every flow must handle
 

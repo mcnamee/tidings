@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>TID-089 breaking news mock</title>
+<!-- Static mock-up for docs/ux/screens/breaking-news.md. Tokens are copied from DESIGN_SYSTEM.md section 2.2 (no new
+     tokens). Headlines, counts and images are illustrative stand-ins. Open as mock.html?phone=NAME; rendered by capture.cjs. -->
+<style>
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --c-bg: #f6f5f1;
+  --c-surface: #ffffff;
+  --c-raised: #ffffff;
+  --c-sunken: #ecebe5;
+  --c-border: #dad7cf;
+  --c-border-strong: #858077;
+  --c-text: #1d1c1a;
+  --c-text-muted: #5b574f;
+  --c-accent: #2750c4;
+  --c-accent-fg: #ffffff;
+  --c-accent-subtle: #e4eafa;
+  --c-on-accent-subtle: #1b3a99;
+  --c-danger: #b42318;
+  --c-danger-fg: #ffffff;
+  --c-danger-subtle: #fce9e7;
+  --c-on-danger-subtle: #8e1a11;
+  --c-warning: #8a5100;
+  --c-warning-subtle: #fbefd5;
+  --c-on-warning-subtle: #6b3e00;
+  --c-success: #1b6b3a;
+  --c-focus: #1a47c0;
+  --c-toast-bg: #25241f;
+  --c-toast-fg: #f4f3ef;
+  --c-toast-action: #a9c2ff;
+  --c-scrim: rgb(20 19 17 / 0.45);
+  --c-reveal-shade: rgb(246 245 241 / 0.75);
+  --c-glass: rgb(246 245 241 / 0.75);
+  --c-glass-ctl: rgb(246 245 241 / 0.5);
+  --c-glass-wash: rgb(246 245 241 / 0.45);
+  --c-glass-rim: rgb(255 255 255 / 0.7);
+  --c-glass-hi: rgb(255 255 255 / 0.75);
+  --sh-glass: 0 0 0 0.5px rgb(29 28 26 / 0.08), 0 4px 12px rgb(29 28 26 / 0.06), 0 1px 2px rgb(29 28 26 / 0.05);
+  --sh-2: 0 8px 24px rgb(29 28 26 / 0.14), 0 2px 6px rgb(29 28 26 / 0.08);
+  --sh-3: 0 16px 40px rgb(29 28 26 / 0.2), 0 4px 10px rgb(29 28 26 / 0.1);
+  --img-filter: none;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+  --c-bg: #131417;
+  --c-surface: #1b1c20;
+  --c-raised: #25262b;
+  --c-sunken: #0f1012;
+  --c-border: #2e3036;
+  --c-border-strong: #7c7f88;
+  --c-text: #dddcd7;
+  --c-text-muted: #a3a29c;
+  --c-accent: #8eaeff;
+  --c-accent-fg: #0d1630;
+  --c-accent-subtle: #1f2a4a;
+  --c-on-accent-subtle: #c3d3ff;
+  --c-danger: #f2766b;
+  --c-danger-fg: #2a0805;
+  --c-danger-subtle: #3a1a18;
+  --c-on-danger-subtle: #ffb4ac;
+  --c-warning: #e8b04a;
+  --c-warning-subtle: #33270f;
+  --c-on-warning-subtle: #f5ce80;
+  --c-success: #6fcb92;
+  --c-focus: #9db8ff;
+  --c-toast-bg: #2e3036;
+  --c-toast-fg: #e8e7e3;
+  --c-toast-action: #9db8ff;
+  --c-scrim: rgb(0 0 0 / 0.6);
+  --c-reveal-shade: rgb(0 0 0 / 0.6);
+  --c-glass: rgb(19 20 23 / 0.75);
+  --c-glass-ctl: rgb(19 20 23 / 0.6);
+  --c-glass-wash: rgb(19 20 23 / 0.45);
+  --c-glass-rim: rgb(255 255 255 / 0.2);
+  --c-glass-hi: rgb(255 255 255 / 0.16);
+  --sh-glass: 0 0 0 0.5px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.3), 0 1px 2px rgb(0 0 0 / 0.25);
+  --sh-2: 0 8px 24px rgb(0 0 0 / 0.5);
+  --sh-3: 0 16px 40px rgb(0 0 0 / 0.6);
+  --img-filter: brightness(0.9);
+}
+
+*{box-sizing:border-box}
+html{color-scheme:light dark}
+body{margin:0;background:#8a8a8a;font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'Noto Sans',sans-serif;color:var(--c-text);width:max-content}
+svg.ic{width:1.5em;height:1.5em;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.s20{width:1.25em;height:1.25em}svg.s16{width:1em;height:1em}svg.s14{width:.875em;height:.875em}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- phone, 375 x 812 ---------- */
+.phone{position:relative;width:375px;height:812px;overflow:hidden;background:var(--c-bg);font-size:16px;line-height:1.5}
+.phone.z2{font-size:32px}
+.status{position:absolute;z-index:60;inset:0 0 auto 0;height:47px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 28px 8px 34px;font:600 15px/1 ui-sans-serif,system-ui;color:var(--c-text);pointer-events:none}
+.fade{position:absolute;left:0;right:0;top:0;height:79px;background:linear-gradient(to bottom,var(--c-bg) 0,var(--c-bg) 47px,var(--c-glass-wash) 100%);-webkit-mask-image:linear-gradient(to bottom,#000 55%,transparent);mask-image:linear-gradient(to bottom,#000 55%,transparent);z-index:9}
+.hdr{position:absolute;left:16px;right:16px;top:55px;display:flex;gap:8px;z-index:10;font-size:16px;line-height:1.5}
+.ctl{background:var(--c-glass-ctl);border-radius:999px;box-shadow:inset 0 0 0 1px var(--c-glass-rim),inset 0 1px 1px var(--c-glass-hi),var(--sh-glass);-webkit-backdrop-filter:blur(28px) saturate(1.8);backdrop-filter:blur(28px) saturate(1.8);min-height:44px;display:flex;align-items:center}
+.disc{width:44px;justify-content:center;flex:none}
+.ttl{flex:1;min-width:0;flex-direction:column;justify-content:center;text-align:center;line-height:1.15}
+.ttl b{font-size:1em;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;padding:0 14px}
+.ttl small{font-size:.75em;color:var(--c-text-muted);padding:0 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.acts .b{width:44px;height:44px;display:grid;place-items:center}
+.pg{position:absolute;inset:0;padding:115px 16px 0;overflow:hidden}
+.pg>ul{list-style:none;margin:0;padding:0}
+.pg.up{padding-top:107px}
+
+/* plain row (ArticleRow, thumbnail layout) */
+.row{display:flex;gap:12px;padding:16px 0;border-bottom:1px solid var(--c-border)}
+.row .th{width:6em;height:6em;border-radius:1em;background:var(--c-sunken);flex:none;object-fit:cover;filter:var(--img-filter)}
+.row h2{margin:0;font-size:1.125em;line-height:1.375;font-weight:600;overflow-wrap:anywhere}
+.row.rd h2{font-weight:400;color:var(--c-text-muted)}
+.row .m{margin:6px 0 0;font-size:.9375em;color:var(--c-text-muted);display:flex;align-items:center;gap:6px}
+.dotu{width:8px;height:8px;border-radius:99px;background:var(--c-accent);flex:none}
+.fd{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--c-accent);font-weight:500}
+
+/* toast (Toasts.tsx) */
+.toast{position:absolute;left:16px;right:16px;bottom:46px;z-index:40;background:var(--c-toast-bg);color:var(--c-toast-fg);border:1px solid var(--c-border);border-radius:10px;box-shadow:var(--sh-2);display:flex;align-items:center;padding:4px 4px 4px 16px;font-size:1em;gap:8px}
+.toast span{flex:1;padding:8px 0;line-height:1.375}
+.toast b{min-height:2.75em;min-width:2.75em;padding:0 12px;display:flex;align-items:center;justify-content:center;color:var(--c-toast-action);font-weight:500}
+.toast .x{width:2.75em;height:2.75em;display:grid;place-items:center;padding:0}
+.home{position:absolute;z-index:60;bottom:8px;left:50%;margin-left:-67px;width:134px;height:5px;border-radius:3px;background:var(--c-text);opacity:.9}
+
+
+/* ---------- TID-089 reference CSS (em, so the 200% phone scales like the app's rem) ---------- */
+.card{background:var(--c-surface);border:1px solid var(--c-border);border-radius:16px;box-shadow:0 1px 3px rgb(0 0 0/.08),0 4px 12px rgb(0 0 0/.05)}
+[data-theme='dark'] .card{box-shadow:0 1px 3px rgb(0 0 0/.4),0 4px 12px rgb(0 0 0/.3)}
+.kick{display:flex;align-items:center;gap:6px;margin:0;font-size:.875em;font-weight:600;line-height:1.43;color:var(--c-text-muted)}
+.brk{margin:4px 0 8px}
+.brk>.kick{padding:10px 16px 6px}
+.brk ul,.ev ul,.hl{list-style:none;margin:0;padding:0}
+.brow{display:flex;gap:8px;padding:9px 12px 10px 16px;border-top:1px solid var(--c-border)}
+.brow .t{flex:1;min-width:0}
+.brow h3{margin:0;font-size:1.0625em;line-height:1.3;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.bmeta{display:flex;flex-wrap:wrap;column-gap:6px;margin:3px 0 0;font-size:.875em;line-height:1.43;color:var(--c-text-muted)}
+.bhead{margin:3px 0 0;font-size:.9375em;line-height:1.4;color:var(--c-text);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.brow>svg{color:var(--c-text-muted);margin-top:1px}
+.brk .t{container-type:inline-size}
+@container (max-width:16em){.bhead{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}}
+.allread h3{font-weight:400;color:var(--c-text-muted)}.allread .bhead{color:var(--c-text-muted)}
+
+.ev{margin:12px 0;overflow:hidden}
+.ev .top{display:block;padding:12px 16px 12px}
+.ev h2{margin:4px 0 0;font-size:1.1875em;line-height:1.3;font-weight:700;overflow-wrap:anywhere}
+.ev li{border-top:1px solid var(--c-border);padding:10px 16px 11px;min-height:2.75em}
+.meta{display:flex;align-items:center;gap:6px;margin:0;font-size:.875em;line-height:1.43;color:var(--c-text-muted)}
+.meta time{flex:none}
+.meta svg{color:var(--c-text-muted)}
+.ev h3{margin:3px 0 0;font-size:1em;line-height:1.375;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.ev .rd h3{font-weight:400;color:var(--c-text-muted)}
+.seeall{display:flex;align-items:center;justify-content:space-between;min-height:2.75em;padding:0 12px 0 16px;border-top:1px solid var(--c-border);font-size:1em;font-weight:500;color:var(--c-accent)}
+
+/* developing-story screen */
+.back{position:absolute;left:16px;top:55px;width:44px;height:44px;justify-content:center;z-index:10}
+.pill{position:absolute;left:68px;right:68px;top:55px;min-height:44px;justify-content:center;z-index:10;font-size:16px}
+.pill b{font-size:1em;font-weight:700;padding:0 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.story-h{padding:0 0 12px;border-bottom:1px solid var(--c-border)}
+.story-h h1{margin:4px 0 0;font-size:1.5em;line-height:1.25;font-weight:700;overflow-wrap:anywhere}
+.story-h .bmeta{margin-top:6px}
+.hl>li{display:flex;gap:12px;padding:11px 0 12px;border-bottom:1px solid var(--c-border);min-height:2.75em}
+.hl .t{flex:1;min-width:0}
+.hl h2{margin:3px 0 0;font-size:1.0625em;line-height:1.35;font-weight:600;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.hl .rd h2,.hl li.rd h2{font-weight:400;color:var(--c-text-muted)}
+.hl .th{width:3.5em;height:3.5em;border-radius:10px;object-fit:cover;flex:none;filter:var(--img-filter);align-self:center;background:var(--c-sunken)}
+.rd .th{opacity:.6}
+.hl>li.grp{display:block;padding:0;border-bottom:1px solid var(--c-border)}
+.grp>.glab{padding:10px 0 0}
+.grp ul{list-style:none;margin:6px 0 10px;padding:0 0 0 12px;border-left:2px solid var(--c-border-strong)}
+.grp ul li{display:flex;gap:12px;padding:6px 0;min-height:2.75em}
+.readbtn{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:2.75em;margin-top:4px;font-size:1em;font-weight:500;color:var(--c-accent);border-bottom:1px solid var(--c-border)}
+.bar{position:absolute;left:0;right:0;bottom:0;height:90px;background:var(--c-surface);border-top:1px solid var(--c-border);padding:6px 16px;z-index:20}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:1px solid var(--c-border-strong);border-radius:10px;background:var(--c-surface);font-size:16px;font-weight:600;color:var(--c-accent)}
+.z2 .btn{font-size:1em}
+.center{text-align:center;padding:64px 24px 0}
+.center h2{margin:0;font-size:1.125em;line-height:1.375}
+.center p{color:var(--c-text-muted);margin:8px 0 0;font-size:.9375em}
+.center .btn{margin:16px auto 0;width:max-content;padding:0 20px}
+.sk{background:var(--c-sunken);border-radius:6px;height:14px;margin-top:10px}
+.offline{margin:0 0 8px;padding:8px 12px;border-radius:10px;background:var(--c-warning-subtle);color:var(--c-on-warning-subtle);font-size:.875em}
+</style>
+</head>
+<body>
+<script>
+const IC = {
+  menu: '<path d="M4 8.5h16"/><path d="M4 15.5h10.4"/>',
+  tick: '<path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  sl: '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
+  layers: '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  undo: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  left: '<path d="m15 18-6-6 6-6"/>',
+  right: '<path d="m9 18 6-6-6-6"/>',
+};
+const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
+const IMG = (k) => `../tid-086-design/img/${k}.jpg`;
+const STATUS = `<div class="status"><span>9:41</span><span style="display:flex;gap:6px;align-items:center"><svg viewBox="0 0 18 12" style="height:12px;fill:currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 26 12" style="height:12px;fill:currentColor"><rect x=".5" y=".5" width="22" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="16" height="8" rx="2"/><rect x="24" y="4" width="2" height="4" rx="1"/></svg></span></div>`;
+
+IC.zap='<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>';
+IC.down='<path d="m6 9 6 6 6-6"/>';
+const listHeader=(t,sub)=>`<div class="fade"></div><div class="hdr"><div class="ctl disc">${ic('menu')}</div><div class="ctl ttl"><b>${t}</b><small>${sub}</small></div><div class="ctl acts"><div class="b">${ic('tick')}</div><div class="b">${ic('search')}</div><div class="b">${ic('sl')}</div></div></div>`;
+const chips=`<div style="display:flex;gap:8px;padding:2px 0 10px;font-size:.875em;overflow:hidden">${['All','Technology','World','Formula 1','Climate'].map((c,i)=>`<span style="padding:6px 14px;border-radius:99px;white-space:nowrap;${i?'border:1px solid var(--c-border-strong)':'background:var(--c-accent);color:var(--c-accent-fg)'}">${c}</span>`).join('')}</div>`;
+const meta=(a)=>`<p class="meta">${a.r?ic('check','s14')+'<span class="sr">Read.</span>':'<span class="dotu"></span><span class="sr">Unread.</span>'}<span class="fd">${a.s}</span><span aria-hidden="true">&middot;</span><time>${a.t}</time></p>`;
+const brow=(s)=>`<li class="brow ${s.unread?'':'allread'}"><div class="t"><h3>${s.h}</h3><p class="bmeta"><span>${s.unread?s.unread+' unread':'All read'}</span><span>&middot;</span><span>${s.src} sources</span><span>&middot;</span><span>latest ${s.ago}</span></p>${s.line?`<p class="bhead">${s.line}</p>`:''}</div>${ic('right','s20')}</li>`;
+const section=(list)=>`<section class="brk card" aria-labelledby="bn"><h2 class="kick" id="bn">${ic('zap','s16')}Breaking news</h2><ul>${list.map(brow).join('')}</ul></section>`;
+const S=[
+ {h:'US strikes on Cuba',unread:46,src:5,ago:'8m',line:'Kremlin condemns US strike on Cuba, calling it &lsquo;unprovoked&rsquo;'},
+ {h:'Unrest in Bangladesh as Hasina returns',unread:14,src:4,ago:'34m',line:'Army deployed in Dhaka after overnight clashes'},
+ {h:'Russia and Ukraine weigh Christmas truce',unread:9,src:3,ago:'2h',line:'Zelenskyy says ceasefire must cover energy sites'},
+];
+const F=[
+ {h:'&lsquo;Treacherous attack&rsquo;: Cuba severs diplomatic ties with US',unread:46,src:5,ago:'8m',line:'Kremlin condemns US strike on Cuba, calling it &lsquo;unprovoked&rsquo;'},
+ {h:'Bangladesh: army deployed in Dhaka as Sheikh Hasina supporters clash with police',unread:14,src:4,ago:'34m',line:'Hasina return: what we know so far'},
+ {h:'Zelenskyy says any Christmas ceasefire with Russia must cover energy sites',unread:9,src:3,ago:'2h',line:'Kremlin says truce proposal is being studied'},
+];
+const row=(t,f,tm,img)=>`<li class="row">${img?`<img class="th" alt="" src="${IMG(img)}">`:''}<div style="min-width:0;flex:1"><h2>${t}</h2><p class="m"><span class="dotu"></span><span class="fd">${f}</span><span>&middot;</span><time>${tm}</time></p></div></li>`;
+const rest=row('Apple&rsquo;s foldable iPhone tipped to ship later than planned','Daring Fireball','21m','night')+row('Summer heatwave builds across southern states','ABC','47m','sunset')+row('The year in science: ten discoveries that mattered','The Guardian','1h','bright');
+
+/* story screen */
+const A=(s,t,title,o={})=>({s,t,title,...o});
+const hrow=(a,tag='li')=>`<${tag} class="${a.r?'rd':''}"><div class="t">${meta(a)}<h2>${a.title}</h2></div>${a.img?`<img class="th" alt="" src="${IMG(a.img)}">`:''}</${tag}>`;
+const group=(g)=>`<li class="grp"><p class="meta glab">${ic('layers','s16')}<span>${g.length} sources, same report</span></p><ul>${g.map(a=>hrow(a)).join('')}</ul></li>`;
+const items=(list)=>list.map(x=>Array.isArray(x)?group(x):hrow(x)).join('');
+const L=[
+ A('The Guardian','8m','Kremlin condemns US strike on Cuba, calling it &lsquo;unprovoked&rsquo;',{img:'night'}),
+ [A('Al Jazeera','19m','&lsquo;Treacherous attack&rsquo;: Cuba severs diplomatic ties with US',{img:'sunset'}),A('BBC News','26m','Cuba cuts ties with Washington after air strikes'),A('ABC','31m','Cuba breaks off diplomatic relations with the United States')],
+ A('BBC News','44m','Major airlines halt flights to Cuba after US air strikes',{img:'bright'}),
+ A('Al Jazeera','1h','What we know about the US attack on Cuba so far'),
+ A('The Guardian','1h','Oil prices jump as markets digest strikes on Cuba',{img:'sunset'}),
+ A('ABC','2h','Trump says US launched strike against Cuba',{img:'night'}),
+ A('Daring Fireball','2h','Internet traffic from Cuba falls sharply after strikes'),
+];
+const storyHead=(h,n,unread,ago)=>`<div class="story-h"><p class="kick">${ic('zap','s16')}Breaking news</p><h1>${h}</h1><p class="bmeta"><span>${n} articles from 5 sources</span><span>&middot;</span><span>${unread?unread+' unread':'all read'}</span><span>&middot;</span><span>latest ${ago}</span></p></div>`;
+const bar=(label,i='tick')=>`<div class="bar"><div class="btn">${ic(i,'s20')}${label}</div></div>`;
+const backHdr=(pill)=>`<div class="fade"></div><div class="ctl back">${ic('left')}</div>${pill?`<div class="ctl pill"><b>${pill}</b></div>`:''}`;
+const toast=(m,a)=>`<div class="toast" style="bottom:102px" role="status"><span>${m}</span>${a?`<b>${a}</b>`:''}</div>`;
+const phone=(o)=>`<div class="phone ${o.z2?'z2':''}">${STATUS}${o.hdr}<div class="pg" style="${o.style||''}">${o.body}</div>${o.extra||''}<div class="home"></div></div>`;
+
+const ev=(o)=>`<li style="list-style:none"><div class="ev card" role="group" aria-label="Developing story, 18 articles"><div class="top"><p class="kick">${ic('zap','s16')}Breaking news</p><h2>US strikes on Cuba</h2><p class="bmeta"><span>${o} unread here</span><span>&middot;</span><span>4 sources</span></p></div><ul>
+<li>${meta({s:'The Guardian',t:'8m'})}<h3>Kremlin condemns US strike on Cuba, calling it &lsquo;unprovoked&rsquo;</h3></li>
+<li>${meta({s:'Al Jazeera',t:'19m'})}<h3>&lsquo;Treacherous attack&rsquo;: Cuba severs diplomatic ties with US</h3></li>
+<li>${meta({s:'BBC News',t:'44m'})}<h3>Major airlines halt flights to Cuba after US air strikes</h3></li></ul><div class="seeall">See all 52 articles${ic('right','s20')}</div></div></li>`;
+
+const main=(list,extra='')=>chips+section(list)+`<ul style="list-style:none;margin:0;padding:0">${rest}</ul>`;
+const P={
+ all:phone({hdr:listHeader('All articles','131 unread'),body:main(S)}),
+ one:phone({hdr:listHeader('All articles','104 unread'),body:main(S.slice(0,1))}),
+ fallback:phone({hdr:listHeader('All articles','131 unread'),body:main(F)}),
+ allread:phone({hdr:listHeader('All articles','85 unread'),body:main([{...S[0],unread:0},S[1]])}),
+ z2:phone({z2:true,hdr:listHeader('All articles','131 unread'),body:main(S)}),
+ story:phone({hdr:backHdr(''),body:storyHead('US strikes on Cuba',52,46,'8m')+`<ul class="hl">${items(L)}</ul>`,extra:bar('Mark all 46 as read')}),
+ storyend:phone({hdr:backHdr('US strikes on Cuba'),body:`<ul class="hl">${items([L[5],L[6],A('BBC News','9h','US warships gather off Cuban coast',{img:'bright'})])}</ul><div class="readbtn">Already read (6)${ic('down','s20')}</div><ul class="hl">${items([A('ABC','1d','Washington warns Havana over military build-up',{r:1,img:'sunset'}),A('Al Jazeera','1d','Cuba puts armed forces on alert',{r:1})])}</ul>`,extra:bar('Mark all 46 as read')}),
+ marked:phone({hdr:backHdr(''),body:storyHead('US strikes on Cuba',52,0,'8m')+`<ul class="hl">${items(L.map(x=>Array.isArray(x)?x.map(a=>({...a,r:1})):{...x,r:1}))}</ul>`,extra:toast('Marked 46 as read','Undo')+bar('Done','check')}),
+ folder:phone({hdr:listHeader('World news','63 unread'),body:`<ul style="list-style:none;margin:0;padding:0">${row('Japan approves record defence budget','ABC','4m','sunset')}${ev(18)}${row('EU leaders to meet on migration deal','The Guardian','52m','bright')}</ul>`}),
+ sk:phone({hdr:backHdr(''),body:`<div class="story-h" aria-busy="true"><div class="sk" style="width:35%"></div><div class="sk" style="height:28px;width:80%"></div><div class="sk" style="width:65%"></div></div>`+[1,2,3,4,5].map(()=>`<div style="padding:8px 0 14px;border-bottom:1px solid var(--c-border)"><div class="sk" style="width:30%"></div><div class="sk" style="width:92%"></div><div class="sk" style="width:60%"></div></div>`).join('')}),
+ empty:phone({hdr:backHdr(''),body:storyHead('US strikes on Cuba',52,0,'8m')+`<div class="center" style="padding-top:32px"><h2>You&rsquo;ve read everything in this story</h2><div class="btn">Back</div></div><div class="readbtn" style="margin-top:32px">Already read (52)${ic('right','s20')}</div>`}),
+ notfound:phone({hdr:backHdr(''),body:`<div class="center"><h2>This story is no longer available</h2><div class="btn">Go to All articles</div></div>`}),
+ offline:phone({hdr:backHdr(''),body:`<p class="offline">You&rsquo;re offline. Showing saved articles.</p><div class="center"><h2>This story isn&rsquo;t saved on this device</h2><p>Reconnect to see its headlines.</p></div>`}),
+ error:phone({hdr:backHdr(''),body:`<div class="center"><h2>Something went wrong on our side.</h2><div class="btn">Try again</div></div>`}),
+};
+const q=new URLSearchParams(location.search).get('phone');
+document.body.insertAdjacentHTML('beforeend',q?P[q]:Object.values(P).join(''));
+</script>
+</body>
+</html>
