@@ -136,11 +136,19 @@ Mock: `3-folder-card`.
 
 # Part C. The story screen
 
+> **Owner decision 2026-12-29 (below `lg` only, desktop unchanged; supersedes anything below that says otherwise).** "Update the transition/screen overlay of the breaking news screen to match the article view version: overlay, transitions from bottom up, has a close cross button, slide down to close it."
+>
+> - The screen is a **bottom sheet like the article's** (`article-sheet.md`, with its 2026-12-14 decisions): the list stays behind, not dimmed or scaled, `--sh-sheet` shadow on the top edge, 12 px gap under the status bar, 28 px corners, grabber, and an **X named "Close story"** at the top left. No Back arrow, no title pill and no header actions. "Breaking news", heading, meta, rows and the bottom "Mark all N as read" bar are unchanged.
+> - Opens bottom up in 300 ms `--ease-ios` (no card lag: there is no hero). X, Escape and Done play it in reverse; browser Back unmounts it at once, as for the article. Swipe down closes from the grabber or header at any time and from the list only at its top; same commit (25% or a 0.5 px/ms flick), spring-back and rubber band. Reduced motion: fades. A direct link or reload shows it at rest.
+> - It is a modal dialog named by the heading ("Story" until there is one).
+> - A headline opens the article sheet **on top** (stacked sheets; the story sheet does not move). Closing the article returns to the story sheet at the same scroll position, focus on the headline; closing the story returns to the list at its scroll position. Escape closes only the top sheet.
+> - The installed app's swipe-right-to-go-back on this screen is **removed**, as on the article (`article-sheet.md` decision 11). History rules are unchanged.
+
 Routes `/all/d/:eventId` and `/folders/:folderId/d/:eventId` (a topic keeps `?topic=`); article: `…/d/:eventId/a/:entryId`. Mock: `2-story`, `2b-story-already-read`, `2c-story-marked`.
 
 ## C1. Navigation
 
-- It is a **layer over the list it came from**, like search (`search.md`): the list stays mounted underneath, so **Back restores its exact scroll**. Same slide in, same history rules (pushes one entry in a browser tab; `replace` in the installed app, with the edge swipe-back), no animation with reduced motion.
+- It is a **layer over the list it came from**: the list stays mounted underneath, so **Back restores its exact scroll**. Below `lg` it is a bottom sheet (note above); from `lg` it drops in like search (`search.md`). Same same history rules (pushes one entry in a browser tab; `replace` in the installed app, with the edge swipe-back), no animation with reduced motion.
 - An article opens **over** this screen as the article sheet (below `lg`) or article layer. Closing it returns to this screen at the same scroll position, that row now read. Previous / Next walk this screen's visible order (unread, then the read ones only if "Already read" is open).
 - Direct link or reload: Back goes to the parent list with `replace`.
 - The list is mounted underneath but inert; its mark-read-on-scroll and pull to refresh stand down.
@@ -176,7 +184,7 @@ Routes `/all/d/:eventId` and `/folders/:folderId/d/:eventId` (a topic keeps `?to
 
 | Part | Spec |
 |---|---|
-| Header | Back disc ("Back"). The title pill holds the heading (one line, truncated) and shows only when the `h1` is off screen (the `data-hero` fade of section 14 style: opacity, 200 ms). No header actions, no tick, no Filters. |
+| Header | Below `lg`: grabber and X ("Close story"), see the note above. From `lg`: Back disc ("Back"). The title pill holds the heading (one line, truncated) and shows only when the `h1` is off screen (the `data-hero` fade of section 14 style: opacity, 200 ms). No header actions, no tick, no Filters. |
 | Kicker | `Zap` + "Breaking news" while the story is breaking (it was opened from a section or card, or the response says so); otherwise no kicker (open question 2). |
 | `h1` | The heading, `text-2xl font-bold leading-tight break-words`, `tabindex="-1"`, focus on open. |
 | Meta | "52 articles from 5 sources · 46 unread · latest 8m" (all read: "all read"). Singular: "1 article", "1 source". |

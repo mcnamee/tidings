@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
-import { ArrowLeft, Check, CheckCheck, ChevronDown, Layers, Zap } from 'lucide-react';
+import { ArrowLeft, Check, CheckCheck, ChevronDown, Layers, X, Zap } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   EVENT_SCREEN_MAX,
@@ -35,7 +35,8 @@ import { DESKTOP_QUERY, useMediaQuery } from '../lib/hooks';
 import { scheduleCountsRefetch } from '../lib/queries';
 import { applyRead } from '../lib/readState';
 import { toast } from '../lib/toast';
-import { isStandalone, prefersReducedMotion, settleTo, useSwipe } from '../lib/useSwipe';
+import { isStandalone, prefersReducedMotion } from '../lib/useSwipe';
+import { useBottomSheet } from '../lib/useBottomSheet';
 import { HeadlineMeta } from '../lists/EventCard';
 import { Latest } from '../lists/BreakingSection';
 import { isKnownSmall, rememberBroken, rememberSmall, MIN_FEATURE_WIDTH } from '../lists/rowLayout';
@@ -50,6 +51,8 @@ const ACTION =
   'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-line-strong bg-surface px-4 py-2 text-center text-base font-medium text-accent active:bg-sunken';
 /** The layer's header drop and lift (index.css), as search; a timer covers a missed `animationend`. */
 const BAR_MS = 220;
+/** The heading's id, which names the sheet's dialog. */
+const TITLE_ID = 'story-title';
 
 function Notice({ title, children }: { title: string; children?: ReactNode }) {
   return (
@@ -153,8 +156,9 @@ function Rows({ rows, to, now }: { rows: ScreenRow[]; to: (id: string) => string
 }
 
 /**
- * The developing-story screen (TID-089, UX Part C): a layer over the list it came from, like search, so the
- * list keeps its place. Every headline of the story, unread first, the ones read before this visit under
+ * The developing-story screen (TID-089, UX Part C): a layer over the list it came from, so the list keeps
+ * its place. Below lg it is a bottom sheet like the article's (lib/useBottomSheet, owner decision
+ * 2026-12-29), and an article opened from it is a second sheet on top; from lg it drops in as search does. Every headline of the story, unread first, the ones read before this visit under
  * "Already read"; rows read during the visit stay where they are (FR-RD-4).
  */
 export function StoryLayer({ eventId, covered }: { eventId: string; covered: boolean }) {
@@ -199,7 +203,8 @@ export function StoryLayer({ eventId, covered }: { eventId: string; covered: boo
   // ── Leaving ────────────────────────────────────────────────
   const standalone = useMemo(isStandalone, []);
   const hasAppHistory = location.key !== 'default';
-  const animate = !prefersReducedMotion();
+  // The drop and lift of search: from lg only (below it the sheet moves).
+  const animate = isDesktop && !prefersReducedMotion();
   const dropIn = useRef(navType !== 'POP' && animate);
   const [closing, setClosing] = useState(false);
   const leaving = useRef(false);
@@ -212,22 +217,9 @@ export function StoryLayer({ eventId, covered }: { eventId: string; covered: boo
     else if (hasAppHistory) navigate(-1);
     else navigate(listUrl, { replace: true });
   };
-  const close = () => {
-    if (closing || leaving.current) return;
-    if (!animate) return navigateBack();
-    setClosing(true);
-    window.setTimeout(navigateBack, BAR_MS + 80);
-  };
-  useEffect(() => {
-    if (covered) return;
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) close();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
 
   // ── Chrome ─────────────────────────────────────────────────
+  const sheetRef = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const header = useRef<HTMLDivElement | null>(null);
   const [headerEl, setHeaderEl] = useState<HTMLElement | null>(null);
@@ -235,15 +227,58 @@ export function StoryLayer({ eventId, covered }: { eventId: string; covered: boo
     header.current = el;
     setHeaderEl(el);
   }, []);
+  const barRef = useRef<HTMLDivElement | null>(null);
   const [barEl, setBarEl] = useState<HTMLElement | null>(null);
+  const setBar = useCallback((el: HTMLDivElement | null) => {
+    barRef.current = el;
+    setBarEl(el);
+  }, []);
   useChromeInsets(scroller, headerEl, barEl, true);
   const slots = useMemo(
     () => ({ headerActions: null, bottomBar: barEl, inactive: covered }),
     [barEl, covered],
   );
 
-  // The title pill shows once the h1 has scrolled under the header.
+  // The heading takes focus once it exists: after the sheet has risen, and not under an article.
   const title = useRef<HTMLHeadingElement>(null);
+  const focused = useRef(false);
+  const focusTitle = () => {
+    if (focused.current || covered || !title.current) return;
+    focused.current = true;
+    title.current.focus({ preventScroll: true });
+  };
+  const sheet = useBottomSheet({
+    root,
+    isDesktop,
+    active: !covered,
+    sheetRef,
+    headerRef: header,
+    scrollerRef: scroller,
+    barRef,
+    animateOpen: () => navType !== 'POP',
+    onOpened: () => focusTitle(),
+    navigateBack,
+  });
+
+  /** Back, X, Done and Escape. */
+  const close = () => {
+    if (!isDesktop) return sheet.close();
+    if (closing || leaving.current) return;
+    if (!animate) return navigateBack();
+    setClosing(true);
+    window.setTimeout(navigateBack, BAR_MS + 80);
+  };
+  useEffect(() => {
+    // Below lg the sheet handles Escape itself.
+    if (covered || !isDesktop) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) close();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  // From lg the title pill shows once the h1 has scrolled under the header.
   const [titleHidden, setTitleHidden] = useState(false);
   const hasTitle = !!head;
   useEffect(() => {
@@ -256,44 +291,9 @@ export function StoryLayer({ eventId, covered }: { eventId: string; covered: boo
     observer.observe(el);
     return () => observer.disconnect();
   }, [root, hasTitle]);
-  const focused = useRef(false);
   useEffect(() => {
-    if (focused.current || covered || !title.current) return;
-    focused.current = true;
-    title.current.focus({ preventScroll: true });
+    if (!sheet.opening()) focusTitle();
   }, [root, hasTitle, covered]);
-
-  // Edge swipe back (installed app only), as search.
-  const width = () => window.innerWidth;
-  const parts = () => [header.current, scroller.current, barEl];
-  const place = (p: number) => {
-    for (const el of parts()) {
-      if (!el) continue;
-      el.style.transition = '';
-      el.style.transform = `translateX(${p * width()}px)`;
-    }
-  };
-  useSwipe({
-    enabled: standalone && !isDesktop && !!root && !covered,
-    direction: 'right',
-    extent: width,
-    commitAt: 0.35,
-    onDrag: place,
-    onCommit: () => {
-      if (!scroller.current?.style.transform) return navigateBack();
-      const away = { transform: `translateX(${width()}px)` };
-      settleTo(header.current, away);
-      settleTo(barEl, away);
-      settleTo(scroller.current, away, navigateBack);
-    },
-    onCancel: () => {
-      settleTo(header.current, { transform: 'translateX(0)' });
-      settleTo(barEl, { transform: 'translateX(0)' });
-      settleTo(scroller.current, { transform: 'translateX(0)' }, () => {
-        for (const el of parts()) if (el) el.style.transform = '';
-      });
-    },
-  });
 
   // ── Mark all as read ───────────────────────────────────────
   const unread = items.filter((i) => !i.isRead);
@@ -429,88 +429,112 @@ export function StoryLayer({ eventId, covered }: { eventId: string; covered: boo
   return createPortal(
     <ShellSlotsContext.Provider value={slots}>
       <div
-        ref={setHeader}
-        onAnimationEnd={() => closing && navigateBack()}
-        className={`fixed inset-x-0 top-0 z-[29] flex-none touch-pan-y bg-canvas ${left} ${
-          closing ? 'search-lift' : dropIn.current ? 'search-drop' : ''
-        }`}
+        ref={sheetRef}
+        data-testid="story-sheet"
+        data-sheet="story"
+        {...(isDesktop
+          ? {}
+          : {
+              role: 'dialog',
+              'aria-modal': true,
+              'aria-label': 'Story',
+              'aria-labelledby': head ? TITLE_ID : undefined,
+            })}
         inert={covered}
+        className="sheet sheet-story lg:contents"
       >
-        <header className="relative pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)]">
-          <div aria-hidden="true" className="glass-header" />
-          <div className="relative flex min-h-14 items-center gap-2 py-2 lg:mx-auto lg:max-w-2xl">
-            <button
-              type="button"
-              aria-label="Back"
-              onClick={close}
-              className="glass-ctl inline-flex size-11 shrink-0 items-center justify-center text-fg active:bg-sunken"
-            >
-              <ArrowLeft aria-hidden="true" className="size-6" />
-            </button>
-            <p
-              aria-hidden="true"
-              className={`glass-ctl min-w-0 truncate px-4 py-2 text-base font-semibold text-fg transition-opacity duration-200 motion-reduce:transition-none ${
-                titleHidden && head ? 'opacity-100' : 'opacity-0'
-              }`}
-            >
-              {head?.heading}
-            </p>
-          </div>
-        </header>
-        <OfflineBanner />
-      </div>
-      <div
-        ref={scroller}
-        data-testid="story-scroll"
-        aria-busy={loading}
-        inert={covered}
-        className={`fixed inset-x-0 bottom-[var(--bar-h,0px)] top-[var(--header-h,4rem)] z-[28] touch-pan-y overflow-y-auto overscroll-contain bg-canvas ${left} ${
-          closing ? 'search-fade' : dropIn.current ? 'search-reveal' : ''
-        }`}
-      >
-        <main
-          id={covered ? undefined : 'main'}
-          tabIndex={-1}
-          className="mx-auto min-h-full max-w-2xl pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]"
+        <div
+          ref={setHeader}
+          onAnimationEnd={() => closing && navigateBack()}
+          className={`z-[2] flex-none max-lg:absolute max-lg:inset-x-0 max-lg:top-0 lg:fixed lg:inset-x-0 lg:top-0 lg:z-[29] lg:bg-canvas ${left} ${
+            closing ? 'search-lift' : dropIn.current ? 'search-drop' : ''
+          }`}
         >
-          {head && (
-            <div className="border-b border-line pb-3 pt-2">
-              {breaking && (
-                <p className="flex items-center gap-1.5 text-sm font-semibold text-fg-muted">
-                  <Zap aria-hidden="true" className="size-4 shrink-0" />
-                  Breaking news
+          <header className="relative pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] max-lg:pt-[var(--sheet-grab,16px)] lg:pt-[env(safe-area-inset-top)]">
+            <div aria-hidden="true" className="glass-header" />
+            {!isDesktop && (
+              <div aria-hidden="true" data-testid="story-grabber" className="sheet-grabber" />
+            )}
+            <div className="relative flex items-center gap-2 max-lg:pb-2 lg:mx-auto lg:min-h-14 lg:max-w-2xl lg:py-2">
+              <button
+                type="button"
+                aria-label={isDesktop ? 'Back' : 'Close story'}
+                onClick={close}
+                className="glass-ctl inline-flex size-11 shrink-0 items-center justify-center text-fg active:bg-sunken"
+              >
+                {isDesktop ? (
+                  <ArrowLeft aria-hidden="true" className="size-6" />
+                ) : (
+                  <X aria-hidden="true" className="size-6" strokeWidth={1.75} />
+                )}
+              </button>
+              {/* As on the article (owner decision 2026-12-14), there is no title pill below lg. */}
+              {isDesktop && (
+                <p
+                  aria-hidden="true"
+                  className={`glass-ctl min-w-0 truncate px-4 py-2 text-base font-semibold text-fg transition-opacity duration-200 motion-reduce:transition-none ${
+                    titleHidden && head ? 'opacity-100' : 'opacity-0'
+                  }`}
+                >
+                  {head?.heading}
                 </p>
               )}
-              <h1
-                ref={title}
-                tabIndex={-1}
-                className="mt-1 break-words text-2xl font-bold leading-tight text-fg"
-              >
-                {head.heading}
-              </h1>
-              <p className="mt-1 flex flex-wrap gap-x-1.5 text-sm text-fg-muted">
-                <span>
-                  {plural(head.total, 'article')} from {plural(head.sources, 'source')}
-                </span>
-                <span aria-hidden="true">&middot;</span>
-                <span>{head.unread === 0 ? 'all read' : `${head.unread} unread`}</span>
-                <span aria-hidden="true">&middot;</span>
-                <Latest at={head.newestAt} now={now} />
-              </p>
-              {isDesktop && button && <div className="mt-3 ml-auto w-fit">{button}</div>}
             </div>
-          )}
-          {body}
-        </main>
-      </div>
-      {!isDesktop && (
+          </header>
+          <OfflineBanner />
+        </div>
         <div
-          ref={setBarEl}
-          className={`fixed inset-x-0 bottom-0 z-[29] border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] empty:hidden ${left}`}
-          inert={covered}
-        />
-      )}
-      {!isDesktop && button && <BottomBar>{button}</BottomBar>}
+          ref={scroller}
+          data-testid="story-scroll"
+          aria-busy={loading}
+          className={`sheet-scroller bg-canvas max-lg:pt-[var(--header-h,4rem)] lg:fixed lg:inset-x-0 lg:bottom-[var(--bar-h,0px)] lg:top-[var(--header-h,4rem)] lg:z-[28] lg:overflow-y-auto lg:overscroll-contain ${left} ${
+            closing ? 'search-fade' : dropIn.current ? 'search-reveal' : ''
+          }`}
+        >
+          <main
+            id={covered ? undefined : 'main'}
+            tabIndex={-1}
+            className="mx-auto min-h-full max-w-2xl pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]"
+          >
+            {head && (
+              <div className="border-b border-line pb-3 pt-2">
+                {breaking && (
+                  <p className="flex items-center gap-1.5 text-sm font-semibold text-fg-muted">
+                    <Zap aria-hidden="true" className="size-4 shrink-0" />
+                    Breaking news
+                  </p>
+                )}
+                <h1
+                  ref={title}
+                  id={TITLE_ID}
+                  tabIndex={-1}
+                  className="mt-1 break-words text-2xl font-bold leading-tight text-fg"
+                >
+                  {head.heading}
+                </h1>
+                <p className="mt-1 flex flex-wrap gap-x-1.5 text-sm text-fg-muted">
+                  <span>
+                    {plural(head.total, 'article')} from {plural(head.sources, 'source')}
+                  </span>
+                  <span aria-hidden="true">&middot;</span>
+                  <span>{head.unread === 0 ? 'all read' : `${head.unread} unread`}</span>
+                  <span aria-hidden="true">&middot;</span>
+                  <Latest at={head.newestAt} now={now} />
+                </p>
+                {isDesktop && button && <div className="mt-3 ml-auto w-fit">{button}</div>}
+              </div>
+            )}
+            {body}
+          </main>
+        </div>
+        {!isDesktop && (
+          <div
+            ref={setBar}
+            className="sheet-bar absolute inset-x-0 z-[2] border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] empty:hidden"
+          />
+        )}
+        {!isDesktop && button && <BottomBar>{button}</BottomBar>}
+      </div>
     </ShellSlotsContext.Provider>,
     root,
   );

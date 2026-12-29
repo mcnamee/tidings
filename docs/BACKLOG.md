@@ -1879,6 +1879,8 @@ The owner asked for all the articles on a big breaking story (that day, US strik
 - **Release:** R5
 - **Status:** Built (2026-12-28), awaiting QA, UX review and acceptance. Owner answered Q32 to Q36 (spec §16.1): Q34 is now "scrolling past marks all of the story read", Q35 is 5 articles from 2 feeds. Calibration and measurements: ADR 0026 amendment 1. The backfill has not been run.
 
+**Follow-up (owner, 2026-12-29):** "Can you please update the transition/screen overlay of the breaking news screen - to match the article view version? Overlay, transitions from bottom up, has a close cross button, slide down to close it." Built on `tid-089-story-sheet`: below `lg` the story screen (AC13) is a bottom sheet like TID-088's, sharing its behaviour (`lib/useBottomSheet.ts`), with the article sheet stacked on it; desktop unchanged; the installed app's swipe-right back on this screen is removed. Design: `docs/ux/screens/breaking-news.md` Part C. Awaiting QA, UX review and acceptance.
+
 **Owner's words (2026-12-28):** "For times like now where there's many articles in my feed on the same breaking news (at the moment: US Strikes on Cuba): it would be highly beneficial to group all of them together under a common heading so I can read all those headlines at once. I'm not sure whether we need to change the horizontal scrolling widget to just include all the articles or not? Have a new section at the top of all articles screen - Breaking News - which lists the major common headlines."
 
 **Answer to the owner's question:** the horizontal row stays as it is, for 2 to 10 reports of the same thing (TID-086). A developing story with 50 articles gets a card with its heading and newest headlines, and "See all" opens a vertical list of every headline.

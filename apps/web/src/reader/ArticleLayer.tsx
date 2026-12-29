@@ -13,29 +13,9 @@ import { useLocation, useNavigate, useNavigationType } from 'react-router';
 import { ArrowLeft, X } from 'lucide-react';
 import { DESKTOP_QUERY, useMediaQuery } from '../lib/hooks';
 import { isListOpen, parentListPath } from '../lib/articleNav';
-import {
-  CANCEL_CARD_DELAY_MS,
-  cardOffset,
-  CARD_FOLLOW_MS,
-  CLOSE_CARD,
-  clearMotion,
-  commitDuration,
-  EASE_IOS,
-  EASE_STANDARD,
-  FADE_IN_MS,
-  FADE_OUT_MS,
-  OPEN_CARD,
-  OPEN_TOTAL_MS,
-  placeAt,
-  RUBBER_SETTLE_MS,
-  SHEET_MS,
-  SHEET_OFFSCREEN_PX,
-  SHEET_OVERSCAN_PX,
-  sheetOffset,
-  transitionTo,
-} from '../lib/sheetMotion';
+import { clearMotion, EASE_IOS, EASE_STANDARD, transitionTo } from '../lib/sheetMotion';
 import { isStandalone, prefersReducedMotion, settleTo } from '../lib/useSwipe';
-import { useSheetDrag } from '../lib/useSheetDrag';
+import { useBottomSheet } from '../lib/useBottomSheet';
 import { GLASS_TITLE_PILL, GLASS_TITLE_WRAP } from '../shell/glassTitle';
 import { OfflineBanner } from '../shell/OfflineBanner';
 import { LayerContext, ShellSlotsContext, useChromeInsets } from '../shell/slots';
@@ -50,9 +30,6 @@ const STEP_MS = 180;
 const CROSS_FADE_MS = 120;
 /** The id of the article's own title, which names the dialog. */
 export const ARTICLE_TITLE_ID = 'article-title';
-
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
 /** Where Previous / Next came from, passed in history state so the slide can face the right way. */
 export interface StepState {
@@ -140,27 +117,7 @@ export function ArticleLayer({
   }, [heroActive]);
 
   const heading = useRef<HTMLHeadingElement>(null);
-  const timers = useRef<number[]>([]);
-  const later = (fn: () => void, ms: number) => {
-    timers.current.push(window.setTimeout(fn, ms));
-  };
-  const stopTimers = () => {
-    timers.current.forEach(window.clearTimeout);
-    timers.current = [];
-  };
-  /**
-   * idle: at rest. opening / closing: a timed motion is under way. dragging: a finger is down.
-   * settling: a cancelled drag is returning. Only `idle` may start a drag.
-   */
-  const phase = useRef<'idle' | 'opening' | 'closing' | 'dragging' | 'settling'>('idle');
   const focusHeading = () => heading.current?.focus({ preventScroll: true });
-  // Opening an article, and Previous/Next, put focus on the heading; Back and reload do not. When
-  // the sheet rises, focus waits for the end of the motion (see the open effect below).
-  useEffect(() => {
-    if (!root || navType === 'POP') return;
-    if (phase.current !== 'opening') focusHeading();
-    // On each new article, once the layer has somewhere to mount.
-  }, [!!root, location.pathname]);
 
   // Focus goes back to the row that opened the article when the sheet is closed by the reader
   // (X, Escape, swipe), if it is still there, otherwise to the list's heading.
@@ -175,19 +132,26 @@ export function ArticleLayer({
   const pathAtOpen = useRef(location.pathname);
   useEffect(
     () => () => {
-      stopTimers();
       if (!restoreFocus.current) return;
       const list = underlay?.current;
       // The list is inert until React has put it back, so wait a tick.
       window.setTimeout(() => {
+        // TID-089: opened from a story sheet, the row is in that sheet, not in the list under it.
+        const story = document.querySelector<HTMLElement>('[data-sheet="story"]:not([inert])');
         const row = opener.current;
-        if (row && row.isConnected && list?.contains(row) && !row.closest('[inert]')) {
+        if (
+          row &&
+          row.isConnected &&
+          (list?.contains(row) || story?.contains(row)) &&
+          !row.closest('[inert]')
+        ) {
           return row.focus({ preventScroll: true });
         }
-        const link = [...(list?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? [])].find(
+        const host = story ?? list;
+        const link = [...(host?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? [])].find(
           (a) => a.pathname === pathAtOpen.current,
         );
-        (link ?? list?.querySelector<HTMLElement>('h1'))?.focus({ preventScroll: true });
+        (link ?? host?.querySelector<HTMLElement>('h1'))?.focus({ preventScroll: true });
       }, 0);
     },
     [],
@@ -218,7 +182,7 @@ export function ArticleLayer({
     return () => observer?.disconnect();
   }, [headerFrame]);
 
-  // ---- The sheet's motion (below lg only) ---------------------------------------------------
+  // ---- The sheet (below lg only): motion, swipe, Escape and Tab (lib/useBottomSheet) ---------
 
   /**
    * The body card: the rounded panel with the page background that overlaps the hero's bottom. Only
@@ -229,53 +193,29 @@ export function ArticleLayer({
     sheetRef.current?.querySelector<HTMLElement>(
       '.hero-card[data-hero="pending"], .hero-card[data-hero="shown"]',
     ) ?? null;
-  /** The visible height of the sheet (the box reaches `SHEET_OVERSCAN_PX` below the screen). */
-  const sheetHeight = () => Math.max(1, (sheetRef.current?.offsetHeight ?? 0) - SHEET_OVERSCAN_PX);
-  /** Every inline motion property off, the moving marker and the fade class removed: the sheet is at rest. */
-  const clearAll = () => {
-    const sheet = sheetRef.current;
-    for (const el of [sheet, cardEl()]) clearMotion(el);
-    sheet?.removeAttribute('data-moving');
-    sheet?.classList.remove('sheet-fade');
-    sheet?.removeAttribute('data-leaving');
-  };
-  /** Marks the sheet as moving (the backdrop blurs go, the layers are promoted). */
-  const startMoving = () => {
-    sheetRef.current?.setAttribute('data-moving', '');
-    for (const el of [sheetRef.current, cardEl()]) if (el) el.style.willChange = 'transform';
-  };
-
-  // Opened by a tap (PUSH, or REPLACE in the installed app): the sheet rises over the list (which
-  // is not dimmed), and the body card settles a beat after it. Not for a direct link or
-  // reload (POP): then the sheet is simply there.
-  useLayoutEffect(() => {
-    const sheet = sheetRef.current;
-    if (!root || isDesktop || !sheet || !isListOpen(navType, location.state)) return;
-    phase.current = 'opening';
-    const finish = () => {
-      phase.current = 'idle';
-      clearAll();
-      focusHeading();
-    };
-    if (prefersReducedMotion()) {
-      // A fade, with its own class: the global reduced-motion rule would turn it into a jump.
-      sheet.classList.add('sheet-fade');
-      sheet.style.opacity = '0';
-      void sheet.getBoundingClientRect();
-      sheet.style.opacity = '';
-      later(finish, FADE_IN_MS);
-      return;
-    }
-    const card = cardEl();
-    startMoving();
-    placeAt(sheet, { transform: `translateY(calc(100% + ${SHEET_OFFSCREEN_PX}px))` });
-    placeAt(card, { transform: `translateY(${OPEN_CARD.from}px)` });
-    void sheet.getBoundingClientRect(); // commit the start frame before the transitions
-    transitionTo(sheet, { transform: 'translateY(0)' }, SHEET_MS, EASE_IOS);
-    transitionTo(card, { transform: 'translateY(0)' }, OPEN_CARD.ms, EASE_IOS, OPEN_CARD.delay);
-    later(finish, OPEN_TOTAL_MS);
-    // Once, when the layer first mounts.
-  }, [!!root]);
+  const { close, opening, later, timers } = useBottomSheet({
+    root,
+    isDesktop,
+    sheetRef,
+    headerRef,
+    scrollerRef: layerRef,
+    barRef,
+    cardEl,
+    // Opened by a tap (PUSH, or REPLACE in the installed app), not a direct link or reload (POP).
+    animateOpen: () => isListOpen(navType, location.state),
+    onOpened: focusHeading,
+    onClosing: () => {
+      restoreFocus.current = true;
+    },
+    navigateBack,
+  });
+  // Opening an article, and Previous/Next, put focus on the heading; Back and reload do not. When
+  // the sheet rises, focus waits for the end of the motion (`onOpened` above).
+  useEffect(() => {
+    if (!root || navType === 'POP') return;
+    if (!opening()) focusHeading();
+    // On each new article, once the layer has somewhere to mount.
+  }, [!!root, location.pathname]);
 
   // Previous / Next replace the entry: the new article's text slides in from the side it came from;
   // a replace with no direction cross-fades. The sheet itself does not move. Below lg the sheet's
@@ -303,147 +243,6 @@ export function ArticleLayer({
     timers.current.push(settleTo(el, { transform: '', opacity: '' }, undefined, STEP_MS, EASE_IOS));
   }, [contentKey]);
 
-  /** Closes at once, with no reverse motion: the sheet was still opening, or there is nothing to animate. */
-  const closeNow = () => {
-    stopTimers();
-    clearAll();
-    phase.current = 'closing';
-    restoreFocus.current = true;
-    navigateBack();
-  };
-  /** X, Escape (and the Back arrow on desktop): the open in reverse, then back (spec 5.1). */
-  const close = () => {
-    if (phase.current === 'closing' || phase.current === 'dragging') return;
-    const sheet = sheetRef.current;
-    if (isDesktop || !sheet) return navigateBack();
-    if (phase.current === 'opening') return closeNow();
-    phase.current = 'closing';
-    restoreFocus.current = true;
-    if (prefersReducedMotion()) {
-      sheet.classList.add('sheet-fade');
-      sheet.setAttribute('data-leaving', '');
-      sheet.style.opacity = '0';
-      later(navigateBack, FADE_OUT_MS);
-      return;
-    }
-    startMoving();
-    transitionTo(
-      sheet,
-      { transform: `translateY(calc(100% + ${SHEET_OFFSCREEN_PX}px))` },
-      SHEET_MS,
-      EASE_IOS,
-    );
-    transitionTo(
-      cardEl(),
-      { transform: `translateY(${CLOSE_CARD.to}px)` },
-      SHEET_MS,
-      EASE_IOS,
-      CLOSE_CARD.delay,
-    );
-    later(navigateBack, SHEET_MS);
-  };
-  // The listeners below are bound once; they always call the latest closure.
-  const closeRef = useRef(close);
-  closeRef.current = close;
-
-  // Escape closes with focus anywhere (not while an IME is composing); Tab and Shift+Tab cycle
-  // inside the sheet. Below lg only: from lg the layer is not a dialog.
-  useEffect(() => {
-    if (!root || isDesktop) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (e.isComposing || e.defaultPrevented) return;
-        e.preventDefault();
-        closeRef.current();
-        return;
-      }
-      if (e.key !== 'Tab') return;
-      const sheet = sheetRef.current;
-      if (!sheet) return;
-      const stops = [...sheet.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-        (el) => !el.closest('[inert], [aria-hidden="true"]'),
-      );
-      const first = stops[0];
-      const last = stops[stops.length - 1];
-      if (!first || !last) return;
-      const active = document.activeElement;
-      const inside = !!active && sheet.contains(active);
-      if (e.shiftKey ? !inside || active === first : !inside || active === last) {
-        e.preventDefault();
-        (e.shiftKey ? last : first).focus();
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [!!root, isDesktop]);
-
-  // Swipe down: from the grab strip and header at any time, from the body only when it is scrolled
-  // to the top, never from the bottom bar (spec 7.1).
-  const startsDrag = (target: EventTarget | null) => {
-    if (phase.current !== 'idle' || !(target instanceof Node)) return false;
-    if (barRef.current?.contains(target)) return false;
-    if (headerRef.current?.contains(target)) return true;
-    const scroller = layerRef.current;
-    return !!scroller?.contains(target) && scroller.scrollTop <= 0;
-  };
-  useSheetDrag({
-    enabled: !isDesktop && !!root,
-    target: sheetRef,
-    shouldStart: startsDrag,
-    height: sheetHeight,
-    onStart: () => {
-      phase.current = 'dragging';
-      stopTimers();
-      startMoving();
-    },
-    onDrag: (d) => {
-      placeAt(sheetRef.current, { transform: `translateY(${sheetOffset(d)}px)` });
-      // The card follows a beat late: each frame's write eases in over CARD_FOLLOW_MS.
-      const card = cardEl();
-      if (card) {
-        card.style.transition = `transform ${CARD_FOLLOW_MS}ms ease-out`;
-        card.style.transform = `translateY(${cardOffset(d)}px)`;
-      }
-    },
-    onEnd: ({ d, v, commit, followed }) => {
-      const sheet = sheetRef.current;
-      if (!followed) {
-        // Reduced motion: nothing followed the finger; a release that commits fades the sheet out.
-        if (commit) close();
-        return;
-      }
-      if (commit) {
-        phase.current = 'closing';
-        restoreFocus.current = true;
-        const H = sheetHeight();
-        const ms = commitDuration(H + SHEET_OFFSCREEN_PX - sheetOffset(d), v);
-        transitionTo(sheet, { transform: `translateY(${H + SHEET_OFFSCREEN_PX}px)` }, ms, EASE_IOS);
-        transitionTo(
-          cardEl(),
-          { transform: `translateY(${CLOSE_CARD.to}px)` },
-          ms,
-          EASE_IOS,
-          CLOSE_CARD.delay,
-        );
-        later(navigateBack, ms);
-        return;
-      }
-      // Cancel: sheet (and with it the image) return together, the card settles a touch after,
-      // and every inline style is cleared. From an
-      // up-pull (the rubber band) it settles in 200 ms.
-      phase.current = 'settling';
-      const up = d < 0;
-      const ms = up ? RUBBER_SETTLE_MS : SHEET_MS;
-      const ease = up ? EASE_STANDARD : EASE_IOS;
-      transitionTo(sheet, { transform: 'translateY(0)' }, ms, ease);
-      transitionTo(cardEl(), { transform: 'translateY(0)' }, ms, ease, CANCEL_CARD_DELAY_MS);
-      later(() => {
-        phase.current = 'idle';
-        clearAll();
-      }, ms + CANCEL_CARD_DELAY_MS);
-    },
-  });
-
   if (!root) return null;
   const phoneHero = heroActive && !isDesktop;
   return createPortal(
@@ -452,6 +251,7 @@ export function ArticleLayer({
         <div
           ref={sheetRef}
           data-testid="article-sheet"
+          data-sheet="article"
           {...(isDesktop
             ? {}
             : {

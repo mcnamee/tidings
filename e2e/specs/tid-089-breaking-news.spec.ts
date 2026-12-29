@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import type { Page, TestInfo } from '@playwright/test';
+import type { CDPSession, Page, TestInfo } from '@playwright/test';
 import { querySql } from '../support/auth-state.ts';
 import { axeViolations } from '../support/axe.ts';
 import { clearListData, seedListData, type SeedEntry } from '../support/list-data.ts';
@@ -179,7 +179,7 @@ test('mobile: the section on All articles, a story, a headline and back, mark al
   await expect(page.getByRole('button', { name: 'Mark all 7 as read' })).toBeVisible();
 
   // Back to the list: the section counts what is left, and focus is on the row that opened the story.
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Close story' }).click();
   await expect(page).toHaveURL(/\/all(\?|$)/);
   await expect(section(page).getByText('7 unread')).toBeVisible();
   await expect(link).toBeFocused();
@@ -225,7 +225,7 @@ test('mobile: a card in a folder, See all, and the screen offline', async ({
   await card.getByRole('link', { name: 'See all 8 articles' }).click();
   await expect(page).toHaveURL(new RegExp(`/folders/f89/d/${CUBA}`));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('US strikes on Cuba');
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Close story' }).click();
   await expect(page).toHaveURL(/\/folders\/f89(\?|$)/);
 
   await context.setOffline(true);
@@ -236,6 +236,203 @@ test('mobile: a card in a folder, See all, and the screen offline', async ({
   await expect(page.getByText("This story isn't saved on this device")).toBeVisible();
   await expect(page.getByText('Reconnect to see its headlines.')).toBeVisible();
   await context.setOffline(false);
+});
+
+// ---- the story screen as a bottom sheet (owner request 2026-12-29) --------------------------------
+
+const sheet = (page: Page) => page.getByTestId('story-sheet');
+const articleSheet = (page: Page) => page.getByTestId('article-sheet');
+const storyScroll = (page: Page) => page.getByTestId('story-scroll');
+const storyLink = (page: Page) => section(page).getByRole('link', { name: /US strikes on Cuba/ });
+const sheetY = (page: Page) =>
+  sheet(page).evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42);
+/** At rest: no inline style on the sheet and no moving marker. */
+const atRest = (page: Page, id = 'story-sheet') =>
+  expect
+    .poll(() =>
+      page
+        .getByTestId(id)
+        .evaluate((el) => `${el.getAttribute('style')}|${el.hasAttribute('data-moving')}`),
+    )
+    .toBe('null|false');
+/** Stops every running transition at `ms`, for a mid-motion screenshot or measurement. */
+const holdAt = (page: Page, ms: number) =>
+  page.evaluate((t) => {
+    document.getAnimations().forEach((a) => {
+      a.pause();
+      a.currentTime = t;
+    });
+  }, ms);
+const resume = (page: Page) =>
+  page.evaluate(() => document.getAnimations().forEach((a) => a.play()));
+const still = async (page: Page, info: TestInfo, name: string) => {
+  if (!SHOTS) return;
+  mkdirSync(SHOTS, { recursive: true });
+  await page.screenshot({ path: `${SHOTS}/375-${theme(info)}-${name}.png` });
+};
+const touch = (cdp: CDPSession, type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+  cdp.send('Input.dispatchTouchEvent', {
+    type,
+    touchPoints: y === undefined ? [] : [{ x: 250, y }],
+  });
+/** Finger down at `y0`, then down the screen to `y1` in 8 steps of `gap` ms. Leaves it down. */
+async function pull(cdp: CDPSession, y0: number, y1: number, gap = 60) {
+  await touch(cdp, 'touchStart', y0);
+  for (let i = 1; i <= 8; i++) {
+    await touch(cdp, 'touchMove', y0 + ((y1 - y0) * i) / 8);
+    await new Promise((r) => setTimeout(r, gap));
+  }
+}
+/** A pause first, so the release has no speed: only the distance decides. */
+async function lift(cdp: CDPSession) {
+  await new Promise((r) => setTimeout(r, 200));
+  await touch(cdp, 'touchEnd');
+}
+async function openSheet(page: Page) {
+  await page.goto('/all');
+  await storyLink(page).click();
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await atRest(page);
+}
+
+test('phone: the story rises from the bottom as a sheet, and X, Escape and Back close it', async ({
+  page,
+}, info) => {
+  test.skip(!info.project.name.startsWith('mobile'), 'phone layout');
+  await page.goto('/all');
+  await expect(section(page)).toBeVisible();
+  // Not far enough to take a row past the top (which would mark its story read).
+  await page.evaluate(() => window.scrollTo(0, 60));
+  await storyLink(page).click();
+  await expect(sheet(page)).toBeVisible();
+  await holdAt(page, 100);
+  const mid = await sheetY(page);
+  expect(mid).toBeGreaterThan(20);
+  expect(mid).toBeLessThan(700);
+  await resume(page);
+  await atRest(page);
+
+  await expect(page.getByRole('dialog', { name: 'US strikes on Cuba' })).toHaveAttribute(
+    'aria-modal',
+    'true',
+  );
+  const box = (await sheet(page).boundingBox())!;
+  expect(box.y).toBe(12); // safe-area-inset-top (0 here) + 12
+  expect(box.width).toBe(375);
+  await expect(sheet(page)).toHaveCSS('border-top-left-radius', '28px');
+  expect(await sheet(page).evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe('none');
+  await expect(page.getByTestId('story-grabber')).toBeVisible();
+  await expect(page.getByTestId('list-underlay')).toHaveCSS('transform', 'none');
+  const x = page.getByRole('button', { name: 'Close story' });
+  const xBox = (await x.boundingBox())!;
+  expect(xBox.x).toBeLessThan(24);
+  expect(Math.min(xBox.width, xBox.height)).toBeGreaterThanOrEqual(44);
+  await expect(sheet(page).getByText('Breaking news')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mark all 8 as read' })).toBeVisible();
+  expect(await noSidewaysScroll(page)).toBe(true);
+  expect(await axeViolations(page)).toEqual([]);
+  await still(page, info, 'story-sheet');
+
+  for (const how of ['X', 'Escape', 'Back']) {
+    if (how === 'X') await x.click();
+    else if (how === 'Escape') await page.keyboard.press('Escape');
+    else await page.goBack();
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/all(\?|$)/);
+    expect(await page.evaluate(() => window.scrollY)).toBe(60);
+    if (how !== 'Back') await expect(storyLink(page)).toBeFocused();
+    await storyLink(page).click();
+    await atRest(page);
+  }
+});
+
+test('phone: swipe the story sheet down, spring back, and only from the top of the list', async ({
+  page,
+}, info) => {
+  only(info, 'mobile-light');
+  await openSheet(page);
+  const cdp = await page.context().newCDPSession(page);
+
+  // A short, slow pull follows the finger and springs back.
+  await pull(cdp, 40, 150);
+  expect(await sheetY(page)).toBeGreaterThan(80);
+  await still(page, info, 'story-sheet-mid-drag');
+  await lift(cdp);
+  await atRest(page);
+  expect(await sheetY(page)).toBe(0);
+  await expect(page).toHaveURL(new RegExp(`/all/d/${CUBA}`));
+
+  // Scrolled: a drag in the list is the list's, not the sheet's.
+  await storyScroll(page).evaluate((el) => el.scrollTo(0, 200));
+  await pull(cdp, 250, 650, 20);
+  expect(await sheetY(page)).toBe(0);
+  await touch(cdp, 'touchEnd');
+  await expect(sheet(page)).toBeVisible();
+
+  // At the top again: the list drags the sheet, and a long pull closes it.
+  await storyScroll(page).evaluate((el) => el.scrollTo(0, 0));
+  await page.waitForTimeout(300);
+  await pull(cdp, 300, 620);
+  expect(await sheetY(page)).toBeGreaterThan(200);
+  await lift(cdp);
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/all(\?|$)/);
+
+  // The header drags it at any scroll position.
+  await storyLink(page).click();
+  await atRest(page);
+  await storyScroll(page).evaluate((el) => el.scrollTo(0, 200));
+  await pull(cdp, 40, 360);
+  await lift(cdp);
+  await expect(sheet(page)).toHaveCount(0);
+});
+
+test('phone: an article sheet stacks over the story sheet, and each closes back to what was there', async ({
+  page,
+}, info) => {
+  test.skip(!info.project.name.startsWith('mobile'), 'phone layout');
+  await openSheet(page);
+  await storyScroll(page).evaluate((el) => el.scrollTo(0, 200));
+  const before = await storyScroll(page).evaluate((el) => el.scrollTop);
+  const headline = page.getByRole('link', { name: /Oil prices jump/ });
+
+  await headline.click();
+  await expect(articleSheet(page)).toBeVisible();
+  await holdAt(page, 90);
+  await still(page, info, 'story-article-stack');
+  await resume(page);
+  await atRest(page, 'article-sheet');
+  await expect(sheet(page)).toHaveAttribute('inert', '');
+  await atRest(page); // the sheet underneath does not move or scale
+  // The article is on top, at the same place.
+  expect(
+    await page.evaluate(() =>
+      document.elementFromPoint(200, 400)?.closest('[data-sheet]')?.getAttribute('data-sheet'),
+    ),
+  ).toBe('article');
+
+  for (const how of ['X', 'swipe', 'Escape']) {
+    if (how === 'X') await page.getByRole('button', { name: 'Close article' }).click();
+    else if (how === 'Escape') await page.keyboard.press('Escape');
+    else {
+      const cdp = await page.context().newCDPSession(page);
+      await pull(cdp, 40, 400);
+      await lift(cdp);
+    }
+    await expect(articleSheet(page)).toHaveCount(0);
+    await expect(sheet(page)).toBeVisible();
+    await expect(sheet(page)).not.toHaveAttribute('inert', '');
+    await atRest(page);
+    expect(await storyScroll(page).evaluate((el) => el.scrollTop)).toBe(before);
+    await expect(headline).toBeFocused();
+    if (how !== 'Escape') {
+      await headline.click();
+      await atRest(page, 'article-sheet');
+    }
+  }
+  await page.keyboard.press('Escape');
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/all(\?|$)/);
 });
 
 test('screenshots: All articles, the story screen and a folder card', async ({ page }, info) => {

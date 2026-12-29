@@ -266,6 +266,10 @@
       box-shadow: 0 0 0 2px var(--c-bg);
       pointer-events: none;
     }
+    /* TID-089: the story sheet sits under an article sheet opened from it. */
+    .sheet.sheet-story {
+      z-index: 30;
+    }
     .sheet-scroller {
       position: absolute;
       inset: 0 0 calc(var(--bar-h, 0px) + 16px) 0;
