@@ -424,3 +424,5 @@ Where the build chose a mechanism, or read the spec one way where two readings w
 - **After a drag** the next click is swallowed for up to 400 ms, so a drag that began on the X or Open original does not also press it.
 - **Toast offset.** The bar sits 16 px above the screen's bottom inside the sheet, so `BottomBar` adds that lift to `--bottom-offset` and an Undo toast still clears it.
 
+
+> **Owner decision 2027-01-01:** no frosted fade (`.glass-header`) under the header inside a sheet (article and story sheets, below lg). Text scrolls cleanly up to the sheet's top edge; the X and Share discs keep their own glass.

@@ -304,6 +304,11 @@
       -webkit-backdrop-filter: none;
       backdrop-filter: none;
     }
+    /* No frosted fade under the header inside a sheet (owner, 2027-01-01): the text scrolls cleanly up
+       to the sheet's top edge; the X and Share discs keep their own glass. */
+    .sheet .glass-header {
+      display: none;
+    }
     /* A short landscape phone: less gap, a slimmer grab strip. */
     @media (orientation: landscape) and (max-height: 32rem) {
       .sheet {
