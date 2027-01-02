@@ -123,7 +123,7 @@ D1 and CPU, estimated, not measured:
 ## Method and budget
 
 - **Main run:** every article the embedding rule left unlabelled whose nearest active story was at 0.65 or above (402), asked in batches of 20 with the shipped tagging prompt plus the lenient wording. Candidates: up to 8 at 0.60 or above, 3+ members, 48 h. Name: the production AI heading, else the newest title. The gate was 0.65 rather than 0.60 to stay inside the budget.
-- **Neurons used: 2,372** of the 2,500 allowed (26 calls, 57,723 input and 4,066 output tokens, from the API's `usage`): main run 2,101, strict sample 105, event 9 check 70, Iran call 97.
+- **Neurons used: 2,372** of the 2,500 allowed (26 calls, 57,723 input and 4,066 output tokens, from the API's `usage`): main run 2,101, strict sample 105, event 9 check 70, Iran call 97. Confirmed by GraphQL analytics: the day's llama total went from 899 to 3,271, a difference of 2,372.
 - **Breaking:** hourly snapshots, the shipped constants (5 articles, 2 feeds, 12 h, at most 3). An AI join counts from 10 minutes after fetch. `hidden` is today's value.
 - The AI wording lenient/strict text is in `rule.mjs`, `strict.mjs` and `iran-strict.mjs`.
 
