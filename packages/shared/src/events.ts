@@ -12,7 +12,7 @@ export const EVENT_CENTROID_COSINE = 0.77;
 export const EVENT_SEED_COSINE = 0.82;
 /** Unlabelled pool entries fetched within this many seconds can be absorbed into a touched story. */
 export const EVENT_ABSORB_S = 24 * 3600;
-/** A heading is written once a developing story has this many members, and again each time it doubles. */
+/** A heading is written once a developing story has this many members, and then kept. */
 export const EVENT_HEADING_MIN = 5;
 /** Headings written in one dispatcher tick. */
 export const HEADING_PER_TICK = 3;

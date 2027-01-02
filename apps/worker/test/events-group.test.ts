@@ -102,18 +102,30 @@ describe('AC5: headings', () => {
       )
     )[0]!;
 
-  it('writes the model’s heading at 5 members, then not again until the story doubles', async () => {
+  it('writes the model’s heading at 5 members and keeps it however the story grows', async () => {
     await story(EVENT, 4);
     const t = answers('"Strikes on Cuba."');
     expect((await head(t.tagger)).due).toBe(0);
     await run('UPDATE news_events SET members = 5');
     expect(await head(t.tagger)).toMatchObject({ calls: 1, written: 1 });
     expect(await row()).toEqual({ heading: 'Strikes on Cuba', heading_n: 5, heading_src: 1 });
-    await run('UPDATE news_events SET members = 9');
-    expect((await head(t.tagger)).due).toBe(0);
-    await run('UPDATE news_events SET members = 10');
-    expect((await head(t.tagger)).calls).toBe(1);
+    // ADR 0026 amendment 2: no rewrite when the story doubles, or after.
+    for (const members of [10, 20, 200]) {
+      await run('UPDATE news_events SET members = ?', members);
+      expect(await head(t.tagger)).toMatchObject({ due: 0, calls: 0 });
+    }
+    expect(t.prompts).toHaveLength(1);
     expect(t.prompts[0]!.split('\n').length).toBe(4);
+    expect((await row()).heading).toBe('Strikes on Cuba');
+  });
+
+  it('still writes the first AI heading of a story that only had the title fallback', async () => {
+    await story(EVENT, 6);
+    await head(answers('').tagger);
+    expect((await row()).heading).toBeNull();
+    await run('UPDATE news_events SET members = 40');
+    expect(await head(answers('A later heading').tagger)).toMatchObject({ written: 1 });
+    expect((await row()).heading).toBe('A later heading');
   });
 
   it.each([

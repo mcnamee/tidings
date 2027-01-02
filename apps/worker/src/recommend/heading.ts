@@ -1,11 +1,12 @@
 /**
  * Developing-story headings (TID-089, ADR 0026 section 3, spec 7.7; owner's yes to Q32). One Workers AI
- * call per story that is due: at 5 members, then each time it doubles, at most {@link HEADING_PER_TICK}
- * a tick and {@link EVENT_HEADING_DAILY_NEURONS} neurons a UTC day. Only an AI heading is stored; without
- * one (no binding, cap, error, timeout, bad answer) the column stays NULL and each reader shows the title
- * of one of their own articles, so a stored fallback can never carry another person's feed title. Feed
- * titles are untrusted: the answer is stripped to plain text and only ever rendered as text. Nothing
- * here logs a title or a heading.
+ * call per story that is due (5 members and no AI heading yet), at most {@link HEADING_PER_TICK} a tick and
+ * {@link EVENT_HEADING_DAILY_NEURONS} neurons a UTC day. The first AI heading is kept for good
+ * (owner-approved, ADR 0026 amendment 2): rewriting it as a story grew moved it off the original news.
+ * Only an AI heading is stored; without one (no binding, cap, error, timeout, bad answer) the column stays
+ * NULL, each reader shows the title of one of their own articles (so a stored fallback can never carry
+ * another person's feed title) and a later tick tries again. Feed titles are untrusted: the answer is
+ * stripped to plain text and only ever rendered as text. Nothing here logs a title or a heading.
  */
 import {
   EVENT_HEADING_DAILY_NEURONS,
@@ -78,7 +79,7 @@ const written = (m: Meta) => Number(m.rows_written ?? 0);
 
 export const DUE_SQL =
   'SELECT id, members FROM news_events INDEXED BY news_events_last WHERE last_at >= ? AND members >= ? ' +
-  'AND (heading_n = 0 OR members >= 2 * heading_n) ORDER BY last_at DESC, id DESC LIMIT ?';
+  'AND heading_n = 0 ORDER BY last_at DESC, id DESC LIMIT ?';
 
 export const TITLES_SQL =
   'SELECT title FROM entries WHERE event_id = ? AND event_id IS NOT NULL AND title IS NOT NULL ' +

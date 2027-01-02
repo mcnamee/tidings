@@ -1,6 +1,6 @@
 # 0026. Developing stories: a looser grouping above stories, an AI-written heading, and a Breaking News section
 
-- Status: **Accepted with Amendment 1** (end of file: the owner's answers, calibration and build measurements). Originally **Proposed** (product-manager, 2026-12-28). The design is the PM's. Owner questions Q32 to Q36 (spec §16.1) each have a recommended default, so the build is not blocked; Q32 (a new Workers AI use) needs the owner's yes before the heading part merges, because it reverses "Won't do: AI features" for one more feature.
+- Status: **Accepted with Amendments 1 and 2** (end of file: the owner's answers, calibration and build measurements; stable headings, and AI-assisted matching rejected). Originally **Proposed** (product-manager, 2026-12-28). The design is the PM's. Owner questions Q32 to Q36 (spec §16.1) each have a recommended default, so the build is not blocked; Q32 (a new Workers AI use) needs the owner's yes before the heading part merges, because it reverses "Won't do: AI features" for one more feature.
 - Date: 2026-12-28
 - Deciders: owner (feature; Q32 to Q36), product-manager (method, storage, thresholds to calibrate, caps, list semantics)
 - Stories: TID-089. Builds on ADR 0024 (story grouping, `entries.story_id`, the group step, the list placement rule), ADR 0025 (15-minute refresh, tag gate), ADR 0021 (Workers AI chat model, neuron caps), ADR 0023 (hide rules), ADR 0012 (isolation).
@@ -114,12 +114,12 @@ Runs **in the same `Recommender.groupEntries` invocation, after the TID-086 stor
 
 ### 3. Headings (Workers AI, Q32)
 
-- **When.** In the same dispatcher tick, after grouping, **only when a group call labelled something** (about 140 ticks a day), one statement finds up to `HEADING_PER_TICK` = 3 `news_events` with `last_at` in the last 24 hours, `members >= EVENT_HEADING_MIN` (5), and `heading_n = 0` or `members >= 2 × heading_n`. Each due story gets one call through a new `Recommender.headEvents(ids)` entrypoint (own invocation; the AI call is I/O, not CPU).
+- **When** (the "doubles" rule here is superseded by Amendment 2: one AI heading, then kept). In the same dispatcher tick, after grouping, **only when a group call labelled something** (about 140 ticks a day), one statement finds up to `HEADING_PER_TICK` = 3 `news_events` with `last_at` in the last 24 hours, `members >= EVENT_HEADING_MIN` (5), and `heading_n = 0` or `members >= 2 × heading_n`. Each due story gets one call through a new `Recommender.headEvents(ids)` entrypoint (own invocation; the AI call is I/O, not CPU).
 - **Call.** `@cf/meta/llama-3.3-70b-instruct-fp8-fast` (already used for tagging), with a fixed system prompt (write a neutral news heading of at most 8 words, no quotes, no trailing full stop) and the titles of the story's newest 12 members, clipped to 120 characters each. About 400 input and at most 16 output tokens: **about 14 neurons a call**.
 - **Strict parse.** The first line, trimmed, markup and control characters stripped, 3 to 80 characters. Anything else is a failure. Titles are untrusted (a prompt-injection attempt can at worst produce an odd 80-character text heading, rendered as text, never HTML or a link).
 - **Cap.** Its own daily counter `ai:heading`, `EVENT_HEADING_DAILY_NEURONS` = **500**, checked before each call. With the embed cap (1,500) and the tag cap (8,000) the three caps total exactly 10,000, so no call fails for lack of free allowance.
 - **Fallback.** No AI binding, the cap reached, a failed call or a failed parse: the heading is the title of the story's largest TID-086 story's newest member, or of its newest member, with `heading_src = 0`, and `heading_n` is not moved, so the next due tick retries. The API always returns a heading.
-- **Growth.** Re-written at 5, 10, 20, 40 and 80 members: at most 5 calls for even the Cuba-sized story.
+- **Growth.** ~~Re-written at 5, 10, 20, 40 and 80 members~~ Superseded by Amendment 2: one AI heading per developing story.
 
 ### 4. Breaking (per user, at read time)
 
@@ -239,3 +239,15 @@ A first page reads about 3.3 rows per candidate member. At 200 first pages a day
 - The backfill is not automatic: it starts when `apps/worker/scripts/backfill-events.sql` is run by hand, after approval.
 - The newest-sort cursor uses `x`; the Recommended cursor uses `ev` (it already had an `x`); folder and topic cursors carry `k`.
 - The story screen has no pull to refresh (it refetches on every visit). There is no persisted query cache in the app yet (TID-023), so AC14's offline copy lasts only while the page is open.
+
+## Amendment 2 (2027-01-02): headings are kept; AI-assisted matching tried and rejected
+
+### Stable headings (owner-approved)
+- The first AI heading of a developing story is kept for good. A heading is due only when a story has 5 or more members and no AI heading (`heading_n = 0`). The title fallback is never stored, so a story showing it still gets its first AI heading on a later tick. This replaces "rewritten each time it doubles" (Decision 3).
+- Why: rewriting moved stories off their original news ("US Attack on Cuba Sparks Global Reaction", "Formula One 2026 Season Review").
+- Headings already stored stay as they are, including ones that had already drifted. No migration and no change to matching.
+- Neurons: one call of about 14 neurons per story, about 5 stories a day reaching 5 members, so **about 70 a day (under 1% of the free 10,000)**, against 150 to 300 before (estimate, not measured in production). The 500 cap is unchanged. A few fewer rows are written.
+
+### AI-assisted matching: not built
+Asking the tag model whether a near-miss article belongs to a developing story was replayed twice (docs/testing/ai-event-matching-2027-01-02/README.md). The confirming run failed both checks: 58% of the extra joins were wrong (target at most 10%), member precision of the 20 largest fell to 80.5% (target at least 95%), and the combined prompt cut topic-tag recall from 84.6% to 72.3%. No floor between 0.70 and 0.80 passed. The embedding rule (0.77 / 0.82) and the tagging prompt are unchanged. A retry would need a new design (joins limited to stories that are one event) and its own replay.
+
