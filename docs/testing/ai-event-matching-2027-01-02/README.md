@@ -4,6 +4,8 @@ Run by the tester. Owner approved the replay. Nothing was written to D1. Labels 
 
 ## Recommendation
 
+> Superseded the same day: the confirming checks failed. See "Confirmation (2027-01-02)" at the end.
+
 **Do not build the rule as first specified.** With candidates down to 3 members and a floor of 0.60 to 0.70 it groups much more, and much of it wrongly: at floor 0.65 member precision on the 20 largest events falls from 97.7% to 77.2%.
 
 A narrower shape is worth building, **after one confirming replay**:
@@ -142,3 +144,88 @@ node strict.mjs; node retain.mjs; node iran-strict.mjs; node rate.mjs
 ```
 
 `judge.py` holds the hand labels by entry ID. Every model response is cached and never requested twice.
+
+## Confirmation (2027-01-02)
+
+Run by the tester on the narrowed shape before any build (owner approved). Nothing was written to D1. Labels are by hand from titles (summaries where needed), one labeller.
+
+**Both checks fail. Do not build the narrowed shape.** This replaces the recommendation at the top.
+
+### Check 1: replay on a different week
+
+News fetched 2026-12-18 00:00 to 12-23 14:32 UTC (warm-up from 12-16), none of it used by the main run. The window was planned to run to 12-25 and was cut to stay inside the neuron budget; the cut was made by cost, before any scoring. Shape as specified: floor 0.70, nearest story only, 10 or more members with an AI heading (shipped heading prompt), active within 48 h, strict wording added to the shipped tagging call, embedding rule unchanged. 72 articles were asked about in 18 calls; 54 were given the story.
+
+| | Embedding only | With AI | Target | Result |
+|---|---|---|---|---|
+| Extra joins wrong | | **30 of 52, 58%** (AI's own 23 of 40; pulled in by the moved centroid 7 of 12) | at most 10% | **fail** |
+| Member precision, 20 largest (strict / lenient) | 91.2 / 99.7% | **80.5 / 90.9%** | at least 95% | **fail** |
+| One-event stories of the 20 largest (strict / lenient) | 18 / 20 | 15 / 18 | | |
+| Breaking: card-hours on a mixed story | 0 of 244 | **38 of 283** | none | **fail** |
+| Breaking: mean cards shown (of 3) | 1.81 | 2.10 | | |
+| Breaking: hours with 0 cards (of 135) | 21 | 13 | | |
+| Breaking: hours with more than 3 qualifying | 40 | 44 | | |
+| Breaking: distinct stories shown | 25 | 26 | | |
+
+"Extra" is grouped with AI and not without. Of the 52: 14 right, 8 borderline, 30 wrong. Embedding only also misses the 95% target on the strict reading here (26 borderline members, 10 of them in one Anthropic company story); it passes it on the lenient one. With AI it fails both.
+
+Coverage of the biggest events (articles in the largest story, embedding only then with AI). The embedding rule already held most of them, so there was little to gain:
+
+| Event | Articles | Embedding only | With AI |
+|---|---|---|---|
+| Chip export bill | 23 | 20 | 20 |
+| Trump meets Eisenkot | 19 | 18 | 18 |
+| House of Lords reform | 16 | 13 | 16 |
+| Israel protests | 15 | 11 | 13 |
+| Epstein veto override | 12 | 10 | 12 |
+| Ferrari, Vasseur exit | 11 | 9 | 11 |
+| Nvidia CEO scandal | 8 | 6 | 7 |
+| UN peacekeeper strike | 5 | 4 | 4 |
+
+**Why it failed: theme stories.** The wrong joins are concentrated in stories that are a subject rather than one event:
+
+- Ferrari's team-boss exit grew from 31 to 59 members and was renamed "Formula One 2026 Season Review". All 12 asked under that name joined (9 wrong). 22 of its 59 members are wrong.
+- "Israel Protests Against New Government" was renamed "Israel Political Unrest Continues" and took in Gaza strikes, a French minister's visit, Hezbollah and Florida's EU blacklist.
+- Even under the first, specific Ferrari heading, 5 of 6 joins were wrong, so freezing headings would not be enough.
+
+Single-event stories behaved well (Epstein, Lords: 7 right, 1 borderline, none wrong). The main run's week was dominated by two military strikes, which is why it looked better.
+
+**No floor fixes it.** All 54 AI choices (19 right, 11 borderline, 24 wrong), by cosine:
+
+| Cosine | Right | Borderline | Wrong |
+|---|---|---|---|
+| 0.70 to 0.73 | 5 | 0 | 15 |
+| 0.73 to 0.75 | 6 | 6 | 6 |
+| 0.75 to 0.80 | 8 | 5 | 3 |
+
+Leaving the Formula 1 story out, 10 of 23 extra AI joins in the other stories are still wrong.
+
+### Check 2: topic tags
+
+First 40 articles of the TID-077 gold sample (39 labelled), two batches of 20. The combined run put `[stories: ...]` on 5 articles a batch. The same-prompt control is the TID-077 run of 2026-11-26 on the same articles with the same prompt, against today's run of it.
+
+| Run | First tag right | Counting UK politics | Precision | Recall | All tags right | No answer |
+|---|---|---|---|---|---|---|
+| Current prompt, 11-26 | 34 | 38 | 68.8% | 84.6% | 15 | 0 |
+| Current prompt, today | 33 | 37 | 69.6% | 84.6% | 16 | 0 |
+| **Combined prompt, today** | **28** | **32** | 74.6% | **72.3%** | 22 | 1 |
+
+Noise between the two current runs: 37 of 40 same first tag, 35 identical, first tag right differs by 1. Combined against today's current: 26 of 40 same first tag, 15 identical, 5 fewer right. **Fail.**
+
+- **The prompt's example is a bug, and it was mine.** `"3: World; Politics | None"` uses two names that are not topics. The model copied them: 11 of 76 topic tokens in the combined run were "World" or "Environment", which the parser drops (none in the current run). In the main run, with the same example, 135 of 708 were invalid, which probably explains the 70% first-topic match noted under Risks. In check 1's smaller batches it was 4 of 224.
+- **Fixing the names would not be enough on this sample.** Reading "World" and "Environment" as the real names gives 29 of 39 (recall 84.6%), still 4 below the current prompt. Four Formula 1 articles came back "Sport; Formula 1" instead of "Formula 1; Sport".
+- A corrected example was **not run**: the budget was spent.
+- If this is ever built, the answer must be split at `|` before `parseTagAnswer`. The model added `| None` to 86 of 90 articles that had no story, and the current parser would reject those lines.
+
+### What to change
+
+- **Floor and thresholds:** leave the embedding rule as it is (0.77 / 0.82). No AI floor between 0.70 and 0.80 passes.
+- **Prompt:** any retry needs an example built from real topic names. That helps check 2 but not check 1.
+- **If the owner still wants more coverage of a major event,** the untested direction is to limit AI joins to stories that are one event, which nothing in the current data marks. That needs its own design and replay; I would not start it for the gain seen in this week (at most 3 articles on any event above).
+- One week and one labeller in each replay, so treat the percentages as rough. The failure margins are large.
+
+### Neurons and scripts
+
+1,441 of 1,500 (34 calls, 37,579 input and 2,143 output tokens, from the API's `usage`): 18 join calls 998, 12 headings 100, 4 topic calls 344.
+Confirmed by GraphQL analytics (15-minute buckets: 1,124 including 27 of production tagging, then 344). The day's llama total was 4,660 of 10,000 at about 09:45 UTC.
+
+Scripts: `confirm-export.py`, `confirm.mjs` (`NOAI=1` for the baseline; it was run with `BUDGET=1180`, then once with `NOCALL=1` to write the state at the cut), `confirm-score.py` (holds the labels), `confirm-topics.mjs`, with the raw topic answers in `confirm-topics-batch1.txt` and `confirm-topics-batch2.txt`. They run from a scratch directory like the scripts above.

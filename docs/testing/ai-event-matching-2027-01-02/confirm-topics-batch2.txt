@@ -1,0 +1,42 @@
+CURRENT
+1: Cybersecurity; Crime and justice; World news
+2: Australian politics; China; Crime and justice
+3: US politics; Business and markets; Technology
+4: AI; Entertainment; Technology
+5: Economy; World news; 
+6: World news; Climate and environment; 
+7: Business and markets; Technology; US politics
+8: US politics; World news; 
+9: Economy; Australian politics; 
+10: Business and markets; Technology; Economy
+11: Middle East; US politics; Entertainment
+12: World news; Middle East; 
+13: World news; Crime and justice; 
+14: UK politics; 
+15: Public service; Australian politics; 
+16: Australian politics; World news; 
+17: Australian politics; Sport; 
+18: US politics; Technology; 
+19: Space; Science; 
+20: UK politics; World news;
+COMBINED
+1: Crime and justice; World | None
+2: World; Crime and justice | None
+3: US politics; Business and markets | S1
+4: Entertainment; AI | S2
+5: Economy; World | None
+6: World; Environment | None
+7: Business and markets; Technology | None
+8: US politics; World | None
+9: Economy; Business and markets | None
+10: Business and markets; Technology | None
+11: Middle East; Entertainment | S3
+12: World; Crime and justice | None
+13: World; Crime and justice | None
+14: UK politics; World | S4
+15: Public service; Technology | None
+16: World; Australian politics | None
+17: Sport; Australian politics | None
+18: US politics; Technology | S5
+19: Science; Space | None
+20: UK politics; World | None
